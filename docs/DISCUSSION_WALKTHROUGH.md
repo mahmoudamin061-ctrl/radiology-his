@@ -502,7 +502,7 @@ Demo-only credentials for seeded sample data.
 - Migration `0004_auto_assignment_booking.sql` is applied live
   (2026-12-15, after 0001–0003). It grants `service_role` table
   privileges, fixing logged-in chat lookup (42501): final verification
-  `npm run test:rls` 30 passed / 0 failed, logged-in chat 200
+  `npm run test:rls` 37 passed / 0 failed (after 0005, incl. full flow), logged-in chat 200
   `source=gemini`, unauthenticated chat 401, auto-booking assigned a
   compatible machine + in-shift radiologist and was cancelled after.
 - Migration `0005_perform_study_guard.sql` fixes a critical bug found in
@@ -514,5 +514,7 @@ Demo-only credentials for seeded sample data.
   cancel-only. `test:rls` now covers the full live flow (patient books →
   technician performs → doctor finalizes report → patient sees it, with
   cleanup). Reproduced live before 0005 (34 passed, 1 failed with exactly
-  that error); local embedded-Postgres check passes (5/5). Apply 0005 in
-  the SQL Editor (idempotent), then rerun `npm run test:rls`.
+  that error); local embedded-Postgres check passes (5/5). Migration 0005
+  was applied live in the SQL Editor, and final live verification
+  2026-12-15: `npm run test:rls` **37 passed, 0 failed** including the
+  full flow with cleanup; `npm test` 156 passed, build clean.
