@@ -912,8 +912,7 @@ export function assistantReply(text, db = null, user = null) {
       return `You have ${ready} final report(s) ready under My Reports${waiting ? `, and ${waiting} study(ies) still waiting for the doctor report` : ''}.`
     }
     if (t.includes('machine') || t.includes('equipment') || t.includes('scanner')) {
-      const list = db.equipment.map(e => `${e.name} (${e.modality_type}, ${e.room_no}, ${e.status})`).join('; ')
-      return `Our machines: ${list}. Machines under maintenance cannot be booked.`
+      return 'Machine and maintenance details are staff-only. I can help with exams, prices, preparation, booking and reports.'
     }
   }
   if (t.includes('fast') || t.includes('eat') || t.includes('prepar'))

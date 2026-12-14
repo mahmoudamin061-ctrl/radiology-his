@@ -17,7 +17,7 @@ import {
 } from '../lib/core'
 import {
   Card, Field, inputCls, btnCls, btnGhost, Empty, Badge, StatCard,
-  Table, fmtDate, nameOf, PriorityBadge, StatusBadge, Modal,
+  Table, fmtDate, nameOf, PriorityBadge, StatusBadge, Modal, ApptTable,
 } from '../components/ui'
 import { supabase } from '../lib/supabase'
 
@@ -262,11 +262,11 @@ function MaintenanceForm({ ctx }: { ctx: Ctx }) {
 // ---------------------------------------------------------------------------
 // Main technician dashboard
 // ---------------------------------------------------------------------------
-const TABS = ['Worklist', 'My Studies', 'Equipment & Maintenance', 'All Studies'] as const
+const TABS = ['Home', 'Worklist', 'My Studies', 'Equipment & Maintenance', 'All Studies'] as const
 
-export function TechDash({ ctx }: { ctx: Ctx }) {
+export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
   const { db, profile } = ctx
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Worklist')
+  const [tab, setTab] = useState<(typeof TABS)[number]>(home ? 'Home' : 'Worklist')
   const [dateFilter, setDateFilter] = useState('')
   const [modalityFilter, setModalityFilter] = useState('all')
   const [search, setSearch] = useState('')
@@ -297,6 +297,9 @@ export function TechDash({ ctx }: { ctx: Ctx }) {
   const activeMachines = db.equipment.filter((e: any) => e.status === 'active').length
   const downMachines = db.equipment.length - activeMachines
 
+  const todayWorklist = worklist.filter((a: any) => a.appt_date === today())
+  const awaitingUpload = db.studies.filter((s: any) =>
+    s.status === 'performed' && imagesOfStudy(db, s.study_id).length === 0)
   const filteredWorklist = worklist.filter((a: any) => {
     if (dateFilter && a.appt_date !== dateFilter) return false
     const exam = examOf(db, a)
@@ -392,7 +395,6 @@ export function TechDash({ ctx }: { ctx: Ctx }) {
         subtitle={`Radiology technician · ${profile.shift} shift · ${profile.certification} · ${profile.phone}`}
         action={
           <div className="flex gap-2">
-            <button className={btnGhost} onClick={() => ctx.go('equipment')}>Equipment page</button>
             <button className={btnGhost} onClick={() => ctx.go('profile')}>Edit profile</button>
           </div>
         }
@@ -423,6 +425,37 @@ export function TechDash({ ctx }: { ctx: Ctx }) {
           </button>
         ))}
       </div>
+
+      {tab === 'Home' && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card title="Today's worklist" subtitle="Booked today, not yet performed"
+            action={<button className={btnCls} onClick={() => setTab('Worklist')}>Open worklist</button>}>
+            {todayWorklist.length === 0
+              ? <Empty title="Nothing booked today" text="Today's waiting appointments will appear here." />
+              : <ApptTable db={db} showMachine appts={todayWorklist} />}
+          </Card>
+          <Card title="Machine status" subtitle="Admin and technician only"
+            action={<button className={btnGhost} onClick={() => setTab('Equipment & Maintenance')}>Equipment & maintenance</button>}>
+            <div className="space-y-2 text-sm">
+              {db.equipment.map((e: any) => (
+                <div key={e.equipment_id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-4 py-2.5">
+                  <span className="font-semibold">{e.name}</span>
+                  <span className="text-slate-500">{e.modality_type}</span>
+                  <StatusBadge status={e.status} />
+                </div>))}
+            </div>
+          </Card>
+          <Card title="Studies awaiting upload" subtitle="Performed studies with no images yet"
+            action={<button className={btnGhost} onClick={() => setTab('My Studies')}>My studies</button>}>
+            {awaitingUpload.length === 0
+              ? <Empty title="No studies awaiting upload" text="Every performed study has images." />
+              : <ul className="space-y-2 text-sm">{awaitingUpload.slice(0, 5).map((s: any) => (
+                  <li key={s.study_id} className="rounded-lg border border-slate-100 bg-slate-50 px-4 py-3">
+                    Study #{s.study_id} · {s.body_part} · {fmtDate(s.study_date)} · {nameOf(db, 'equipment', 'equipment_id', s.equipment_id)}
+                  </li>))}</ul>}
+          </Card>
+        </div>
+      )}
 
       {/* ------------------------------- Worklist ------------------------------ */}
       {tab === 'Worklist' && (

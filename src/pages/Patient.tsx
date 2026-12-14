@@ -60,7 +60,7 @@ function AutoSlotPicker({ examId, date, value, onPick, excludeAppointmentId }: {
     </div>)
 }
 
-export function PatientDash({ ctx }: { ctx: Ctx }) {
+export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
   const { db, profile: patient } = ctx
   const intent = ctx.bookIntent
   const [tab, setTab] = useState<Tab>(intent ? 'book' : 'overview')
@@ -174,7 +174,7 @@ export function PatientDash({ ctx }: { ctx: Ctx }) {
   return (
     <>
       <div className="space-y-6 print:hidden">
-        <SectionTitle kicker="Patient dashboard" title={`Hello, ${patient.full_name}`}
+        <SectionTitle kicker={home ? 'Patient home' : 'Patient dashboard'} title={`Hello, ${patient.full_name}`}
           text="Book scans, follow your studies and read your signed reports." />
 
         {/* Tabs */}
@@ -199,6 +199,30 @@ export function PatientDash({ ctx }: { ctx: Ctx }) {
               <StatCard label="Completed visits" value={completed.length} />
               <StatCard label="Studies performed" value={myStudies.length} />
               <StatCard label="Reports ready" value={finalReports.length} sub="final, doctor-signed" />
+            </div>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <Card title="Next appointment" subtitle="Your soonest booked visit and how to prepare"
+                action={<button type="button" className={btnCls} onClick={() => setTab('book')}>Book a scan</button>}>
+                {upcoming[0] ? (
+                  <div className="space-y-2 text-sm text-slate-600">
+                    <p className="text-base font-bold text-[#0a1628]">{examOfAppt(upcoming[0])?.exam_name}</p>
+                    <p>{fmtDate(upcoming[0].appt_date)} at {upcoming[0].appt_time} · {nameOf(db, 'doctors', 'doctor_id', upcoming[0].doctor_id)}</p>
+                    <p className="rounded-lg bg-teal-50 px-3 py-2 text-teal-900">
+                      <span className="font-bold">Preparation:</span> {examOfAppt(upcoming[0])?.preparation || 'No special preparation.'}
+                    </p>
+                  </div>
+                ) : <Empty title="No upcoming appointment" text="Book your next scan when you are ready." />}
+              </Card>
+              <Card title="Ready reports" subtitle="Final, doctor-signed reports"
+                action={<button type="button" className={btnGhost} onClick={() => setTab('reports')}>My reports</button>}>
+                {finalReports.length === 0
+                  ? <Empty title="No ready reports yet" text="Final reports appear here after the doctor signs them." />
+                  : <ul className="space-y-2 text-sm">{finalReports.slice(0, 3).map((r: any) => (
+                      <li key={r.report_id} className="rounded-lg border border-slate-100 bg-slate-50 px-4 py-3">
+                        <span className="font-semibold">{examOfAppt(apptOf(db.studies.find((x: any) => x.study_id === r.study_id)))?.exam_name || 'Study'}</span>
+                        <span className="text-slate-500"> · signed {fmtDate(r.report_date)}</span>
+                      </li>))}</ul>}
+              </Card>
             </div>
             <Card title="Notifications" subtitle="Derived live from your appointments, studies and reports."
               action={<button type="button" className={btnCls} onClick={() => setTab('book')}>Book a scan</button>}>
@@ -322,7 +346,7 @@ export function PatientDash({ ctx }: { ctx: Ctx }) {
                       </div>
                       <p className="mt-1 text-sm text-slate-500">
                         {fmtDate(s.study_date)} · {s.body_part} ·{' '}
-                        {nameOf(db, 'equipment', 'equipment_id', s.equipment_id)} · Technician{' '}
+                        Technician{' '}
                         {nameOf(db, 'technicians', 'technician_id', s.technician_id)}
                       </p>
 

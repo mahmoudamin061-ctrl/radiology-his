@@ -487,9 +487,14 @@ Demo-only credentials for seeded sample data.
   direct patient inserts/updates bypassing the function are blocked
   (patients may only cancel).
 - Past date/time bookings are rejected in the database (Africa/Cairo).
-- Machine **status and maintenance are admin + technician only** (RLS);
-  visitors/patients/doctors see machine names/types via
-  `public_equipment()` only. Technicians can change the machine before
+- **Equipment and maintenance are admin + technician only** (RLS + grants):
+  no public Equipment page/nav/section/counter, no machine names on
+  visitor/patient/doctor screens, anon access revoked, `public_equipment()`
+  dropped. After login Home is role-specific (patient next appointment +
+  preparation + ready reports; doctor pending critical-first + today +
+  weekly schedule; technician today worklist + machine status + studies
+  awaiting upload; admin statistics + unread + maintenance alerts); the
+  public home is visitors only. Technicians can change the machine before
   the study to a free compatible one (`change_appointment_machine()`).
 - No new tables; the 16-table relation diagram is unchanged — appointments
   still reference patient + doctor + equipment + exam, the assignment is

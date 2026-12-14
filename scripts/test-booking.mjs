@@ -497,5 +497,43 @@ group('Automatic assignment booking (migration 0004 mirror)')
   check('auto reschedule reassigns', rs.ok === true, rs.error)
 }
 
+group('Equipment privacy + role homes + chat grants (A-C)')
+{
+  const fs = await import('node:fs')
+  const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8')
+  const visitor = read('src/pages/Visitor.tsx')
+  const app = read('src/App.tsx')
+  const patient = read('src/pages/Patient.tsx')
+  const doctor = read('src/pages/Doctor.tsx')
+  const mig = read('supabase/migrations/0004_auto_assignment_booking.sql')
+  const chat = read('api/chat.js')
+  check('no public Equipment page/nav/section/counter',
+    !visitor.includes('EquipmentPage') && !visitor.includes('Our machines') &&
+    !visitor.includes('Machines available') && !app.includes("'equipment'"))
+  check('no machine names on patient/doctor screens',
+    !patient.includes("nameOf(db, 'equipment'") &&
+    !doctor.includes("nameOf(db, 'equipment'"))
+  check('role homes wired in App (patient/doctor/tech/admin)',
+    app.includes('<PatientDash ctx={ctx} home />') &&
+    app.includes('<DoctorDash ctx={ctx} home />') &&
+    app.includes('<TechDash ctx={ctx} home />') &&
+    app.includes('<AdminDash ctx={ctx} home />') &&
+    app.includes("view === 'home' && !user"))
+  check('patient home: next appointment + preparation + book + ready reports',
+    patient.includes('Next appointment') && patient.includes('Preparation:') &&
+    patient.includes('Book a scan') && patient.includes('Ready reports'))
+  check('migration revokes anon equipment + drops public_equipment',
+    mig.includes('revoke all on public.equipment from anon') &&
+    mig.includes('drop function if exists public.public_equipment()') &&
+    !mig.includes('grant execute on function public.public_equipment'))
+  check('migration grants service_role tables (chat 42501 fix)',
+    mig.includes('grant select, insert, update, delete on all tables in schema public to service_role'))
+  check('chat context has no equipment, staff-only refusal present',
+    !chat.includes('equipment, and how reports') &&
+    chat.includes('Machine and maintenance details are staff-only'))
+  check('image deploy safeguard script exists',
+    fs.existsSync(new URL('../scripts/check-images.mjs', import.meta.url)))
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

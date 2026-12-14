@@ -223,10 +223,13 @@ console.log('Auto-assignment + equipment privacy (migration 0004):');
     check('patient cannot read maintenance',
       !!maint.error || (maint.data?.length ?? 0) === 0,
       maint.error ? maint.error.message : `rows=${maint.data.length}`);
+    const anonEq = await anon.from('equipment').select('equipment_id');
+    check('anon cannot read equipment at all',
+      !!anonEq.error || (anonEq.data?.length ?? 0) === 0,
+      anonEq.error ? anonEq.error.message : `rows=${anonEq.data.length}`);
     const pub = await anon.rpc('public_equipment');
-    check('visitor public_equipment has no status',
-      !pub.error && pub.data.length > 0 && pub.data.every(r => !('status' in r)),
-      pub.error ? pub.error.message : `rows=${pub.data.length}`);
+    check('public_equipment RPC removed',
+      !!pub.error, pub.error ? pub.error.message : 'RPC still exists!');
     const tech = newClient();
     const tok = await login(tech, { email: 'karim@radiology.demo', password: 'tech123' }, 'technician');
     if (tok) {

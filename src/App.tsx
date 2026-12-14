@@ -17,7 +17,6 @@ import { LogoMark, Wordmark, type Ctx } from './components/ui'
 const Home = lazy(() => import('./pages/Visitor').then(m => ({ default: m.Home })))
 const ExamsPage = lazy(() => import('./pages/Visitor').then(m => ({ default: m.ExamsPage })))
 const DoctorsPage = lazy(() => import('./pages/Visitor').then(m => ({ default: m.DoctorsPage })))
-const EquipmentPage = lazy(() => import('./pages/Visitor').then(m => ({ default: m.EquipmentPage })))
 const ContactPage = lazy(() => import('./pages/Visitor').then(m => ({ default: m.ContactPage })))
 const TeamPage = lazy(() => import('./pages/Visitor').then(m => ({ default: m.TeamPage })))
 const LoginPage = lazy(() => import('./pages/Auth').then(m => ({ default: m.LoginPage })))
@@ -32,7 +31,7 @@ const ChatPage = lazy(() => import('./pages/Chat').then(m => ({ default: m.ChatP
 
 type Toast = { id: number; msg: string; kind: 'success' | 'error' }
 
-const PUBLIC_VIEWS = ['home', 'exams', 'doctors', 'equipment', 'contact', 'login', 'register', 'team']
+const PUBLIC_VIEWS = ['home', 'exams', 'doctors', 'contact', 'login', 'register', 'team']
 
 export default function App() {
   const [db, setDb] = useState<DB>(emptyDb)
@@ -134,7 +133,7 @@ export default function App() {
 
   const nav: [string, string][] = [
     ['home', 'Home'], ['exams', 'Exams & Prices'], ['doctors', 'Doctors'],
-    ['equipment', 'Equipment'], ['contact', 'Contact'],
+    ['contact', 'Contact'],
     ...(user
       ? [['dashboard', 'My Dashboard'], ['profile', 'My Profile'], ['chat', 'Assistant Chat']] as [string, string][]
       : [['login', 'Sign In'], ['register', 'Register']] as [string, string][]),
@@ -223,10 +222,16 @@ export default function App() {
             <p className="text-sm font-semibold">Loading…</p>
           </div>
         )}>
-        {view === 'home' && <Home ctx={ctx} />}
+        {view === 'home' && !user && <Home ctx={ctx} />}
+        {view === 'home' && user && (
+          user.role === 'patient' ? <PatientDash ctx={ctx} home />
+          : user.role === 'doctor' ? <DoctorDash ctx={ctx} home />
+          : user.role === 'technician' ? <TechDash ctx={ctx} home />
+          : user.role === 'admin' ? <AdminDash ctx={ctx} home />
+          : <Home ctx={ctx} />
+        )}
         {view === 'exams' && <ExamsPage ctx={ctx} />}
         {view === 'doctors' && <DoctorsPage ctx={ctx} />}
-        {view === 'equipment' && <EquipmentPage ctx={ctx} />}
         {view === 'contact' && <ContactPage ctx={ctx} />}
         {view === 'team' && <TeamPage ctx={ctx} />}
         {view === 'login' && <LoginPage ctx={ctx} onLogin={onLogin} />}
@@ -261,7 +266,7 @@ export default function App() {
           <div>
             <div className="font-semibold text-white mb-2">Explore</div>
             <div className="grid gap-1">
-              {nav.slice(0, 5).map(([v, label]) => (
+              {nav.slice(0, 4).map(([v, label]) => (
                 <button key={v} className="min-h-[36px] text-left transition hover:text-teal-300" onClick={() => go(v)}>{label}</button>
               ))}
             </div>

@@ -292,7 +292,7 @@ const blankEquipment = {
   model: '', room_no: '', status: 'active', installed_year: String(new Date().getFullYear()),
 }
 
-export function AdminDash({ ctx }: { ctx: Ctx }) {
+export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
   const { db } = ctx
   const [tab, setTab] = useState<(typeof TABS)[number]>('Overview')
   // Appointments tab
@@ -508,12 +508,11 @@ export function AdminDash({ ctx }: { ctx: Ctx }) {
 
   return (
     <div className="space-y-6">
-      <Card title="Department administration"
+      <Card title={home ? "Admin home" : "Department administration"}
         subtitle="Live numbers from the 16 Phase 1 tables — nothing here is hard-coded"
         action={
           <div className="flex gap-2">
             <button className={btnGhost} onClick={() => ctx.go('exams')}>Public exam catalog</button>
-            <button className={btnGhost} onClick={() => ctx.go('equipment')}>Public equipment page</button>
           </div>
         }>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -589,11 +588,28 @@ export function AdminDash({ ctx }: { ctx: Ctx }) {
           </div>
 
           <div className="grid gap-6 lg:grid-cols-3">
+            <Card title="Maintenance alerts" subtitle="Open work and machines that cannot be booked"
+              action={<button className={btnGhost} onClick={() => setTab('Equipment & Maintenance')}>Equipment & maintenance</button>}>
+              {db.maintenance.filter((m: any) => m.status !== 'done').length === 0 &&
+               db.equipment.filter((e: any) => e.status !== 'active').length === 0
+                ? <Empty title="No maintenance alerts" text="All machines are active and no work is open." />
+                : <div className="space-y-2 text-sm">
+                    {db.equipment.filter((e: any) => e.status !== 'active').map((e: any) => (
+                      <p key={e.equipment_id} className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2">
+                        <span className="font-semibold">{e.name}</span> is {e.status} and cannot be booked.
+                      </p>))}
+                    {db.maintenance.filter((m: any) => m.status !== 'done').slice(0, 5).map((m: any) => (
+                      <p key={m.maintenance_id} className="rounded-lg border border-slate-200 p-2">
+                        <span className="font-medium">{nameOf(db, 'equipment', 'equipment_id', m.equipment_id)}</span>
+                        <span className="text-slate-500"> · {String(m.status).replace(/_/g, ' ')} · {fmtDate(m.maintenance_date)}</span>
+                      </p>))}
+                  </div>}
+            </Card>
             <Card title="Recent appointments" subtitle="Latest dates first"
               action={<button className={btnGhost} onClick={() => setTab('Appointments')}>Manage</button>}>
               {sortedAppts.length === 0
                 ? <Empty title="No appointments" text="Bookings will appear here." />
-                : <ApptTable db={db} appts={sortedAppts.slice(0, 5)} />}
+                : <ApptTable db={db} showMachine appts={sortedAppts.slice(0, 5)} />}
             </Card>
             <Card title="Pending reports" subtitle="Studies without a final report"
               action={<button className={btnGhost} onClick={() => setTab('Studies & Reports')}>View studies</button>}>

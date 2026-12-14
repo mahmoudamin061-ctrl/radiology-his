@@ -10,9 +10,9 @@
 --    + guard trigger (patients may only cancel their own booking).
 -- 2. Technicians (or admin) may change the machine before the study via
 --    change_appointment_machine(), only to a free compatible machine.
--- 3. Machine status + maintenance are readable only by admin + technician.
---    Other roles get public_equipment() (name/type/manufacturer/model/room,
---    never status or maintenance).
+-- 3. Equipment + maintenance are readable only by admin + technician.
+--    No public equipment page/RPC: anon access is revoked entirely and
+--    patient/doctor/visitor screens never show machine names.
 -- 4. Past date/time bookings are rejected in the database (Africa/Cairo).
 -- 5. service_role table grants (missing in 0003; /api/chat lookup failed
 --    with 42501 without them).
@@ -66,20 +66,11 @@ create policy maintenance_select on public.maintenance
   for select to authenticated
   using (public.is_admin() or public.is_technician());
 
--- Anon loses direct equipment reads; public names/types come from the RPC.
-revoke select on public.equipment from anon;
-revoke select on public.maintenance from anon;
-
-create or replace function public.public_equipment()
-returns table (equipment_id bigint, name text, modality_type text,
-               manufacturer text, model text, room_no text, installed_year int)
-language sql stable security definer set search_path = public as $$
-  select equipment_id, name, modality_type, manufacturer, model, room_no,
-         installed_year
-  from public.equipment order by equipment_id
-$$;
-revoke all on function public.public_equipment() from public;
-grant execute on function public.public_equipment() to anon, authenticated;
+-- Anon loses ALL equipment/maintenance access; no public equipment RPC.
+revoke all on public.equipment from anon;
+revoke all on public.maintenance from anon;
+revoke all on public.equipment_usage from anon, authenticated;
+drop function if exists public.public_equipment();
 
 -- ---- 1. direct patient writes blocked ---------------------------------------
 drop policy if exists appointments_insert on public.appointments;

@@ -353,7 +353,11 @@ for chat/admin actions.
    `VITE_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (Secret,
    server-only), plus optional `GEMINI_API_KEY` / `MODEL_API_KEY`.
 5. Verify with `npm run test:rls` (needs `SUPABASE_URL` +
-   `SUPABASE_ANON_KEY` env), then deploy including `public/images/` JPGs.
+   `SUPABASE_ANON_KEY` env).
+6. Deploy from the LOCAL folder including `public/images/` JPGs (they are
+   not in Git): run `npm run deploy:prod` first — it checks all 8 JPGs in
+   `public/` and `dist/` and fails if any is missing — then deploy that
+   folder/build to Vercel. Never deploy Git alone.
 
 ## Project structure
 
@@ -459,10 +463,17 @@ relative to today, so the suite passes on any day.
   (fewest bookings that day), direct patient inserts are blocked, past
   bookings are rejected (Africa/Cairo), technicians can change the machine
   before the study, and machine status/maintenance are admin+technician
-  only (`public_equipment()` exposes names/types only). Migration 0004
-  also adds the missing `service_role` grants that made logged-in
-  `/api/chat` return 401 `lookup_error:42501`. Apply 0004 in the SQL
-  Editor, re-run `npm run test:rls`, then merge/deploy only after approval.
+  only — there is no public Equipment page/nav/section/counter, no machine
+  names on visitor/patient/doctor screens, anon equipment access is revoked
+  and `public_equipment()` is dropped. After login, Home is role-specific
+  (patient next appointment + preparation + ready reports; doctor pending
+  critical-first + today + weekly schedule; technician today worklist +
+  machine status + studies awaiting upload; admin statistics + unread
+  messages + maintenance alerts); the public home is visitors only.
+  Migration 0004 also adds the missing `service_role` grants that made
+  logged-in `/api/chat` return 401 `lookup_error:42501` (verified live
+  2026-12-15 with a demo patient JWT). Apply 0004 in the SQL Editor, then
+  re-run `npm run test:rls` and a logged-in chat check.
 - **Seeded sample data only.** Demo accounts/passwords are documented
   above for invented data; rotate/remove them before any real use.
 - **AI assist is a record, not a model.** No image is actually analysed;
