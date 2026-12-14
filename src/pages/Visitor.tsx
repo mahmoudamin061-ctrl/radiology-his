@@ -183,9 +183,9 @@ export function Home({ ctx }: { ctx: Ctx }) {
           <StatCard label="Exams in catalog" value={db.exam_catalog.length} />
           <StatCard label="Radiologists" value={db.doctors.length} />
           <StatCard label="Active machines" value={`${activeMachines} / ${db.equipment.length}`} />
-          <StatCard label="Registered patients" value={db.patients.length} />
-          <StatCard label="Studies performed" value={db.studies.length} />
-          <StatCard label="Reports issued" value={db.reports.filter((r: any) => r.status === 'final').length} sub="final, doctor-signed" />
+          <StatCard label="Registered patients" value={db.public_stats?.patients ?? db.patients.length} />
+          <StatCard label="Studies performed" value={db.public_stats?.studies ?? db.studies.length} />
+          <StatCard label="Reports issued" value={db.public_stats?.final_reports ?? db.reports.filter((r: any) => r.status === 'final').length} sub="final, doctor-signed" />
         </div>
       </section>
 
@@ -379,7 +379,7 @@ export function DoctorsPage({ ctx }: { ctx: Ctx }) {
             const sched = db.doctor_schedules
               .filter((s: any) => s.doctor_id === doc.doctor_id)
               .sort((a: any, b: any) => a.day_of_week - b.day_of_week)
-            const upcoming = db.appointments.filter(
+            const upcoming = (db.busy_appointments ?? db.appointments).filter(
               (a: any) => a.doctor_id === doc.doctor_id && a.status === 'booked').length
             return (
               <Card key={doc.doctor_id}>

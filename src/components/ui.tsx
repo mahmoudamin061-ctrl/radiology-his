@@ -26,6 +26,7 @@ export type Ctx = {
   user: any
   profile: any
   resetDemo?: () => void
+  reload?: () => Promise<void>
   bookIntent?: any
   setBookIntent?: (intent: any) => void
 }

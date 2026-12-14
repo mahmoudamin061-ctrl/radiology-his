@@ -10,7 +10,7 @@
 import {
   seed, bookAppointment, createStudy, createReport, dayOfWeek, TABLES,
   availableSlots, cancelAppointment, rescheduleAppointment,
-  registerPatient, loginUser, updateProfile, changePassword,
+  registerPatient, updateProfile,
   saveExam, deleteExam, saveEquipment, deleteEquipment,
   setUserActive, deleteUser, addContactMessage, setContactStatus,
   sendChatMessage, assistantReply, addStudyImages, today,
@@ -135,34 +135,24 @@ group('Available slots, cancel and reschedule')
 // ============================================================================
 // Registration, login, profile, password
 // ============================================================================
-group('Registration, login, profile and password')
+group('Registration and profile (Auth is Supabase-side)')
 {
   const d = seed()
-  r = registerPatient(d, { full_name: 'Test Patient', username: 'test.patient', email: 'test@patient.demo', password: 'secret123', phone: '0100 000 0000', allergies: 'None known' })
+  r = registerPatient(d, { full_name: 'Test Patient', username: 'test.patient', email: 'test@patient.demo', phone: '0100 000 0000', allergies: 'None known' })
   check('registerPatient creates a user + patient profile', r.ok === true && r.user.role === 'patient' && r.patient.user_id === r.user.user_id, r.error ?? '')
-  r = registerPatient(d, { full_name: 'Copy Cat', username: 'hana', email: 'other@patient.demo', password: 'secret123' })
+  r = registerPatient(d, { full_name: 'Copy Cat', username: 'hana', email: 'other@patient.demo' })
   check('duplicate username is rejected', r.ok === false && /already taken/.test(r.error), r.error)
-  r = registerPatient(d, { full_name: 'Copy Cat', username: 'copy.cat', email: 'hana@patient.demo', password: 'secret123' })
+  r = registerPatient(d, { full_name: 'Copy Cat', username: 'copy.cat', email: 'hana@patient.demo' })
   check('duplicate email is rejected', r.ok === false && /already registered/.test(r.error), r.error)
 
-  r = loginUser(d, 'test.patient', 'secret123')
-  check('loginUser succeeds with correct credentials', r.ok === true && r.user.username === 'test.patient')
-  r = loginUser(d, 'test.patient', 'wrong-password')
-  check('loginUser rejects a wrong password', r.ok === false, r.error)
-  r = loginUser(d, 'tarek', 'patient123') // seeded is_active = false
-  check('loginUser rejects a deactivated account (tarek)', r.ok === false && /deactivated/.test(r.error), r.error)
+  check('no password is stored on user rows (Supabase Auth owns credentials)',
+    d.users.every(u => !('password' in u)))
 }
 {
   const d = seed()
   r = updateProfile(d, 6, { phone: '0100 555 1234', allergies: 'Dust', emergency_contact: 'Sister — 0100 555 9999' })
   check('updateProfile edits the patient profile row',
     r.ok === true && r.profile.phone === '0100 555 1234' && r.profile.allergies === 'Dust', r.error ?? '')
-  r = changePassword(d, 6, 'not-the-password', 'newpass123')
-  check('changePassword with wrong current password is rejected', r.ok === false, r.error)
-  r = changePassword(d, 6, 'patient123', 'newpass123')
-  check('changePassword with correct current password succeeds', r.ok === true)
-  check('login works with the new password', loginUser(d, 'hana', 'newpass123').ok === true)
-  check('login fails with the old password', loginUser(d, 'hana', 'patient123').ok === false)
 }
 
 // ============================================================================
@@ -195,14 +185,13 @@ group('Admin CRUD (exams, equipment, users, contact inbox)')
   const d = seed()
   r = setUserActive(d, 7, false) // youssef
   check('setUserActive deactivates a user', r.ok === true && r.user.is_active === false)
-  check('deactivated user can no longer log in', loginUser(d, 'youssef', 'patient123').ok === false)
   r = setUserActive(d, 7, true)
-  check('setUserActive reactivates a user', r.ok === true && loginUser(d, 'youssef', 'patient123').ok === true)
+  check('setUserActive reactivates a user', r.ok === true && r.user.is_active === true)
   r = deleteUser(d, 1) // admin is a protected demo account
   check('deleteUser refuses a protected seeded account (admin)', r.ok === false && /Seeded accounts/.test(r.error), r.error)
   r = deleteUser(d, 6) // hana is also protected
   check('deleteUser refuses a protected demo patient (hana)', r.ok === false, r.error)
-  const reg = registerPatient(d, { full_name: 'Disposable Patient', username: 'disposable', email: 'disposable@patient.demo', password: 'secret123' })
+  const reg = registerPatient(d, { full_name: 'Disposable Patient', username: 'disposable', email: 'disposable@patient.demo' })
   r = deleteUser(d, reg.user.user_id)
   check('deleteUser removes a new patient with no appointments',
     r.ok === true && !d.users.some(u => u.user_id === reg.user.user_id) && !d.patients.some(p => p.user_id === reg.user.user_id))
@@ -394,10 +383,10 @@ group('Assigned doctor, intervals, seed integrity')
   check('usageCount is derived from studies', usageCount(d, 3) === d.studies.filter(s => s.equipment_id === 3).length && usageCount(d, 3) === 2)
 
   // Admin creates staff; new doctor can sign in.
-  r = createStaff(d, { role: 'doctor', full_name: 'Dr. Test', username: 'dr.test', email: 'test@radiology.demo', password: 'doctor123', specialization: 'Neuroradiology' })
+  r = createStaff(d, { role: 'doctor', full_name: 'Dr. Test', username: 'dr.test', email: 'test@radiology.demo', specialization: 'Neuroradiology' })
   check('admin creates doctor account with profile', r.ok === true && r.profile.doctor_id > 0, r.error ?? '')
-  check('new staff can sign in', loginUser(d, 'dr.test', 'doctor123').ok === true)
-  r = createStaff(d, { role: 'patient', full_name: 'X', username: 'x1', email: 'x1@x.demo', password: 'secret1' })
+  check('new staff row carries no password', !('password' in r.user))
+  r = createStaff(d, { role: 'patient', full_name: 'X', username: 'x1', email: 'x1@x.demo' })
   check('createStaff rejects non-staff role', r.ok === false, r.error)
 
   // FK-safe deletes.
@@ -447,33 +436,36 @@ group('Final-report lock and study/schedule guards')
     slots.find(x => x.time === '09:00')?.doctorBusy === false)
 }
 
-group('Ready-made demo accounts: username + email login')
+group('Ready-made demo accounts (Supabase Auth seeded separately)')
 {
   const d = seed()
   const demo = [
-    ['admin', 'admin@radiology.demo', 'admin123', 'admin'],
-    ['dr.sara', 'sara@radiology.demo', 'doctor123', 'doctor'],
-    ['dr.omar', 'omar@radiology.demo', 'doctor123', 'doctor'],
-    ['dr.laila', 'laila@radiology.demo', 'doctor123', 'doctor'],
-    ['tech.karim', 'karim@radiology.demo', 'tech123', 'technician'],
-    ['tech.nour', 'nour@radiology.demo', 'tech123', 'technician'],
-    ['tech.mina', 'mina@radiology.demo', 'tech123', 'technician'],
-    ['hana', 'hana@patient.demo', 'patient123', 'patient'],
-    ['youssef', 'youssef@patient.demo', 'patient123', 'patient'],
-    ['mariam', 'mariam@patient.demo', 'patient123', 'patient'],
-    ['karim.patient', 'karim@patient.demo', 'patient123', 'patient'],
-    ['salma', 'salma@patient.demo', 'patient123', 'patient'],
+    ['admin', 'admin@radiology.demo', 'admin'],
+    ['dr.sara', 'sara@radiology.demo', 'doctor'],
+    ['dr.omar', 'omar@radiology.demo', 'doctor'],
+    ['dr.laila', 'laila@radiology.demo', 'doctor'],
+    ['tech.karim', 'karim@radiology.demo', 'technician'],
+    ['tech.nour', 'nour@radiology.demo', 'technician'],
+    ['tech.mina', 'mina@radiology.demo', 'technician'],
+    ['hana', 'hana@patient.demo', 'patient'],
+    ['youssef', 'youssef@patient.demo', 'patient'],
+    ['mariam', 'mariam@patient.demo', 'patient'],
+    ['karim.patient', 'karim@patient.demo', 'patient'],
+    ['salma', 'salma@patient.demo', 'patient'],
   ]
-  for (const [username, email, password, role] of demo) {
-    const byName = loginUser(d, username, password)
-    const byEmail = loginUser(d, email.toUpperCase(), password)
-    check(`demo ${username} logs in by username and email (${role})`,
-      byName.ok && byName.user.role === role && byEmail.ok && byEmail.user.username === username)
+  for (const [username, email, role] of demo) {
+    const u = d.users.find(x => x.username === username)
+    check(`demo ${username} exists with email + role (${role}), no password`,
+      u?.email === email && u?.role === role && u?.is_active === true && !('password' in u))
   }
-  check('deactivated tarek refused by username and email',
-    !loginUser(d, 'tarek', 'patient123').ok && !loginUser(d, 'tarek@patient.demo', 'patient123').ok)
-  check('wrong password refused by email too',
-    !loginUser(d, 'hana@patient.demo', 'wrong').ok)
+  const tarek = d.users.find(x => x.username === 'tarek')
+  check('deactivated tarek stays inactive', tarek?.is_active === false)
+  // Busy-slot intervals from the RPC (no patient data) block slots + booking.
+  const day = d.appointments[0].appt_date
+  d.busy_appointments = [{ appointment_id: 'busy-1', doctor_id: 1, equipment_id: 1, exam_id: 1, appt_date: day, appt_time: '09:00', duration_min: 20, status: 'booked' }]
+  const slots = availableSlots(d, 1, day, 1, 20, 1)
+  check('busy_slots interval blocks the slot without patient data',
+    slots.find(x => x.time === '09:00')?.doctorBusy === true)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

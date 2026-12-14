@@ -1,0 +1,309 @@
+// RadFlow — Supabase Auth + RLS integration test (scripts/test-rls.mjs)
+//
+// Verifies supabase/migrations/0003_supabase_auth_rls.sql against a real
+// Supabase project that has 0001 + 0002 + 0003 applied and the seeded demo
+// users linked to Supabase Auth accounts (see the header of 0003).
+//
+// Environment:
+//   SUPABASE_URL            (or VITE_SUPABASE_URL)
+//   SUPABASE_ANON_KEY       (or VITE_SUPABASE_ANON_KEY)
+//   RLS_PATIENT_EMAIL       default hana@patient.demo     (demo only)
+//   RLS_PATIENT_PASSWORD    default patient123            (demo only)
+//   RLS_PATIENT2_EMAIL      default youssef@patient.demo  (demo only)
+//   RLS_PATIENT2_PASSWORD   default patient123            (demo only)
+//
+// Without SUPABASE_URL / SUPABASE_ANON_KEY it prints SKIP and exits 0, so
+// CI without a Supabase project stays green — but it also proves nothing.
+// With them set, any failed check exits 1. The concurrency check books a
+// real slot with two patient sessions and cancels the winner afterwards.
+
+const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+const anonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+
+if (!url || !anonKey) {
+  console.log(
+    'SKIP test-rls: SUPABASE_URL / SUPABASE_ANON_KEY not set ' +
+      '(or VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY). ' +
+      'RLS was NOT tested against a live Supabase project.'
+  );
+  process.exit(0);
+}
+
+const patient1 = {
+  email: process.env.RLS_PATIENT_EMAIL || 'hana@patient.demo',
+  password: process.env.RLS_PATIENT_PASSWORD || 'patient123',
+};
+const patient2 = {
+  email: process.env.RLS_PATIENT2_EMAIL || 'youssef@patient.demo',
+  password: process.env.RLS_PATIENT2_PASSWORD || 'patient123',
+};
+
+const { createClient } = await import('@supabase/supabase-js');
+
+let passed = 0;
+let failed = 0;
+
+function check(name, ok, detail = '') {
+  if (ok) {
+    passed += 1;
+    console.log(`  PASS ${name}${detail ? ` (${detail})` : ''}`);
+  } else {
+    failed += 1;
+    console.log(`  FAIL ${name}${detail ? ` (${detail})` : ''}`);
+  }
+}
+
+function newClient() {
+  return createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+// Calendar-date helpers in UTC so day-of-week matches the stored appt_date
+// (doctor_schedules.day_of_week: 0 = Sunday .. 6 = Saturday).
+function addDays(date, days) {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  d.setUTCDate(d.getUTCDate() + days);
+  return d;
+}
+function fmtDate(d) {
+  return d.toISOString().slice(0, 10);
+}
+function toMinutes(hhmmss) {
+  const [h, m] = hhmmss.split(':').map(Number);
+  return h * 60 + m;
+}
+function fmtTime(minutes) {
+  const h = String(Math.floor(minutes / 60)).padStart(2, '0');
+  const m = String(minutes % 60).padStart(2, '0');
+  return `${h}:${m}:00`;
+}
+
+async function login(client, who, label) {
+  const { data, error } = await client.auth.signInWithPassword(who);
+  check(`${label} can sign in (${who.email})`, !error && !!data?.user,
+    error ? error.message : '');
+  return !error;
+}
+
+async function ownPatient(client, label) {
+  const { data, error } = await client.from('patients').select('*');
+  check(`${label} reads own patient profile`, !error && data?.length === 1,
+    error ? error.message : `rows=${data?.length ?? 0}`);
+  return data?.[0] ?? null;
+}
+
+// ---------------------------------------------------------------- anon ----
+console.log('Anonymous visitor:');
+const anon = newClient();
+{
+  const { data, error } = await anon.from('exam_catalog').select('exam_id, exam_name');
+  check('anon can read exam_catalog', !error && data.length > 0,
+    error ? error.message : `rows=${data?.length ?? 0}`);
+
+  const { data: doctors, error: doctorsError } = await anon
+    .from('doctors')
+    .select('doctor_id, full_name');
+  check('anon can read doctors', !doctorsError && doctors.length > 0,
+    doctorsError ? doctorsError.message : `rows=${doctors?.length ?? 0}`);
+
+  const { data: patients, error: patientsError } = await anon
+    .from('patients')
+    .select('patient_id');
+  check('anon cannot read patients (denied or empty)',
+    !!patientsError || patients.length === 0,
+    patientsError ? patientsError.message : `rows=${patients.length}`);
+
+  const { data: stats, error: statsError } = await anon.rpc('public_stats');
+  check('anon public_stats() returns counters',
+    !statsError && typeof stats?.patients === 'number',
+    statsError ? statsError.message : JSON.stringify(stats));
+}
+
+// ------------------------------------------------------------- patient 1 --
+console.log(`Patient session (${patient1.email}):`);
+const c1 = newClient();
+let me1 = null;
+if (await login(c1, patient1, 'patient 1')) {
+  const { data: me, error: meError } = await c1
+    .from('users')
+    .select('user_id, username, email, role, is_active')
+    .eq('email', patient1.email)
+    .maybeSingle();
+  check('patient reads own users row', !meError && !!me,
+    meError ? meError.message : `role=${me?.role}`);
+  me1 = me;
+
+  const profile = await ownPatient(c1, 'patient 1');
+
+  if (profile) {
+    const { data: others, error: othersError } = await c1
+      .from('patients')
+      .select('patient_id')
+      .neq('patient_id', profile.patient_id);
+    check('patient sees no other patients',
+      !othersError && others.length === 0,
+      othersError ? othersError.message : `rows=${others?.length ?? 0}`);
+
+    const { data: appts, error: apptsError } = await c1
+      .from('appointments')
+      .select('appointment_id, patient_id, status');
+    check('patient appointments are all their own',
+      !apptsError && appts.every((a) => a.patient_id === profile.patient_id),
+      apptsError ? apptsError.message : `rows=${appts?.length ?? 0}`);
+  }
+
+  // Role escalation must fail (RLS filters the update to zero rows, and the
+  // guard trigger would reject it even if a policy allowed the row).
+  if (me1) {
+    const { data: updated, error: updateError } = await c1
+      .from('users')
+      .update({ role: 'admin' })
+      .eq('user_id', me1.user_id)
+      .select('user_id, role');
+    const { data: after } = await c1
+      .from('users')
+      .select('role')
+      .eq('user_id', me1.user_id)
+      .maybeSingle();
+    check('patient cannot change own role',
+      (!!updateError || (updated?.length ?? 0) === 0) && after?.role === 'patient',
+      updateError ? updateError.message : `role after=${after?.role}`);
+  }
+
+  const today = new Date();
+  const { data: busy, error: busyError } = await c1.rpc('busy_slots_range', {
+    p_from: fmtDate(addDays(today, 0)),
+    p_to: fmtDate(addDays(today, 30)),
+  });
+  check('busy_slots_range returns intervals', !busyError && Array.isArray(busy),
+    busyError ? busyError.message : `rows=${busy?.length ?? 0}`);
+  check('busy_slots_range exposes no patient data',
+    Array.isArray(busy) &&
+      busy.every((r) => !('patient_id' in r) && !('appointment_id' in r) && !('reason' in r)),
+    busy?.length ? `keys=${Object.keys(busy[0]).join(',')}` : 'no rows in range');
+}
+
+// ------------------------------------------- concurrent overlapping booking --
+console.log('Concurrent overlapping bookings (two patient sessions):');
+const c2 = newClient();
+try {
+  const ok1 = !!me1;
+  const ok2 = await login(c2, patient2, 'patient 2');
+  const profile1 = ok1 ? await ownPatient(c1, 'patient 1 (booking)') : null;
+  const profile2 = ok2 ? await ownPatient(c2, 'patient 2') : null;
+
+  if (!profile1 || !profile2) {
+    check('both patient profiles available for booking race', false,
+      'login/profile failed above');
+  } else {
+    // Pick a real future slot from the live data: a doctor's working day,
+    // an active machine whose modality matches an exam, no blocking
+    // maintenance, and no busy interval overlapping the chosen start.
+    const [{ data: schedules }, { data: exams }, { data: machines },
+           { data: maintenance }] = await Promise.all([
+      c1.from('doctor_schedules').select('*'),
+      c1.from('exam_catalog').select('*'),
+      c1.from('equipment').select('*').eq('status', 'active'),
+      c1.from('maintenance').select('*'),
+    ]);
+    const today = new Date();
+    const { data: busy } = await c1.rpc('busy_slots_range', {
+      p_from: fmtDate(addDays(today, 1)),
+      p_to: fmtDate(addDays(today, 60)),
+    });
+
+    let slot = null;
+    for (let offset = 1; offset <= 60 && !slot; offset += 1) {
+      const date = addDays(today, offset);
+      const dateStr = fmtDate(date);
+      const dow = date.getUTCDay();
+      for (const schedule of schedules ?? []) {
+        if (schedule.day_of_week !== dow || slot) continue;
+        for (const exam of exams ?? []) {
+          if (slot) break;
+          const duration = exam.duration_min ?? 30;
+          for (const machine of machines ?? []) {
+            if (machine.modality_type !== exam.modality_type) continue;
+            const blocked = (maintenance ?? []).some(
+              (m) => m.equipment_id === machine.equipment_id &&
+                (m.status === 'in_progress' ||
+                  (m.status === 'scheduled' && m.maintenance_date === dateStr))
+            );
+            if (blocked) continue;
+            const start0 = toMinutes(schedule.start_time);
+            const end0 = toMinutes(schedule.end_time);
+            for (let start = start0; start + duration <= end0 && !slot; start += 15) {
+              const clash = (busy ?? []).some(
+                (b) => b.appt_date === dateStr &&
+                  (b.doctor_id === schedule.doctor_id ||
+                    b.equipment_id === machine.equipment_id) &&
+                  start < toMinutes(b.appt_time) + b.duration_min &&
+                  toMinutes(b.appt_time) < start + duration
+              );
+              if (!clash) {
+                slot = {
+                  doctor_id: schedule.doctor_id,
+                  equipment_id: machine.equipment_id,
+                  exam_id: exam.exam_id,
+                  appt_date: dateStr,
+                  appt_time: fmtTime(start),
+                };
+              }
+            }
+            if (slot) break;
+          }
+        }
+      }
+    }
+
+    check('found a free future slot from schedules/exams/equipment', !!slot,
+      slot ? JSON.stringify(slot) : 'no slot in next 60 days');
+
+    if (slot) {
+      const attempt = (client, patientId) =>
+        client
+          .from('appointments')
+          .insert({
+            ...slot,
+            patient_id: patientId,
+            reason: 'RLS concurrency test',
+            status: 'booked',
+          })
+          .select('appointment_id, patient_id, status')
+          .single();
+
+      const [r1, r2] = await Promise.all([
+        attempt(c1, profile1.patient_id),
+        attempt(c2, profile2.patient_id),
+      ]);
+      const winners = [r1, r2].filter((r) => !r.error && r.data);
+      const losers = [r1, r2].filter((r) => r.error);
+      check('exactly one overlapping booking succeeds',
+        winners.length === 1 && losers.length === 1,
+        `successes=${winners.length} errors=${losers.length}` +
+          (losers[0] ? ` loser: ${losers[0].error.message}` : ''));
+
+      // Cleanup: cancel the winner so the slot is free again.
+      if (winners.length === 1) {
+        const winner = winners[0].data;
+        const winnerClient =
+          winner.patient_id === profile1.patient_id ? c1 : c2;
+        const { data: cancelled, error: cancelError } = await winnerClient
+          .from('appointments')
+          .update({ status: 'cancelled' })
+          .eq('appointment_id', winner.appointment_id)
+          .select('appointment_id, status')
+          .single();
+        check('cleanup: winning booking cancelled',
+          !cancelError && cancelled?.status === 'cancelled',
+          cancelError ? cancelError.message : `appointment_id=${winner.appointment_id}`);
+      }
+    }
+  }
+} finally {
+  await Promise.allSettled([c1.auth.signOut(), c2.auth.signOut()]);
+}
+
+console.log(`\ntest-rls: ${passed} passed, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

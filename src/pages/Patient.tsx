@@ -398,8 +398,8 @@ export function PatientDash({ ctx }: { ctx: Ctx }) {
                       {/* Image gallery: uploaded data URLs render, seeded files show as chips */}
                       {images.length > 0 && (
                         <div className="mt-3 flex flex-wrap gap-2">
-                          {images.map((img: any) => img.data_url ? (
-                            <img key={img.image_id} src={img.data_url} alt={img.file_path}
+                          {images.map((img: any) => (img.signed_url || img.data_url) ? (
+                            <img key={img.image_id} src={img.signed_url || img.data_url} alt={img.file_path}
                               className="h-24 w-24 rounded-lg border border-slate-200 object-cover" />
                           ) : (
                             <span key={img.image_id} title={img.file_path}

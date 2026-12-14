@@ -12,13 +12,14 @@
 import { useMemo, useState } from 'react'
 import {
   MODALITIES, today, usageCount, aiOfStudy, reportOfStudy, imagesOfStudy,
-  patientOfAppointment, examOf, createStudy, addStudyImages,
+  patientOfAppointment, examOf,
   addMaintenance, setMaintenanceStatus,
 } from '../lib/core'
 import {
   Card, Field, inputCls, btnCls, btnGhost, Empty, Badge, StatCard,
   Table, fmtDate, nameOf, PriorityBadge, StatusBadge, Modal,
 } from '../components/ui'
+import { supabase } from '../lib/supabase'
 
 type Ctx = {
   db: any
@@ -27,13 +28,14 @@ type Ctx = {
   go: (view: string) => void
   user: any
   profile: any
+  reload?: () => Promise<void>
 }
 
 /** One queued upload before it is stored as an images row. */
-type Upload = { file_path: string; file_format: string; data_url: string }
+type Upload = { file_path: string; file_format: string; data_url: string; file: File }
 
 /** Read picked files into upload records (image previews via FileReader). */
-const MAX_UPLOAD_BYTES = 2 * 1024 * 1024 // demo DB lives in localStorage; keep uploads small
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024 // private Supabase Storage bucket limit for this demo
 function readFiles(files: FileList | null): Promise<Upload[]> {
   if (!files?.length) return Promise.resolve([])
   const list = Array.from(files)
@@ -43,8 +45,8 @@ function readFiles(files: FileList | null): Promise<Upload[]> {
   if (badType) return Promise.reject(new Error(`"${badType.name}" is not an image or DICOM (.dcm) file.`))
   // DICOM files are registered by name only (no bytes stored), so the 2 MB
   // cap applies to inline images, not to DICOM registrations.
-  const tooBig = list.find(f => !isDicom(f) && f.size > MAX_UPLOAD_BYTES)
-  if (tooBig) return Promise.reject(new Error(`"${tooBig.name}" is larger than 2 MB. Image uploads are stored in the browser — please use a smaller image (DICOM files are registered by name, any size).`))
+  const tooBig = list.find(f => f.size > MAX_UPLOAD_BYTES)
+  if (tooBig) return Promise.reject(new Error(`"${tooBig.name}" is larger than 25 MB (upload limit).`))
   const totalInline = list.filter(f => !isDicom(f)).reduce((sum, f) => sum + f.size, 0)
   if (totalInline > 6 * 1024 * 1024) return Promise.reject(new Error('Those images total more than 6 MB — please upload fewer/smaller images (upload limit).'))
   return Promise.all(Array.from(files).map(file => new Promise<Upload>(resolve => {
@@ -53,6 +55,7 @@ function readFiles(files: FileList | null): Promise<Upload[]> {
       file_path: file.name,
       file_format: ext === 'DCM' ? 'DICOM' : ext || 'IMG',
       data_url: '',
+      file,
     }
     // Only raster images get an inline preview; DICOM files stay as chips.
     if (!file.type.startsWith('image/')) { resolve(base); return }
@@ -61,6 +64,22 @@ function readFiles(files: FileList | null): Promise<Upload[]> {
     reader.onerror = () => resolve(base)
     reader.readAsDataURL(file)
   })))
+}
+
+/** Upload scan files to the private bucket, then register image rows via RPC. */
+async function uploadStudyFiles(studyId: number, uploads: Upload[]) {
+  if (!supabase || !uploads.length) return []
+  const registered: any[] = []
+  for (const u of uploads) {
+    const safe = u.file_path.replace(/[^A-Za-z0-9._-]/g, '_')
+    const path = `studies/${studyId}/${Date.now()}-${safe}`
+    const { error } = await supabase.storage.from('scans').upload(path, u.file, { upsert: false })
+    if (error) throw new Error(error.message)
+    registered.push({ file_path: path, file_format: u.file_format })
+  }
+  const { data, error } = await supabase.rpc('add_study_images', { p_study_id: studyId, p_uploads: registered })
+  if (error) throw new Error(error.message)
+  return data?.images ?? registered
 }
 
 const apptOfStudy = (db: any, study: any) =>
@@ -82,9 +101,9 @@ function Gallery({ db, studyId }: { db: any; studyId: number }) {
   return (
     <div className="flex flex-wrap gap-3">
       {images.map((img: any) =>
-        img.data_url ? (
+        (img.signed_url || img.data_url) ? (
           <figure key={img.image_id} className="w-32">
-            <img src={img.data_url} alt={img.file_path}
+            <img src={img.signed_url || img.data_url} alt={img.file_path}
               className="h-24 w-32 rounded-lg border border-slate-200 object-cover" />
             <figcaption className="mt-1 truncate text-xs text-slate-500" title={img.file_path}>
               {img.file_path}
@@ -301,47 +320,43 @@ export function TechDash({ ctx }: { ctx: Ctx }) {
     setLastCreated(null)
   }
 
-  const completeStudy = () => {
+  const completeStudy = async () => {
     if (!performAppt) return
-    if (!bodyPart.trim()) {
-      setPerformError('Body part is required.')
-      return
-    }
-    // Zero images is allowed (e.g. DICOM pushed straight from the modality)
-    // but the technician must confirm, because the doctor needs images.
+    if (!bodyPart.trim()) { setPerformError('Body part is required.'); return }
     if (performAppt.appt_date !== today() &&
-        !window.confirm(`This appointment is booked for ${fmtDate(performAppt.appt_date)}, not today. Perform it now anyway (perform it outside its booked day)?`)) {
-      return
-    }
+        !window.confirm(`This appointment is booked for ${fmtDate(performAppt.appt_date)}, not today. Perform it now anyway (perform it outside its booked day)?`)) return
     if (uploads.length === 0 &&
-        !window.confirm('Complete this study with NO images attached? The reporting doctor will have nothing to review. You can add images afterwards from My Studies.')) {
-      return
+        !window.confirm('Complete this study with NO images attached? The reporting doctor will have nothing to review. You can add images afterwards from My Studies.')) return
+    if (!supabase) { setPerformError('Supabase is not configured.'); return }
+    try {
+      // Atomic in Postgres: study + AI-assist record + appointment completed.
+      const { data, error } = await supabase.rpc('perform_study', {
+        p_appointment_id: performAppt.appointment_id,
+        p_body_part: bodyPart.trim(),
+        p_uploads: [],
+      })
+      if (error) throw new Error(error.message)
+      const study = data?.study ?? data
+      const images = await uploadStudyFiles(study.study_id, uploads)
+      await ctx.reload?.()
+      setPerformError('')
+      setLastCreated({ study, images, ai: data?.ai ?? data?.ai_analysis })
+      ctx.flash(`Study #${study.study_id} completed with ${images.length} image(s).`)
+    } catch (e: any) {
+      setPerformError(e?.message ?? 'Could not complete the study.')
+      ctx.flash(e?.message ?? 'Could not complete the study.', 'error')
     }
-    const res = ctx.update((draft: any) => createStudy(draft, {
-      appointment_id: performAppt.appointment_id,
-      equipment_id: performAppt.equipment_id,
-      technician_id: profile?.technician_id,
-      body_part: bodyPart.trim(),
-      study_date: today(),
-    }, uploads))
-    if (!res?.ok) {
-      setPerformError(res?.error ?? 'Could not complete the study.')
-      ctx.flash(res?.error ?? 'Could not complete the study.', 'error')
-      return
-    }
-    setPerformError('')
-    setLastCreated(res)
-    ctx.flash(`Study #${res.study.study_id} completed with ${res.images.length} image(s). ` +
-      `AI assist: ${res.ai.classification} (${res.ai.priority} priority).`)
   }
 
   const addImages = async (study: any, files: FileList | null) => {
     let picked: Upload[]
     try { picked = await readFiles(files) } catch (e: any) { ctx.flash(e.message, 'error'); return }
     if (!picked.length) return
-    const res = ctx.update((draft: any) => addStudyImages(draft, study.study_id, picked))
-    if (!res?.ok) ctx.flash(res?.error ?? 'Could not add images.', 'error')
-    else ctx.flash(`${res.images.length} image(s) added to study #${study.study_id}.`)
+    try {
+      const images = await uploadStudyFiles(study.study_id, picked)
+      await ctx.reload?.()
+      ctx.flash(`${images.length} image(s) added to study #${study.study_id}.`)
+    } catch (e: any) { ctx.flash(e?.message ?? 'Could not add images.', 'error') }
   }
 
   const filteredStudies = db.studies
