@@ -495,8 +495,15 @@ relative to today, so the suite passes on any day.
   keep the 0004 rules; it is idempotent if applied by hand first.
   Verified locally on embedded Postgres (PGlite): old guard blocks perform,
   0005 applied twice, perform completes, direct technician status change
-  and patient machine change still blocked (5 passed, 0 failed). Live
-  full-flow pass is pending applying 0005 in the SQL Editor.
+  and patient machine change still blocked (5 passed, 0 failed). Migration
+  0005 was then applied live in the SQL Editor (guard verified with the
+  postgres pass-through present), and final live verification 2026-12-15:
+  `npm run test:rls` **37 passed, 0 failed**, including the full flow —
+  patient auto-books, patient direct machine change blocked, technician
+  performs the study (appointment completed), assigned doctor finalizes
+  the report, patient sees the final report, test data cleaned up — plus
+  concurrent overlapping auto-bookings exactly one succeeding (winner
+  cancelled). `npm test` **156 passed, 0 failed**; build clean.
 - **Seeded sample data only.** Demo accounts/passwords are documented
   above for invented data; rotate/remove them before any real use.
 - **AI assist is a record, not a model.** No image is actually analysed;
