@@ -106,7 +106,7 @@ async function tryGemini(message, context, statuses) {
       // so Vercel runtime logs show why a provider was skipped.
       console.error(`[chat] gemini ${model} -> HTTP ${status}`)
       statuses.push(`gemini/${model}:${status}`)
-      if (status !== 404) break // quota/billing/auth: other models fail the same way
+      if (![404, 500, 502, 503].includes(status)) break // quota/billing/auth: other models fail the same way
       continue
     }
     const parts = data?.candidates?.[0]?.content?.parts
