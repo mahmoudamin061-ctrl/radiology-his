@@ -348,7 +348,9 @@ for chat/admin actions.
    `0004_auto_assignment_booking.sql` (auto-assignment booking, equipment
    privacy, past-booking rejection, service_role grants),
    `0005_perform_study_guard.sql` (lets trusted security-definer updates
-   such as perform_study() pass the appointment guard trigger; idempotent).
+   such as perform_study() pass the appointment guard trigger; idempotent),
+   `0006_final_report_lock_and_study_status.sql` (final-report lock +
+   study status sync; on `reliability-fixes`, not yet applied live).
 3. Seed Auth demo accounts (idempotent; reads keys from env only):
    `SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… npm run seed:supabase`
 4. Vercel env vars (Production + Preview): `VITE_SUPABASE_URL`,
@@ -400,7 +402,8 @@ radiology-his-app/
 │       ├── 0002_seed.sql       # Seed rows + identity-sequence restart
 │       ├── 0003_supabase_auth_rls.sql  # Auth link, RLS, RPCs, Storage policies
 │       ├── 0004_auto_assignment_booking.sql  # Auto-assignment, equipment privacy
-│       └── 0005_perform_study_guard.sql  # perform_study guard fix (idempotent)
+│       ├── 0005_perform_study_guard.sql  # perform_study guard fix (idempotent)
+│       └── 0006_final_report_lock_and_study_status.sql  # final lock + status sync
 ├── api/
 │   ├── chat.js                 # Serverless chatbot (login + server context)
 │   └── admin.js                # Admin actions (service_role, admin-verified)
@@ -412,7 +415,7 @@ radiology-his-app/
 ## Testing
 
 `npm test` runs the suites against the real data layer and chat endpoint —
-**148 checks, all passing** (120 booking/core checks in
+**157 checks, all passing** (129 booking/core checks in
 `scripts/test-booking.mjs` + 28 chat checks in
 `scripts/test-chat-api.mjs`), plus live RLS checks in
 `scripts/test-rls.mjs` (`npm run test:rls`, needs Supabase env) — covering:
@@ -504,12 +507,22 @@ relative to today, so the suite passes on any day.
   the report, patient sees the final report, test data cleaned up — plus
   concurrent overlapping auto-bookings exactly one succeeding (winner
   cancelled). `npm test` **156 passed, 0 failed**; build clean.
+- **Reliability fixes (`reliability-fixes` branch, not merged/deployed,
+  migration 0006 not applied live).** Technician Equipment & Maintenance is
+  read-only (admin writes); registration retry finishes an interrupted
+  sign-up and deactivated accounts stay out; DICOM uploads show as file
+  chips; null AI confidence is hidden; visitor/patient screens no longer
+  imply choosing a doctor or show machine/technician details. Migration
+  0006 syncs `studies.status` from reports (trigger + backfill) and locks
+  final reports/images/scan files against doctor/technician edits (admin
+  and SQL Editor keep their rights). Apply 0006 in the SQL Editor first,
+  run `npm run test:rls`, then deploy.
 - **Seeded sample data only.** Demo accounts/passwords are documented
   above for invented data; rotate/remove them before any real use.
 - **AI assist is a record, not a model.** No image is actually analysed;
   integrating a validated model (with proper clinical governance) is future
   work, and it must remain assist-only.
-- **No DICOM viewer.** Uploaded images are previewed as regular images;
+- **No DICOM viewer.** Uploaded DICOM files are shown as file chips, not previews;
   DICOM parsing/windowing (e.g. Cornerstone.js) and PACS integration are
   future work.
 - **No payments/insurance.** Prices are shown and revenue is reported, but

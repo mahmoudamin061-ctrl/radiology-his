@@ -14,7 +14,7 @@ import {
 import {
   type Ctx, Card, Field, inputCls, btnCls, btnGhost, btnDanger, Err, Empty,
   Badge, StatCard, money, fmtDate, nameOf, ApptTable,
-  StatusBadge, SectionTitle, Modal,
+  StatusBadge, SectionTitle, Modal, isDisplayableImage,
 } from '../components/ui'
 
 type Tab = 'overview' | 'book' | 'appointments' | 'studies' | 'reports'
@@ -345,16 +345,14 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                         <StatusBadge status={s.status} />
                       </div>
                       <p className="mt-1 text-sm text-slate-500">
-                        {fmtDate(s.study_date)} · {s.body_part} ·{' '}
-                        Technician{' '}
-                        {nameOf(db, 'technicians', 'technician_id', s.technician_id)}
+                        {fmtDate(s.study_date)} · {s.body_part}
                       </p>
 
                       {/* Image gallery: uploaded data URLs render, seeded files show as chips */}
                       {images.length > 0 && (
                         <div className="mt-3 flex flex-wrap gap-2">
-                          {images.map((img: any) => (img.signed_url || img.data_url) ? (
-                            <img key={img.image_id} src={img.signed_url || img.data_url} alt={img.file_path}
+                          {images.map((img: any) => (isDisplayableImage(img) && (img.signed_url || img.data_url)) ? (
+                            <img key={img.image_id} src={img.data_url || img.signed_url} alt={img.file_path}
                               className="h-24 w-24 rounded-lg border border-slate-200 object-cover" />
                           ) : (
                             <span key={img.image_id} title={img.file_path}
@@ -373,11 +371,15 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                             <Badge tone="teal">doctor review</Badge>
                           </div>
                           <p className="mt-1 text-sm text-slate-600">An AI-assist record was created for the reporting doctor. The detailed findings are reviewed by your doctor first — your signed report is the medical result.</p>
-                          <div className="mt-2 flex items-center gap-2 text-xs text-slate-500">
-                            <span className="font-semibold">Confidence {Math.round(ai.confidence * 100)}%</span>
-                            <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
-                              <div className="h-full rounded-full bg-teal-500" style={{ width: `${Math.round(ai.confidence * 100)}%` }} />
-                            </div>
+                          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                            {ai.confidence != null && Number.isFinite(Number(ai.confidence)) && (
+                              <>
+                                <span className="font-semibold">Confidence {Math.round(Number(ai.confidence) * 100)}%</span>
+                                <div className="h-2 min-w-[80px] flex-1 overflow-hidden rounded-full bg-slate-200">
+                                  <div className="h-full rounded-full bg-teal-500" style={{ width: `${Math.round(Number(ai.confidence) * 100)}%` }} />
+                                </div>
+                              </>
+                            )}
                             <span>{ai.model_name}</span>
                           </div>
                           <p className="mt-1.5 text-xs italic text-slate-400">

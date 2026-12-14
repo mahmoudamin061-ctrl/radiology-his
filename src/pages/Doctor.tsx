@@ -17,6 +17,7 @@ import {
 import {
   Card, Field, inputCls, btnCls, btnGhost, btnDanger, Empty, Badge, StatCard,
   Table, money, fmtDate, nameOf, ApptTable, PriorityBadge, StatusBadge, Modal,
+  isDisplayableImage,
 } from '../components/ui'
 
 type Ctx = {
@@ -76,9 +77,9 @@ function Gallery({ db, studyId }: { db: any; studyId: number }) {
   return (
     <div className="flex flex-wrap gap-3">
       {images.map((img: any) =>
-        (img.signed_url || img.data_url) ? (
+        (isDisplayableImage(img) && (img.signed_url || img.data_url)) ? (
           <figure key={img.image_id} className="w-36">
-            <img src={img.signed_url || img.data_url} alt={img.file_path}
+            <img src={img.data_url || img.signed_url} alt={img.file_path}
               className="h-28 w-36 rounded-lg border border-slate-200 object-cover" />
             <figcaption className="mt-1 truncate text-xs text-slate-500" title={img.file_path}>
               {img.file_path}
@@ -102,7 +103,8 @@ function Gallery({ db, studyId }: { db: any; studyId: number }) {
 function AiBox({ db, studyId }: { db: any; studyId: number }) {
   const ai = aiOfStudy(db, studyId)
   if (!ai) return <p className="text-sm text-slate-500">No AI-assist record for this study.</p>
-  const pct = Math.round((Number(ai.confidence) || 0) * 100)
+  const hasConfidence = ai.confidence != null && Number.isFinite(Number(ai.confidence))
+  const pct = hasConfidence ? Math.round(Number(ai.confidence) * 100) : null
   const barColor = ai.priority === 'critical' ? 'bg-red-500'
     : ai.priority === 'abnormal' ? 'bg-amber-500' : 'bg-teal-500'
   return (
@@ -113,11 +115,15 @@ function AiBox({ db, studyId }: { db: any; studyId: number }) {
         <span className="font-semibold text-[#0e1f38]">{ai.classification}</span>
       </div>
       <p className="mt-2 text-sm text-slate-700">{ai.key_findings}</p>
-      <div className="mt-3 flex items-center gap-3 text-xs text-slate-600">
-        <span className="shrink-0">Confidence {pct}%</span>
-        <div className="h-2.5 flex-1 overflow-hidden rounded bg-white">
-          <div className={`h-full rounded ${barColor}`} style={{ width: `${pct}%` }} />
-        </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-600">
+        {pct != null && (
+          <>
+            <span className="shrink-0">Confidence {pct}%</span>
+            <div className="h-2.5 min-w-[80px] flex-1 overflow-hidden rounded bg-white">
+              <div className={`h-full rounded ${barColor}`} style={{ width: `${pct}%` }} />
+            </div>
+          </>
+        )}
         <span className="shrink-0">{ai.model_name} · {fmtDate(ai.analyzed_at)}</span>
       </div>
       <p className="mt-2 text-xs italic text-slate-500">
@@ -721,7 +727,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
             onClose={() => setDetailStudyId(null)}>
             <div className="space-y-4">
               <p className="text-sm text-slate-600">
-                {detailStudy.body_part} · performed {fmtDate(detailStudy.study_date)} on{' '}
+                {detailStudy.body_part} · performed {fmtDate(detailStudy.study_date)}{' '}
                 by{' '}
                 {nameOf(db, 'technicians', 'technician_id', detailStudy.technician_id)}
                 {a && <> · appointment {fmtDate(a.appt_date)} {a.appt_time} · reason: {a.reason || '—'}

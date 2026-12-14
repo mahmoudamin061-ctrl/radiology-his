@@ -44,6 +44,7 @@ const SYSTEM_PROMPT = [
   'You are the RadFlow assistant for a hospital Radiology department (SBES150 Final Project, Cairo University).',
   'Help with: exam information and prices, preparation instructions, booking / cancelling / rescheduling,',
   'doctor working hours and how reports are delivered. Equipment and maintenance are staff-only: never list machine names, status or maintenance to patients or visitors.',
+  'Booking: patients choose only the exam, date and a free time slot — they do not choose a doctor; the system automatically assigns a free radiologist and machine. Never tell a patient to pick or choose a doctor when booking.',
   'Use ONLY the department context supplied below for prices, preparation and schedules; if something is not in the context, say you do not have it and suggest asking the department.',
   'Assist only — never diagnose, never interpret a scan or report, never give medical advice about a condition.',
   'For medical decisions, direct the user to their doctor. Keep answers short, warm and concrete.',
@@ -239,7 +240,7 @@ function localReply(message, appUser, data) {
   }
 
   if (/\b(book|booking|appointment|cancel|reschedule)\b|حجز|موعد|إلغاء/.test(text)) {
-    const base = 'You can book from the Book appointment screen: pick the exam and doctor, then choose a free 30-minute slot inside the doctor\'s working hours. Cancelling frees the slot, and rescheduling re-checks every rule.'
+    const base = 'You can book from the Book appointment screen: pick the exam, date and a free time slot — you do not choose a doctor, the system automatically assigns a free radiologist and machine. Cancelling frees the slot, and rescheduling re-checks every rule and re-assigns automatically.'
     return exam ? `${exam.exam_name} costs ${fmtPrice(exam.price)} EGP. ${base}` : base
   }
 

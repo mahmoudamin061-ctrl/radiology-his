@@ -71,8 +71,16 @@ r = bookAppointment(db, { patient_id: 1, doctor_id: 1, equipment_id: 1, exam_id:
 check('booking outside doctor hours rejected', r.ok === false && /outside working hours/.test(r.error), r.error)
 
 // 5. Booking on a non-working day rejected (Sara does not work Fridays).
+// Format the LOCAL calendar date (like core.js fmtLocal), not
+// toISOString() (UTC): between 00:00-02:00 in Cairo (UTC+2) the UTC date
+// is still the previous day, so the "Friday" string came out as Thursday
+// — a day Sara had just been given a temporary schedule for above — and
+// the booking wrongly succeeded.
+const fmtLocalDate = (t) =>
+  `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
 let friday = new Date(); friday.setDate(friday.getDate() + ((5 - friday.getDay() + 7) % 7 || 7))
-const fridayStr = friday.toISOString().slice(0, 10)
+const fridayStr = fmtLocalDate(friday)
+check('non-working-day fixture really is a Friday', dayOfWeek(fridayStr) === 5, fridayStr)
 r = bookAppointment(db, { patient_id: 1, doctor_id: 1, equipment_id: 1, exam_id: 1, appt_date: fridayStr, appt_time: '10:00', reason: 'test' })
 check('booking on non-working day rejected', r.ok === false, r.error)
 

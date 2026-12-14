@@ -30,7 +30,7 @@ const bookTarget = (ctx: Ctx, intent?: any) => {
 // ---------------------------------------------------------------------------
 const FAQS: [string, string][] = [
   ['How do I book an appointment?',
-    'Create a free patient account, open your dashboard, and choose an exam, a doctor and a date. Only free time slots inside the doctor’s working hours are offered, and the price is shown before you confirm. Double bookings for the same doctor or machine are rejected automatically.'],
+    'Create a free patient account, open your dashboard, and choose an exam, a date and a free time slot. You do not choose a doctor — the system automatically assigns a free radiologist and machine for that slot. The price is shown before you confirm, and double bookings are rejected automatically.'],
   ['How much does an exam cost?',
     'Prices come straight from our exam catalog — a chest X-ray is a few hundred pounds, while MRI exams are the most expensive. Open the Exam Catalog page (or ask the assistant chat) for the current price, duration and preparation of every exam.'],
   ['Do I need to fast or prepare before my scan?',
@@ -38,7 +38,7 @@ const FAQS: [string, string][] = [
   ['When will my report be ready?',
     'After the technician performs your study, an AI-assist record is created to help the doctor prioritise, and the radiologist writes the report. Final reports appear under “My Reports” in your patient account, where you can also print them.'],
   ['Can I cancel or reschedule?',
-    'Yes — from “My Appointments” in your dashboard you can cancel a booked appointment (the slot is freed immediately) or reschedule it to another free slot inside the doctor’s working hours.'],
+    'Yes — from “My Appointments” in your dashboard you can cancel a booked appointment (the slot is freed immediately) or reschedule it to another free slot; the system re-assigns a free radiologist and machine automatically.'],
   ['What is the AI analysis I see with my study?',
     'It is an assist-only record (classification, priority and confidence) that helps the doctor decide what to review first. It is never a diagnosis — the signed doctor report is the official result.'],
 ]
@@ -359,7 +359,9 @@ export function DoctorsPage({ ctx }: { ctx: Ctx }) {
                     <h3 className="text-lg font-bold text-[#0a1628]">{doc.full_name}</h3>
                     <Badge tone="sky">{doc.specialization}</Badge>
                   </div>
-                  <Badge tone="teal">{upcoming} upcoming booking{upcoming === 1 ? '' : 's'}</Badge>
+                  {upcoming > 0 && (
+                    <Badge tone="teal">{upcoming} upcoming booking{upcoming === 1 ? '' : 's'}</Badge>
+                  )}
                 </div>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">{doc.bio}</p>
                 <p className="mt-2 text-sm text-slate-500">
@@ -372,8 +374,8 @@ export function DoctorsPage({ ctx }: { ctx: Ctx }) {
                       rows={sched.map((s: any) => [DAY_NAMES[s.day_of_week], `${s.start_time} – ${s.end_time}`])} />
                   ) : <Empty title="No weekly schedule published yet" />}
                 </div>
-                <button type="button" className={`${btnCls} mt-4`} onClick={() => ctx.go(bookTarget(ctx, { doctorId: doc.doctor_id }))}>
-                  Book with {doc.full_name}
+                <button type="button" className={`${btnCls} mt-4`} onClick={() => ctx.go(bookTarget(ctx))}>
+                  Book an appointment
                 </button>
               </Card>
             )

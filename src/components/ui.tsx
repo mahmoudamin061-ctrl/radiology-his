@@ -70,6 +70,21 @@ export function nameOf(db: any, table: string, idKey: string, id: any): string {
   return row?.full_name ?? row?.name ?? `#${id}`
 }
 
+/**
+ * True when an images row can render in an <img>: a raster format (from
+ * file_format, falling back to the file_path extension) or an inline
+ * data_url (only raster uploads get one). DICOM and other non-image files
+ * also receive signed URLs, so callers must show those as file chips.
+ */
+const IMAGE_FORMATS = new Set(['JPG', 'JPEG', 'PNG', 'GIF', 'WEBP', 'BMP', 'SVG', 'AVIF'])
+export function isDisplayableImage(img: any): boolean {
+  if (img?.data_url) return true
+  const fmt = String(img?.file_format ?? '').trim().toUpperCase()
+  if (IMAGE_FORMATS.has(fmt)) return true
+  const ext = String(img?.file_path ?? '').split('.').pop()?.toUpperCase() ?? ''
+  return IMAGE_FORMATS.has(ext)
+}
+
 // ---------------------------------------------------------------------------
 // Layout primitives
 // ---------------------------------------------------------------------------
@@ -78,10 +93,10 @@ export function Card({ title, subtitle, children, action }: {
   title?: ReactNode; subtitle?: ReactNode; children: ReactNode; action?: ReactNode
 }) {
   return (
-    <section className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-card sm:p-6">
+    <section className="min-w-0 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-card sm:p-6">
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             {title && <h3 className="text-lg font-extrabold text-[#0a1628]">{title}</h3>}
             {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
           </div>

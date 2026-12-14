@@ -324,7 +324,9 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       body: JSON.stringify(payload),
     })
     const data = await res.json().catch(() => null)
-    if (!res.ok || data?.ok === false) throw new Error(data?.error || 'Admin action failed.')
+    // api/admin.js returns { error: <code>, message: <human text> } — show
+    // the message, never the code.
+    if (!res.ok || data?.ok === false) throw new Error(data?.message || data?.error || 'Admin action failed.')
     await ctx.reload?.()
     return data
   }
@@ -974,7 +976,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               <Field label="Full name"><input className={inputCls} value={staffForm.full_name} onChange={e => setStaffForm({ ...staffForm, full_name: e.target.value })} placeholder="Dr. … / name" /></Field>
               <Field label="Username"><input className={inputCls} value={staffForm.username} onChange={e => setStaffForm({ ...staffForm, username: e.target.value })} placeholder="dr.name" /></Field>
               <Field label="Email"><input className={inputCls} type="email" value={staffForm.email} onChange={e => setStaffForm({ ...staffForm, email: e.target.value })} /></Field>
-              <Field label="Temporary password"><input className={inputCls} type="password" value={staffForm.password} onChange={e => setStaffForm({ ...staffForm, password: e.target.value })} /></Field>
+              <Field label="Temporary password" hint="At least 8 characters."><input className={inputCls} type="password" value={staffForm.password} onChange={e => setStaffForm({ ...staffForm, password: e.target.value })} /></Field>
               {staffForm.role === 'doctor' ? (<>
                 <Field label="Specialization"><input className={inputCls} value={staffForm.specialization} onChange={e => setStaffForm({ ...staffForm, specialization: e.target.value })} placeholder="Diagnostic Radiology" /></Field>
                 <Field label="Licence no. (optional)"><input className={inputCls} value={staffForm.license_no} onChange={e => setStaffForm({ ...staffForm, license_no: e.target.value })} placeholder="Auto-generated if empty" /></Field>
@@ -1177,8 +1179,10 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               </div>
               {ai && (
                 <p className="rounded-lg border border-teal-100 bg-teal-50/60 px-3 py-2">
-                  AI assist: {ai.classification} — {ai.key_findings} (
-                  {Math.round(ai.confidence * 100)}% confidence; assist only, not a diagnosis)
+                  AI assist: {ai.classification} — {ai.key_findings}
+                  {ai.confidence != null && Number.isFinite(Number(ai.confidence))
+                    ? <> ({Math.round(Number(ai.confidence) * 100)}% confidence; assist only, not a diagnosis)</>
+                    : <> (assist only, not a diagnosis)</>}
                 </p>
               )}
               <button className={btnGhost} onClick={() => setViewReportId(null)}>Close</button>
