@@ -168,11 +168,14 @@ appointments are always in the future.
   anywhere with sample data only and zero setup. Changes persist in that
   browser until **Reset demo data** restores the seed.
 - **Production database schema:** `supabase/migrations/0001_schema.sql` is
-  the identical design for **PostgreSQL / Supabase** — same table and column
-  names, mirrored constraints, plus database-level enforcement (partial unique
-  indexes, doctor-hours trigger, maintenance-blocking trigger,
-  `equipment_usage` view). It is ready to run in the Supabase SQL editor;
-  no live Supabase project is connected to the demo build.
+  the same design for **PostgreSQL / Supabase** — same table and column
+  names, mirrored constraints, plus database-level enforcement (partial
+  unique indexes, **exclusion constraints** for duration-overlap
+  double-booking, doctor-hours / maintenance-blocking / study-machine
+  triggers, `equipment_usage` view). It is ready to run in the Supabase SQL
+  editor; no live Supabase project is connected to the demo build. The few
+  rules that intentionally differ between demo and SQL are listed under
+  *Booking rules* — the design is mirrored, not claimed byte-identical.
 - **Static files:** department photos in `public/images/` are served as
   static assets by Vite/Vercel.
 - **File uploads:** technician scan uploads are read in the browser and
@@ -204,16 +207,24 @@ appointments are always in the future.
 
 ## Booking rules
 
-Enforced identically in `src/lib/core.js` (`validateBooking`) and in SQL
-(partial unique indexes + triggers):
+Enforced in `src/lib/core.js` (`validateBooking`) and mirrored in SQL
+(partial unique indexes + exclusion constraints + triggers):
 
 1. **Inside doctor working hours** — the date's weekday must exist in
-   `doctor_schedules` for that doctor and the time must satisfy
-   `start_time ≤ appt_time < end_time`.
-2. **No doctor double-booking** — `UNIQUE(doctor_id, appt_date, appt_time)`
-   over non-cancelled appointments.
-3. **No equipment double-booking** — `UNIQUE(equipment_id, appt_date, appt_time)`
-   over non-cancelled appointments.
+   `doctor_schedules` for that doctor, and the **whole exam must fit inside
+   the shift**: `start_time ≤ appt_time` and
+   `appt_time + duration_min ≤ end_time`. Starting before the shift ends is
+   not enough if the exam would run past it.
+2. **No doctor double-booking** — exact-start
+   `UNIQUE(doctor_id, appt_date, appt_time)` over non-cancelled
+   appointments, **plus duration overlap**: an appointment blocks
+   `[appt_time, appt_time + duration_min)`, so a 09:05 booking clashes with
+   a 09:00–09:20 exam. In SQL this is an **exclusion constraint**
+   (`excl_doctor_no_overlap`, GiST over a generated `appt_range`), which —
+   unlike a check-then-insert trigger — also rejects two overlapping
+   bookings inserted concurrently.
+3. **No equipment double-booking** — same pair of guards for the machine
+   (`excl_equipment_no_overlap`).
 4. **Cancelling frees the slot** — cancelled rows are history only; another
    patient can immediately book the same doctor/machine/time. (This is why
    the SQL uses partial unique indexes instead of plain `UNIQUE`.)
@@ -235,9 +246,22 @@ Enforced identically in `src/lib/core.js` (`validateBooking`) and in SQL
     slots unavailable.
 
 Related integrity rules: one study per appointment, one report per study,
-foreign-key-safe admin deletes (an exam/machine/user with history cannot be
-deleted — deactivate or edit instead), unique username/email, and
-deactivated accounts cannot log in.
+**a study must use the machine booked for its appointment** (app check in
+`createStudy`; SQL trigger `trg_study_machine`, plus
+`trg_appointment_machine_locked` so the machine cannot be changed after a
+study exists), foreign-key-safe admin deletes (an exam/machine/user with
+history cannot be deleted — deactivate or edit instead), unique
+username/email, and deactivated accounts cannot log in.
+
+**Demo/SQL parity, precisely:** the schema, table/column names and the
+rules above are mirrored. Intentional differences: (a) the app also rejects
+bookings in the past — a booking-time rule, not a data rule, so SQL does not
+enforce it (historical rows must stay insertable); (b) at perform time the
+app requires the appointment to still be `booked` and the machine `active`,
+while SQL enforces the permanent rules (booked machine matches, not
+cancelled) so historical `completed` seed rows load; (c) SQL snapshots
+`duration_min` onto the appointment row so the exclusion constraint can use
+it — the demo reads it from `exam_catalog` each time.
 
 ## AI assist and chatbot — what they are (and are not)
 
@@ -262,6 +286,17 @@ deactivated accounts cannot log in.
      status from `equipment`), so the demo/discussion never breaks.
   The chat screen shows which provider answered. Change a price in the
   admin catalog and every provider quotes the new price.
+- **Chat endpoint hardening:** `/api/chat` is public (the demo has no
+  server-side auth to check), so it is defended in layers: cross-origin
+  browser calls are rejected (403), each IP is rate-limited (20 requests /
+  5 minutes per serverless instance, then the local assistant answers
+  instead), messages are capped at 1,000 characters, and the client-supplied
+  context is allowlisted — known roles only, bounded catalog/doctor lines,
+  instruction-like lines stripped, and the system prompt states the context
+  is data, not instructions. Honest scope: a non-browser caller can spoof
+  headers, and the in-memory limit is per instance; production would add
+  real authentication and a shared rate-limit store before calling a paid
+  provider.
 - Neither feature diagnoses, and the UI says so. Medical questions are
   directed to the doctor; the doctor's final report is the decision.
 
@@ -381,8 +416,8 @@ radiology-his-app/
 ## Testing
 
 `npm test` runs the suites against the real data layer and chat endpoint —
-**132 checks, all passing** (120 booking/core checks in
-`scripts/test-booking.mjs` + 12 chat-provider checks in
+**142 checks, all passing** (120 booking/core checks in
+`scripts/test-booking.mjs` + 22 chat checks in
 `scripts/test-chat-api.mjs`) — covering:
 
 - the original booking rules (valid booking + catalog price, doctor clash,
@@ -401,7 +436,16 @@ radiology-his-app/
 - study creation with multi-image uploads + AI record, draft-report
   finalization, doctor schedule add/remove/duplicate rejection;
 - statistics sanity (revenue > 0, 16 table counts, AI priorities sum) and
-  critical-first doctor queue ordering.
+  critical-first doctor queue ordering;
+- chat hardening: cross-origin rejection, same-origin/localhost allowed,
+  per-IP rate limit (cap, block, 429 + local fallback), context
+  sanitization (instruction-like lines and unknown roles stripped).
+
+The SQL was additionally executed against a real local PostgreSQL during
+development: schema + seed load cleanly, an overlapping booking is rejected
+by the exclusion constraint even with the friendly trigger dropped, two
+concurrent overlapping inserts result in exactly one commit, a study on the
+wrong machine is rejected, and cancelling frees the interval for rebooking.
 
 Each mutating group starts from a fresh `seed()` copy, and seed dates are
 relative to today, so the suite passes on any day.
@@ -416,12 +460,19 @@ README. (Clearing the site's `localStorage` in the browser does the same.)
 ## Limitations and future work
 
 - **Demo database, not a live backend.** Data lives in one browser's
-  `localStorage`; there is no multi-user sync. The SQL schema is provided
-  and rule-identical, but wiring the app to live Supabase (Auth + Postgres +
-  Storage + Row Level Security) is future work.
-- **Demo authentication.** Seed passwords are plain sample credentials for
-  invented accounts. Production needs hashed passwords / Supabase Auth and
-  server-side authorization — client-side role checks alone are not security.
+  `localStorage`; there is no multi-user or cross-device sync — a booking
+  made on a phone will not appear on a laptop, so demonstrate the
+  patient → technician → doctor flow in one browser. The SQL schema mirrors
+  the design and rules (differences listed under *Booking rules*), but
+  wiring the app to live Supabase (Auth + Postgres + Storage + Row Level
+  Security) is future work.
+- **Demo authentication — not real security.** Seed passwords are plain
+  text sample credentials for invented accounts, checked in the browser;
+  anyone can edit `localStorage` and become admin. That is acceptable only
+  because this is a sample-data demo, and we say so openly. Production
+  needs Supabase Auth (salted password hashing server-side), server-side
+  authorization and Row Level Security — client-side role checks alone are
+  not security, and fake client-side hashing would not change that.
 - **AI assist is a record, not a model.** No image is actually analysed;
   integrating a validated model (with proper clinical governance) is future
   work, and it must remain assist-only.

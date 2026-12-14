@@ -110,8 +110,8 @@ move.
    does not exist, and the admin cannot delete an exam, machine or patient
    that already has history (the delete is FK-blocked with a clear message).
 
-`npm test` proves all of this: **98 automated checks** against the data
-layer, all passing.
+`npm test` proves all of this: **142 automated checks** (120 data-layer
++ 22 chat-endpoint), all passing.
 
 ---
 
@@ -277,9 +277,9 @@ provider answered. Information only — never a diagnosis."*
 ### Closing line (11:00–12:00)
 
 *"Phase 1 designed 16 entities; Phase 2 implements all of them with the
-constraints enforced in the data layer and expressed identically in
-PostgreSQL (`supabase/migrations/0001_schema.sql`), 98 automated rule
-checks, role-based screens, uploads, statistics and a data-driven
+constraints enforced in the data layer and mirrored in PostgreSQL
+(`supabase/migrations/0001_schema.sql`), 142 automated checks,
+role-based screens, uploads, statistics and a data-driven
 assistant. The demo database is seeded sample data in the browser so it
 runs anywhere; the SQL file is the production schema."*
 
@@ -294,10 +294,54 @@ redundancy: two places could disagree (update anomaly). We reach the patient
 by joining `studies → appointments → patients`, exactly as drawn in Phase 1.
 
 **How do you prevent double booking?**
-Two unique constraints — `(doctor_id, appt_date, appt_time)` and
-`(equipment_id, appt_date, appt_time)` — plus the working-hours check. The
-UI also only offers free generated slots, but the rule does not depend on
-the UI: the data layer rejects it, and in PostgreSQL the indexes reject it.
+Two layers. Exact start time: partial unique indexes on
+`(doctor_id, appt_date, appt_time)` and `(equipment_id, appt_date,
+appt_time)`. Duration overlap — a 09:05 booking inside a 09:00–09:20 exam —
+is blocked by the interval check in the data layer, and in PostgreSQL by
+**exclusion constraints** over a generated `appt_range`. The UI also only
+offers free generated slots, but the rule does not depend on the UI.
+
+**What if two patients book overlapping slots at the same moment?**
+That is exactly why SQL uses an exclusion constraint instead of only a
+trigger. A trigger that SELECTs for a clash first has a race: two
+transactions can both see "free" and both commit. The exclusion constraint
+is index-enforced, so the second insert waits and then fails. We verified
+this with two concurrent inserts against a real PostgreSQL: one committed,
+the other was rejected by `excl_doctor_no_overlap`.
+
+**Must the study use the booked machine?**
+Yes. The app rejects a study whose `equipment_id` differs from the
+appointment's booked machine, and SQL enforces the same rule with the
+`trg_study_machine` trigger; once a study exists, the appointment's machine
+is locked too. A study for a cancelled appointment is also rejected.
+
+**Does a booking only need to start before the doctor's shift ends?**
+No — the whole exam must fit: start at or after `start_time` **and**
+`appt_time + duration_min` at or before `end_time`, in both the app and the
+SQL doctor-hours trigger.
+
+**Is the login real security? What stops someone becoming admin?**
+In this demo, honestly, nothing — and we state that. Passwords are plain
+sample credentials checked in the browser, and editing `localStorage` can
+change a role. It is a sample-data teaching demo. Production would use
+Supabase Auth with server-side salted hashing, server authorization and Row
+Level Security; hashing in the browser would be theatre, not security.
+
+**Why localStorage instead of a real database? Is data shared?**
+The demo is seeded sample data in one browser so it runs anywhere with zero
+setup; data does **not** sync across devices or users, which is why we demo
+patient → technician → doctor in the same browser. The PostgreSQL schema in
+`supabase/migrations/` is the same 16-table design with the rules enforced
+by the database; connecting live Supabase is wiring, not redesign.
+
+**Can anyone abuse the chatbot endpoint / burn the API quota?**
+It is a public endpoint because the demo has no server auth, so it has
+layers: cross-origin browser calls are rejected, per-IP rate limiting
+(20/5 min per instance, then the local assistant answers), a 1,000-character
+message cap, and the client context is allowlisted with instruction-like
+lines stripped — the model is told context is data, not instructions.
+Honest limit: header spoofing by a non-browser caller is still possible;
+production adds real auth plus a shared rate-limit store.
 
 **Why partial unique indexes instead of plain `UNIQUE`?**
 Because cancelling must free the slot. A plain unique constraint would keep
@@ -335,7 +379,7 @@ so answers stay correct even with no API key or quota.
 The schema is PostgreSQL, in `supabase/migrations/0001_schema.sql`, ready to
 run in the Supabase SQL editor: 16 tables, partial unique indexes, two
 booking triggers, the usage view. The deployed demo build carries the
-*identical* schema and rules in a seeded browser demo database
+*mirrored* schema and rules in a seeded browser demo database
 (`localStorage`) so it can be demonstrated anywhere with sample data and no
 setup — we state this openly in the README rather than pretend a live
 backend is connected. Table names, column names and rules match one-to-one,
@@ -388,9 +432,10 @@ policies per role, which the schema is shaped for.
 
 **What happens if two patients book the same slot at the same moment?**
 In the demo there is one browser database, so requests are sequential and
-the second is rejected. In PostgreSQL the partial unique indexes make the
-database itself the arbiter: one insert succeeds, the other gets a unique
-violation — no race condition can create a double booking.
+the second is rejected. In PostgreSQL the database itself is the arbiter:
+partial unique indexes for the exact start time, exclusion constraints for
+overlapping durations — one insert succeeds, the other fails, even when
+they arrive concurrently (verified against a real PostgreSQL).
 
 **Why 30-minute slots when exams have different durations?**
 Slots are generated uniformly from doctor hours for simplicity and
@@ -404,7 +449,7 @@ with an explanatory message — edit it or deactivate it instead. Core demo
 accounts are additionally protected so a discussion cannot break itself.
 
 **How did you test it?**
-`npm test` — 98 automated checks against the data layer covering booking
+`npm test` — 142 automated checks (120 data-layer + 22 chat) covering booking
 rules, slots, cancel/reschedule, auth/profile, admin CRUD with FK blocks,
 chatbot live answers, maintenance blocking, uploads, report finalization,
 schedules, statistics and queue ordering. Each group starts from a fresh

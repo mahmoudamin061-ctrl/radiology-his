@@ -17,11 +17,15 @@
 --   live Supabase database. It ships with a seeded demo database in the
 --   browser (localStorage) so it can be demonstrated anywhere with sample
 --   data only — no real patient information. The demo data layer
---   (src/lib/core.js) uses exactly the same table names, column names and
---   rules as this file: same 16 entities, same unique constraints, same
---   doctor-hours / maintenance / modality checks. This SQL is the identical
---   design expressed for a real PostgreSQL deployment, where the database
---   itself (not just the application code) enforces the rules.
+--   (src/lib/core.js) mirrors this file: same 16 entities, same table and
+--   column names, and the same booking/study rules (doctor hours incl. the
+--   whole exam fitting inside the shift, duration-overlap double-booking,
+--   maintenance/modality checks, study must use the booked machine). This
+--   SQL expresses that design for a real PostgreSQL deployment, where the
+--   database itself (not just the application code) enforces the rules —
+--   including under concurrent inserts, via exclusion constraints. A few
+--   demo-only checks have no SQL twin and are listed in the README
+--   (e.g. "not in the past" is a booking-time UI rule, not a data rule).
 -- ============================================================================
 
 
@@ -148,6 +152,18 @@ create table appointments (
   exam_id        bigint not null references exam_catalog (exam_id),
   appt_date      date not null,
   appt_time      time not null,
+  -- Snapshot of exam_catalog.duration_min at booking time (filled by
+  -- trg_appointment_duration). It must live on this row: an exclusion
+  -- constraint cannot join another table, and a later catalog edit must
+  -- not silently move existing bookings.
+  duration_min   int not null default 30 check (duration_min > 0),
+  -- The occupied interval [start, start + duration). Generated, so it can
+  -- never disagree with appt_date/appt_time/duration_min.
+  appt_range     tsrange generated always as (
+                   tsrange(appt_date + appt_time,
+                           appt_date + appt_time
+                             + make_interval(mins => duration_min), '[)')
+                 ) stored,
   reason         text,
   status         text not null default 'booked'
                  check (status in ('booked', 'completed', 'cancelled'))
@@ -171,6 +187,45 @@ create unique index uq_appointments_doctor_slot
 create unique index uq_appointments_equipment_slot
   on appointments (equipment_id, appt_date, appt_time)
   where status <> 'cancelled';
+
+-- Fill duration_min from the catalog whenever a booking is created or its
+-- exam changes, so appt_range always reflects the booked exam's length.
+create or replace function set_appointment_duration() returns trigger as $$
+begin
+  select coalesce(duration_min, 30) into new.duration_min
+  from exam_catalog where exam_id = new.exam_id;
+  return new;
+end;
+$$ language plpgsql;
+
+create trigger trg_appointment_duration
+  before insert or update of exam_id on appointments
+  for each row execute function set_appointment_duration();
+
+-- Duration-overlap double-booking, enforced by the database itself — this
+-- is the authoritative guard. A BEFORE trigger that SELECTs for clashes
+-- (trg_no_overlap below, kept for its friendly error message) has a race:
+-- two transactions inserting overlapping bookings at the same moment can
+-- both see "no clash" and both commit. An exclusion constraint has no such
+-- window: the GiST index makes the second insert wait and then fail.
+-- Cancelled rows are excluded (WHERE status <> 'cancelled'), so cancelling
+-- frees the interval exactly like the partial unique indexes above;
+-- completed rows still block, matching the app (history cannot be rebooked
+-- over). Rescheduling is an UPDATE, so it is re-checked the same way.
+-- "Same doctor" is expressed as a one-value int8range overlap, so this
+-- needs no btree_gist extension — only built-in GiST range operator
+-- classes, available in every PostgreSQL/Supabase install.
+alter table appointments
+  add constraint excl_doctor_no_overlap
+  exclude using gist ((int8range(doctor_id, doctor_id, '[]')) with &&,
+                      appt_range with &&)
+  where (status <> 'cancelled');
+
+alter table appointments
+  add constraint excl_equipment_no_overlap
+  exclude using gist ((int8range(equipment_id, equipment_id, '[]')) with &&,
+                      appt_range with &&)
+  where (status <> 'cancelled');
 
 -- Bookings must fall inside the doctor's working hours (DOCTOR_SCHEDULE).
 -- A trigger is needed because the rule spans two tables, so no CHECK
@@ -225,6 +280,54 @@ create table studies (
                  check (status in ('performed', 'reported'))
 );
 comment on table studies is 'Performed scan, 1:1 with appointments; patient is reached via the appointment.';
+
+-- A study must be performed on the machine that was booked for its
+-- appointment (same rule as core.js createStudy: "Study equipment must
+-- match the booked machine"), and never for a cancelled appointment.
+-- A trigger is needed because the rule spans studies + appointments.
+-- (The app additionally checks at perform time that the appointment is
+-- still 'booked' and the machine is active; those are workflow checks —
+-- historical seed rows are already 'completed', so SQL enforces the
+-- permanent data rule here and leaves workflow state to the application.)
+create or replace function check_study_machine() returns trigger as $$
+declare
+  booked_equipment bigint;
+  appt_status text;
+begin
+  select equipment_id, status into booked_equipment, appt_status
+  from appointments where appointment_id = new.appointment_id;
+  if appt_status = 'cancelled' then
+    raise exception 'Cannot perform a study for a cancelled appointment';
+  end if;
+  if new.equipment_id <> booked_equipment then
+    raise exception 'Study equipment must match the booked machine (appointment % booked equipment %)',
+      new.appointment_id, booked_equipment;
+  end if;
+  return new;
+end;
+$$ language plpgsql;
+
+create trigger trg_study_machine
+  before insert or update on studies
+  for each row execute function check_study_machine();
+
+-- The mirror image: once a study exists, its appointment's machine can no
+-- longer be changed underneath it.
+create or replace function check_appointment_machine_locked() returns trigger as $$
+begin
+  if new.equipment_id <> old.equipment_id and exists (
+    select 1 from studies where appointment_id = new.appointment_id
+  ) then
+    raise exception 'Appointment % already has a study; its machine cannot change',
+      new.appointment_id;
+  end if;
+  return new;
+end;
+$$ language plpgsql;
+
+create trigger trg_appointment_machine_locked
+  before update of equipment_id on appointments
+  for each row execute function check_appointment_machine_locked();
 
 create table images (
   image_id    bigint generated always as identity primary key,
@@ -335,15 +438,17 @@ create trigger trg_equipment_bookable
   before insert or update on appointments
   for each row execute function check_equipment_bookable();
 
--- Duration-overlap double-booking guard (same rule as core.js): a booked
--- appointment blocks its doctor and machine for the whole exam duration,
--- not only at the exact start time. The partial unique indexes above cover
--- exact-start collisions; this trigger covers overlapping intervals.
+-- Duration-overlap double-booking guard (same rule as core.js): a
+-- non-cancelled appointment blocks its doctor and machine for the whole
+-- exam duration, not only at the exact start time. Defense in depth: the
+-- exclusion constraints above are the race-proof enforcement; this trigger
+-- exists to raise a clear, user-facing error for the common sequential
+-- case instead of a raw constraint-violation message.
 create or replace function check_no_overlap() returns trigger as $$
 declare
   exam_minutes int;
 begin
-  if new.status <> 'booked' then
+  if new.status = 'cancelled' then
     return new;
   end if;
   select duration_min into exam_minutes from exam_catalog where exam_id = new.exam_id;
@@ -353,7 +458,7 @@ begin
     join exam_catalog e on e.exam_id = a.exam_id
     where a.appointment_id <> new.appointment_id
       and a.appt_date = new.appt_date
-      and a.status = 'booked'
+      and a.status <> 'cancelled'
       and (a.doctor_id = new.doctor_id or a.equipment_id = new.equipment_id)
       and new.appt_time < a.appt_time + make_interval(mins => e.duration_min)
       and a.appt_time < new.appt_time + make_interval(mins => coalesce(exam_minutes, 30))
@@ -472,4 +577,5 @@ create index idx_equipment_status       on equipment (status);
 -- End of schema: 16 tables (users, patients, doctors, technicians, equipment,
 -- appointments, studies, images, reports, contact_messages, ai_analyses,
 -- chat_sessions, chat_messages, maintenance, exam_catalog, doctor_schedules),
--- 2 booking triggers, 2 partial unique indexes, 1 derived-attribute view.
+-- 2 partial unique indexes, 2 exclusion constraints (race-proof overlap
+-- guard), booking/study/maintenance triggers, 1 derived-attribute view.
