@@ -151,7 +151,7 @@ function PatientHistory({ db, patient }: { db: any; patient: any }) {
             </div>
             <p className="mt-1 text-slate-600">
               {fmtDate(a.appt_date)} {a.appt_time} · {nameOf(db, 'doctors', 'doctor_id', a.doctor_id)} ·{' '}
-              {nameOf(db, 'equipment', 'equipment_id', a.equipment_id)} · reason: {a.reason || '—'}
+              reason: {a.reason || '—'}
             </p>
             {report && (
               <p className="mt-1 text-slate-600">
@@ -279,7 +279,7 @@ function ReportForm({ ctx, study, onDone }: { ctx: Ctx; study: any; onDone?: () 
 // ---------------------------------------------------------------------------
 const TABS = ['Overview', 'Appointments', 'Pending Studies', 'My Reports', 'Schedule', 'Patients'] as const
 
-export function DoctorDash({ ctx }: { ctx: Ctx }) {
+export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
   const { db, profile } = ctx
   const [tab, setTab] = useState<(typeof TABS)[number]>('Overview')
   const [apptFilter, setApptFilter] = useState('all')
@@ -395,7 +395,7 @@ export function DoctorDash({ ctx }: { ctx: Ctx }) {
       {/* Header card: identity + headline numbers */}
       <Card
         title={profile.full_name}
-        subtitle={`${profile.specialization} · Licence ${profile.license_no} · ${profile.phone}`}
+        subtitle={`${home ? 'Doctor home · ' : ''}${profile.specialization} · Licence ${profile.license_no} · ${profile.phone}`}
         action={
           <div className="flex gap-2">
             <button className={btnGhost} onClick={() => ctx.go('chat')}>Assistant chat</button>
@@ -434,6 +434,12 @@ export function DoctorDash({ ctx }: { ctx: Ctx }) {
       {/* ------------------------------ Overview ------------------------------ */}
       {tab === 'Overview' && (
         <div className="grid gap-6 lg:grid-cols-2">
+          <Card title="Today's appointments" subtitle={fmtDate(t)}
+            action={<button className={btnGhost} onClick={() => setTab('Appointments')}>All appointments</button>}>
+            {myAppts.filter((a: any) => a.appt_date === t && a.status === 'booked').length === 0
+              ? <Empty title="No appointments today" text="Your booked visits for today will appear here." />
+              : <ApptTable db={db} appts={myAppts.filter((a: any) => a.appt_date === t && a.status === 'booked')} />}
+          </Card>
           <Card title="Next appointments" subtitle="Your booked visits, soonest first"
             action={<button className={btnGhost} onClick={() => setTab('Appointments')}>All appointments</button>}>
             {myAppts.filter((a: any) => a.status === 'booked' && a.appt_date >= t).length === 0 ? (
@@ -494,7 +500,6 @@ export function DoctorDash({ ctx }: { ctx: Ctx }) {
           <Card title="Department shortcuts" subtitle="Jump to the shared department pages">
             <div className="flex flex-wrap gap-2">
               <button className={btnGhost} onClick={() => ctx.go('exams')}>Exam catalog & prices</button>
-              <button className={btnGhost} onClick={() => ctx.go('equipment')}>Equipment status</button>
               <button className={btnGhost} onClick={() => ctx.go('doctors')}>Our doctors</button>
             </div>
           </Card>
@@ -551,7 +556,7 @@ export function DoctorDash({ ctx }: { ctx: Ctx }) {
             return (
               <Card key={s.study_id}
                 title={`${patient?.full_name ?? 'Patient'} — ${exam?.exam_name ?? 'Study'}`}
-                subtitle={`Study #${s.study_id} · ${s.body_part} · performed ${fmtDate(s.study_date)} · ${nameOf(db, 'equipment', 'equipment_id', s.equipment_id)} · technician ${nameOf(db, 'technicians', 'technician_id', s.technician_id)}${a ? ` · referring doctor ${nameOf(db, 'doctors', 'doctor_id', a.doctor_id)}` : ''}`}
+                subtitle={`Study #${s.study_id} · ${s.body_part} · performed ${fmtDate(s.study_date)} · technician ${nameOf(db, 'technicians', 'technician_id', s.technician_id)}${a ? ` · referring doctor ${nameOf(db, 'doctors', 'doctor_id', a.doctor_id)}` : ''}`}
                 action={
                   <div className="flex flex-wrap gap-2">
                     {draft?.status === 'draft' && <Badge tone="amber">draft exists</Badge>}
@@ -717,7 +722,7 @@ export function DoctorDash({ ctx }: { ctx: Ctx }) {
             <div className="space-y-4">
               <p className="text-sm text-slate-600">
                 {detailStudy.body_part} · performed {fmtDate(detailStudy.study_date)} on{' '}
-                {nameOf(db, 'equipment', 'equipment_id', detailStudy.equipment_id)} by{' '}
+                by{' '}
                 {nameOf(db, 'technicians', 'technician_id', detailStudy.technician_id)}
                 {a && <> · appointment {fmtDate(a.appt_date)} {a.appt_time} · reason: {a.reason || '—'}
                   {exam && <> · price {money(exam.price)}</>}</>}

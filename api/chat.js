@@ -43,7 +43,7 @@ const META_MODEL = process.env.MODEL_API_MODEL || 'muse-ember-1.1'
 const SYSTEM_PROMPT = [
   'You are the RadFlow assistant for a hospital Radiology department (SBES150 Final Project, Cairo University).',
   'Help with: exam information and prices, preparation instructions, booking / cancelling / rescheduling,',
-  'doctor working hours, equipment, and how reports are delivered.',
+  'doctor working hours and how reports are delivered. Equipment and maintenance are staff-only: never list machine names, status or maintenance to patients or visitors.',
   'Use ONLY the department context supplied below for prices, preparation and schedules; if something is not in the context, say you do not have it and suggest asking the department.',
   'Assist only — never diagnose, never interpret a scan or report, never give medical advice about a condition.',
   'For medical decisions, direct the user to their doctor. Keep answers short, warm and concrete.',
@@ -197,6 +197,11 @@ function localReply(message, appUser, data) {
   const text = message.toLowerCase()
   const exams = data.exams || []
   const exam = matchExam(message, exams)
+
+  if (/\b(machine|equipment|scanner|maintenance)\b|جهاز|أجهزة|صيانة/.test(text) &&
+      appUser.role !== 'admin' && appUser.role !== 'technician') {
+    return 'Machine and maintenance details are staff-only. I can help with exams, prices, preparation, booking and reports.'
+  }
 
   if (/\b(report|result|ready)\b|تقرير|نتيجة/.test(text)) {
     const appts = data.appointments || []

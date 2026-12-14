@@ -441,6 +441,93 @@ export function rescheduleAppointment(db, appointmentId, patch) {
   return { ok: true, appointment: appt, price: v.exam.price }
 }
 
+
+/**
+ * Automatic assignment (mirrors book_appointment_auto in migration 0004):
+ * patient gives exam + date + time + reason only; the system picks a free
+ * active machine of the right modality and a radiologist whose shift covers
+ * the whole exam, fewest bookings that day first. Past times are rejected.
+ */
+export function autoAssign(db, { exam_id, appt_date, appt_time }, excludeAppointmentId = null) {
+  const exam = db.exam_catalog.find(x => x.exam_id === exam_id)
+  if (!exam) return { ok: false, error: 'Exam not found in the catalog.' }
+  if (!appt_date || !appt_time) return { ok: false, error: 'Choose a date and a time slot.' }
+  if (appt_date < today() || (appt_date === today() && appt_time <=
+      `${String(new Date().getHours()).padStart(2,'0')}:${String(new Date().getMinutes()).padStart(2,'0')}`))
+    return { ok: false, error: 'Appointments cannot be booked in the past.' }
+  const toMin = t => { const [h,m] = t.split(':').map(Number); return h*60+m }
+  const start = toMin(appt_time), end = start + (exam.duration_min || 30)
+  const dow = dayOfWeek(appt_date)
+  const busy = [...db.appointments, ...(db.busy_appointments ?? [])].filter(a =>
+    active(a) && a.appointment_id !== excludeAppointmentId && a.appt_date === appt_date &&
+    start < toMin(a.appt_time) + (a.duration_min || examOf(db,a)?.duration_min || 30) &&
+    toMin(a.appt_time) < end)
+  const dayCount = key => id => db.appointments.filter(a =>
+    active(a) && a.appt_date === appt_date && a[key] === id &&
+    a.appointment_id !== excludeAppointmentId).length
+  const doctor = db.doctor_schedules
+    .filter(sch => sch.day_of_week === dow && start >= toMin(sch.start_time) && end <= toMin(sch.end_time))
+    .map(sch => sch.doctor_id)
+    .filter(id => !busy.some(a => a.doctor_id === id))
+    .sort((a,b) => dayCount('doctor_id')(a) - dayCount('doctor_id')(b) || a - b)[0]
+  const machine = db.equipment
+    .filter(e => e.modality_type === exam.modality_type && e.status === 'active' &&
+      !blockingMaintenance(db, e.equipment_id, appt_date))
+    .map(e => e.equipment_id)
+    .filter(id => !busy.some(a => a.equipment_id === id))
+    .sort((a,b) => dayCount('equipment_id')(a) - dayCount('equipment_id')(b) || a - b)[0]
+  if (!doctor || !machine)
+    return { ok: false, error: 'No radiologist and machine are both free at that time.' }
+  return { ok: true, exam, doctor_id: doctor, equipment_id: machine }
+}
+
+export function bookAppointmentAuto(db, { patient_id, exam_id, appt_date, appt_time, reason }) {
+  if (!reason?.trim()) return { ok: false, error: 'A reason for the exam is required.' }
+  const a = autoAssign(db, { exam_id, appt_date, appt_time })
+  if (!a.ok) return a
+  return bookAppointment(db, { patient_id, doctor_id: a.doctor_id,
+    equipment_id: a.equipment_id, exam_id, appt_date, appt_time, reason: reason.trim() })
+}
+
+export function rescheduleAppointmentAuto(db, appointmentId, { appt_date, appt_time }) {
+  const appt = db.appointments.find(a => a.appointment_id === appointmentId)
+  if (!appt || appt.status !== 'booked')
+    return { ok: false, error: 'Only a booked appointment can be rescheduled.' }
+  const a = autoAssign(db, { exam_id: appt.exam_id, appt_date, appt_time }, appointmentId)
+  if (!a.ok) return a
+  return rescheduleAppointment(db, appointmentId,
+    { doctor_id: a.doctor_id, equipment_id: a.equipment_id, appt_date, appt_time })
+}
+
+/** Times where BOTH a radiologist and a machine are free for the exam. */
+export function availableAutoSlots(db, examId, dateStr, excludeAppointmentId = null) {
+  const out = []
+  for (let mins = 0; mins < 24*60; mins += 30) {
+    const time = `${String(Math.floor(mins/60)).padStart(2,'0')}:${String(mins%60).padStart(2,'0')}`
+    if (autoAssign(db, { exam_id: examId, appt_date: dateStr, appt_time: time }, excludeAppointmentId).ok)
+      out.push(time)
+  }
+  return out
+}
+
+/** Technician machine change before the study: free + compatible only. */
+export function changeAppointmentMachine(db, appointmentId, equipmentId) {
+  const appt = db.appointments.find(a => a.appointment_id === appointmentId)
+  if (!appt || appt.status !== 'booked' ||
+      db.studies.some(s => s.appointment_id === appointmentId))
+    return { ok: false, error: 'Machine can only be changed before the study.' }
+  const exam = examOf(db, appt)
+  const machine = db.equipment.find(e => e.equipment_id === equipmentId)
+  if (!machine || machine.status !== 'active' || machine.modality_type !== exam?.modality_type)
+    return { ok: false, error: 'Machine must be active and match the exam modality.' }
+  if (blockingMaintenance(db, equipmentId, appt.appt_date))
+    return { ok: false, error: 'Machine is under maintenance that day.' }
+  const v = validateBooking(db, { ...appt, equipment_id: equipmentId }, appointmentId)
+  if (!v.ok) return v
+  appt.equipment_id = equipmentId
+  return { ok: true, appointment: appt }
+}
+
 // ============================================================================
 // Studies, images, AI assist, reports
 // ============================================================================
@@ -825,8 +912,7 @@ export function assistantReply(text, db = null, user = null) {
       return `You have ${ready} final report(s) ready under My Reports${waiting ? `, and ${waiting} study(ies) still waiting for the doctor report` : ''}.`
     }
     if (t.includes('machine') || t.includes('equipment') || t.includes('scanner')) {
-      const list = db.equipment.map(e => `${e.name} (${e.modality_type}, ${e.room_no}, ${e.status})`).join('; ')
-      return `Our machines: ${list}. Machines under maintenance cannot be booked.`
+      return 'Machine and maintenance details are staff-only. I can help with exams, prices, preparation, booking and reports.'
     }
   }
   if (t.includes('fast') || t.includes('eat') || t.includes('prepar'))

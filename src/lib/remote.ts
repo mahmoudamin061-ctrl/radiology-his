@@ -54,11 +54,23 @@ const cleanRow = (table: string, row: any, forInsert: boolean) => {
 export async function loadRemoteDb(): Promise<any> {
   if (!supabase) throw new Error('Supabase is not configured (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).')
   const db = emptyDb()
-  const results = await Promise.all(TABLES.map(t => supabase!.from(t).select('*')))
+  // Equipment + maintenance are admin+technician only: do not even request
+  // them for visitor/patient/doctor sessions (RLS also blocks them).
+  const { data: authData } = await supabase.auth.getUser()
+  let role: string | null = null
+  if (authData?.user) {
+    const me = await supabase.from('users').select('role').eq('auth_id', authData.user.id).maybeSingle()
+    role = me.data?.role ?? null
+  }
+  const canSeeEquipment = role === 'admin' || role === 'technician'
+  const results = await Promise.all(TABLES.map(t =>
+    (t === 'equipment' || t === 'maintenance') && !canSeeEquipment
+      ? Promise.resolve({ data: [], error: null })
+      : supabase!.from(t).select('*')))
   results.forEach((r, i) => {
     // A table the role cannot read at all returns an error/empty under RLS;
     // only surface errors for the public catalog tables.
-    if (r.error && ['exam_catalog', 'doctors', 'equipment', 'doctor_schedules'].includes(TABLES[i])) {
+    if (r.error && ['exam_catalog', 'doctors', 'doctor_schedules'].includes(TABLES[i])) {
       throw new Error(`Could not load ${TABLES[i]}: ${r.error.message}`)
     }
     db[TABLES[i]] = (r.data ?? []).map(normalizeRow)

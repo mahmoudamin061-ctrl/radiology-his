@@ -184,6 +184,66 @@ if (await login(c1, patient1, 'patient 1')) {
     busy?.length ? `keys=${Object.keys(busy[0]).join(',')}` : 'no rows in range');
 }
 
+
+// --------------------------------------- migration 0004 checks (skip pre-0004) --
+console.log('Auto-assignment + equipment privacy (migration 0004):');
+{
+  const probe = await c1.rpc('available_booking_slots', {
+    p_exam_id: 1, p_date: fmtDate(addDays(new Date(), 7)),
+  });
+  if (probe.error && /function|schema cache/i.test(probe.error.message)) {
+    console.log('  SKIP 0004 not applied yet (available_booking_slots missing)');
+  } else {
+    check('available_booking_slots returns times', !probe.error && Array.isArray(probe.data),
+      probe.error ? probe.error.message : `slots=${probe.data.length}`);
+    const direct = await c1.from('appointments').insert({
+      patient_id: 1, doctor_id: 1, equipment_id: 1, exam_id: 1,
+      appt_date: fmtDate(addDays(new Date(), 7)), appt_time: '11:00:00',
+      reason: 'direct bypass attempt', status: 'booked',
+    }).select('appointment_id');
+    check('patient direct insert blocked (must use auto RPC)',
+      !!direct.error || (direct.data?.length ?? 0) === 0,
+      direct.error ? direct.error.message : 'inserted!');
+    const past = await c1.rpc('book_appointment_auto', {
+      p_exam_id: 1, p_date: '2020-01-06', p_time: '11:00:00', p_reason: 'past',
+    });
+    check('auto booking rejects past date/time (Africa/Cairo)', !!past.error,
+      past.error ? past.error.message : 'booked in past!');
+    const noReason = await c1.rpc('book_appointment_auto', {
+      p_exam_id: 1, p_date: fmtDate(addDays(new Date(), 7)),
+      p_time: '11:00:00', p_reason: '  ',
+    });
+    check('auto booking requires reason', !!noReason.error,
+      noReason.error ? noReason.error.message : 'booked without reason!');
+    const eq = await c1.from('equipment').select('equipment_id,status');
+    check('patient cannot read machine status',
+      !!eq.error || (eq.data?.length ?? 0) === 0,
+      eq.error ? eq.error.message : `rows=${eq.data.length}`);
+    const maint = await c1.from('maintenance').select('maintenance_id');
+    check('patient cannot read maintenance',
+      !!maint.error || (maint.data?.length ?? 0) === 0,
+      maint.error ? maint.error.message : `rows=${maint.data.length}`);
+    const anonEq = await anon.from('equipment').select('equipment_id');
+    check('anon cannot read equipment at all',
+      !!anonEq.error || (anonEq.data?.length ?? 0) === 0,
+      anonEq.error ? anonEq.error.message : `rows=${anonEq.data.length}`);
+    const pub = await anon.rpc('public_equipment');
+    check('public_equipment RPC removed',
+      !!pub.error, pub.error ? pub.error.message : 'RPC still exists!');
+    const tech = newClient();
+    const tok = await login(tech, { email: 'karim@radiology.demo', password: 'tech123' }, 'technician');
+    if (tok) {
+      const teq = await tech.from('equipment').select('equipment_id,status');
+      check('technician can read machine status', !teq.error && teq.data.length > 0,
+        teq.error ? teq.error.message : `rows=${teq.data.length}`);
+      const tm = await tech.from('maintenance').select('maintenance_id');
+      check('technician can read maintenance', !tm.error,
+        tm.error ? tm.error.message : `rows=${tm.data.length}`);
+      await tech.auth.signOut();
+    }
+  }
+}
+
 // ------------------------------------------- concurrent overlapping booking --
 console.log('Concurrent overlapping bookings (two patient sessions):');
 const c2 = newClient();
@@ -261,17 +321,20 @@ try {
       slot ? JSON.stringify(slot) : 'no slot in next 60 days');
 
     if (slot) {
-      const attempt = (client, patientId) =>
-        client
-          .from('appointments')
-          .insert({
-            ...slot,
-            patient_id: patientId,
-            reason: 'RLS concurrency test',
-            status: 'booked',
-          })
-          .select('appointment_id, patient_id, status')
-          .single();
+      const attempt = async (client, patientId) => {
+        const rpc = await client.rpc('book_appointment_auto', {
+          p_exam_id: slot.exam_id, p_date: slot.appt_date,
+          p_time: slot.appt_time, p_reason: 'RLS concurrency test',
+        });
+        if (!rpc.error) return { data: rpc.data, error: null };
+        if (/function|schema cache/i.test(rpc.error.message)) {
+          return client.from('appointments').insert({
+            ...slot, patient_id: patientId,
+            reason: 'RLS concurrency test', status: 'booked',
+          }).select('appointment_id, patient_id, status').single();
+        }
+        return { data: null, error: rpc.error };
+      };
 
       const [r1, r2] = await Promise.all([
         attempt(c1, profile1.patient_id),

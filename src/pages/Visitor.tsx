@@ -1,12 +1,13 @@
 // ============================================================================
-// Public (visitor) pages: Home, Exam Catalog, Doctors, Equipment, Contact.
+// Public (visitor) pages: Home, Exam Catalog, Doctors, Contact.
+// Equipment and maintenance are admin+technician only and never shown here.
 // Everything shown is read live from the demo DB tables (exam_catalog,
-// doctors + doctor_schedules, equipment + maintenance, studies, reports),
+// doctors + doctor_schedules, studies, reports),
 // so admin edits appear here immediately. Booking always routes through
 // registration / the patient dashboard — visitors cannot book directly.
 // ============================================================================
 import { useMemo, useState } from 'react'
-import { MODALITIES, DAY_NAMES, addContactMessage, usageCount } from '../lib/core'
+import { MODALITIES, DAY_NAMES, addContactMessage } from '../lib/core'
 import { heroCt, mriRoom, ultrasound, xrayRoom } from '../assets/photos'
 import {
   type Ctx, Card, Field, inputCls, btnCls, btnGhost, Err, Empty, Badge,
@@ -95,8 +96,6 @@ export function ContactForm({ ctx }: { ctx: Ctx }) {
 // Exam card — used on Home (featured) and the catalog page.
 // ---------------------------------------------------------------------------
 function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
-  const machines = ctx.db.equipment.filter(
-    (e: any) => e.modality_type === exam.modality_type && e.status === 'active').length
   return (
     <Card>
       <div className="flex items-start justify-between gap-3">
@@ -107,8 +106,6 @@ function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
       <dl className="mt-3 space-y-1 text-sm text-slate-600">
         <div className="flex justify-between"><dt>Body part</dt><dd className="font-semibold">{exam.body_part || '—'}</dd></div>
         <div className="flex justify-between"><dt>Duration</dt><dd className="font-semibold">≈ {exam.duration_min} min</dd></div>
-        <div className="flex justify-between"><dt>Machines available</dt>
-          <dd className="font-semibold">{machines} active</dd></div>
         <div className="flex justify-between border-t border-slate-100 pt-1">
           <dt>Price</dt><dd className="text-base font-extrabold text-teal-700">{money(exam.price)}</dd></div>
       </dl>
@@ -127,7 +124,6 @@ function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
 // ===========================================================================
 export function Home({ ctx }: { ctx: Ctx }) {
   const { db } = ctx
-  const activeMachines = db.equipment.filter((e: any) => e.status === 'active').length
   const featured = db.exam_catalog.slice(0, 3)
   const modalities = [
     { name: 'CT', img: heroCt, text: 'Fast cross-section imaging for head, chest and abdomen.' },
@@ -136,7 +132,7 @@ export function Home({ ctx }: { ctx: Ctx }) {
     { name: 'X-Ray & Mammography', img: xrayRoom, text: 'Chest, bone and breast screening, read by our radiologists.' },
   ]
   const steps = [
-    ['1 · Book', 'Register as a patient and pick an exam, doctor and a free time slot inside the doctor’s working hours.'],
+    ['1 · Book', 'Register as a patient and pick an exam, date, time and reason — a radiologist and machine are assigned automatically.'],
     ['2 · Scan', 'The technician performs your study on the booked machine and uploads the images.'],
     ['3 · AI assist', 'An AI-assist record flags priority and key findings to help the doctor — never a diagnosis.'],
     ['4 · Doctor report', 'The radiologist signs the final report; you read and print it from your account.'],
@@ -179,10 +175,9 @@ export function Home({ ctx }: { ctx: Ctx }) {
 
       {/* ---- Live department stats (computed from the tables) ---- */}
       <section>
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
           <StatCard label="Exams in catalog" value={db.exam_catalog.length} />
           <StatCard label="Radiologists" value={db.doctors.length} />
-          <StatCard label="Active machines" value={`${activeMachines} / ${db.equipment.length}`} />
           <StatCard label="Registered patients" value={db.public_stats?.patients ?? db.patients.length} />
           <StatCard label="Studies performed" value={db.public_stats?.studies ?? db.studies.length} />
           <StatCard label="Reports issued" value={db.public_stats?.final_reports ?? db.reports.filter((r: any) => r.status === 'final').length} sub="final, doctor-signed" />
@@ -192,7 +187,7 @@ export function Home({ ctx }: { ctx: Ctx }) {
       {/* ---- Modalities ---- */}
       <section>
         <SectionTitle kicker="Modalities" title="Imaging services"
-          text="Every modality below is bookable online; machines under maintenance are blocked automatically." />
+          text="Every modality below is bookable online; only times with both a radiologist and a machine free are offered." />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {modalities.map((m) => (
             <button key={m.name} type="button" onClick={() => ctx.go('exams')}
@@ -257,30 +252,6 @@ export function Home({ ctx }: { ctx: Ctx }) {
         </div>
         <div className="mt-4 text-center">
           <button type="button" className={btnGhost} onClick={() => ctx.go('doctors')}>Doctor schedules &amp; details</button>
-        </div>
-      </section>
-
-      {/* ---- Equipment preview ---- */}
-      <section>
-        <SectionTitle kicker="Equipment" title="Our machines"
-          text="Usage count is the derived attribute: studies performed on each machine." />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {db.equipment.slice(0, 4).map((e: any) => (
-            <Card key={e.equipment_id}>
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="font-bold text-[#0a1628]">{e.name}</h3>
-                <StatusBadge status={e.status} />
-              </div>
-              <p className="mt-1 text-sm text-slate-500">{e.manufacturer} {e.model} · Room {e.room_no}</p>
-              <p className="mt-2 text-sm text-slate-600">
-                <Badge tone="teal">{e.modality_type}</Badge>{' '}
-                <span className="font-semibold">{usageCount(db, e.equipment_id)}</span> studies performed
-              </p>
-            </Card>
-          ))}
-        </div>
-        <div className="mt-4 text-center">
-          <button type="button" className={btnGhost} onClick={() => ctx.go('equipment')}>All equipment &amp; maintenance</button>
         </div>
       </section>
 
@@ -414,80 +385,11 @@ export function DoctorsPage({ ctx }: { ctx: Ctx }) {
 }
 
 // ===========================================================================
-// EQUIPMENT — machines, derived usage_count, next maintenance, filters.
-// ===========================================================================
-export function EquipmentPage({ ctx }: { ctx: Ctx }) {
-  const { db } = ctx
-  const [modality, setModality] = useState('All')
-  const [status, setStatus] = useState('All')
-  const rows = db.equipment.filter((e: any) =>
-    (modality === 'All' || e.modality_type === modality) &&
-    (status === 'All' || e.status === status))
-  /** Next maintenance = earliest not-done record, else latest next_due_date. */
-  const nextMaintenance = (equipmentId: number) => {
-    const mine = db.maintenance.filter((m: any) => m.equipment_id === equipmentId)
-    const open = mine.filter((m: any) => m.status !== 'done')
-      .sort((a: any, b: any) => String(a.maintenance_date).localeCompare(String(b.maintenance_date)))[0]
-    if (open) return `${fmtDate(open.maintenance_date)} (${String(open.status).replace(/_/g, ' ')})`
-    const due = mine.map((m: any) => m.next_due_date).filter(Boolean).sort()[0]
-    return due ? `Due ${fmtDate(due)}` : '—'
-  }
-  return (
-    <div>
-      <SectionTitle kicker="Equipment" title="Machines & maintenance status"
-        text="A machine under maintenance cannot be booked; usage count is derived from performed studies." />
-      <div className="mb-5 flex flex-wrap gap-3">
-        <label className="flex items-center gap-2 text-sm text-slate-600">Modality
-          <select className={`${inputCls} w-auto`} value={modality} onChange={(e) => setModality(e.target.value)}>
-            <option>All</option>{MODALITIES.map((m) => <option key={m}>{m}</option>)}
-          </select>
-        </label>
-        <label className="flex items-center gap-2 text-sm text-slate-600">Status
-          <select className={`${inputCls} w-auto`} value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option>All</option><option value="active">active</option><option value="maintenance">maintenance</option>
-          </select>
-        </label>
-      </div>
-      {rows.length === 0 ? (
-        <Empty title="No machines match these filters"
-          action={<button type="button" className={btnCls}
-            onClick={() => { setModality('All'); setStatus('All') }}>Clear filters</button>} />
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {rows.map((e: any) => (
-            <Card key={e.equipment_id}>
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="font-bold text-[#0a1628]">{e.name}</h3>
-                <StatusBadge status={e.status} />
-              </div>
-              <p className="mt-1"><Badge tone="teal">{e.modality_type}</Badge></p>
-              <dl className="mt-3 space-y-1 text-sm text-slate-600">
-                <div className="flex justify-between"><dt>Manufacturer / model</dt>
-                  <dd className="font-semibold">{e.manufacturer} {e.model}</dd></div>
-                <div className="flex justify-between"><dt>Room</dt><dd className="font-semibold">{e.room_no}</dd></div>
-                <div className="flex justify-between"><dt>Installed</dt><dd className="font-semibold">{e.installed_year}</dd></div>
-                <div className="flex justify-between"><dt>Usage count (studies)</dt>
-                  <dd className="font-semibold">{usageCount(db, e.equipment_id)}</dd></div>
-                <div className="flex justify-between gap-2"><dt>Next maintenance</dt>
-                  <dd className="text-right font-semibold">{nextMaintenance(e.equipment_id)}</dd></div>
-              </dl>
-              <button type="button" className={`${btnGhost} mt-4 w-full`} onClick={() => ctx.go('exams')}>
-                See {e.modality_type} exams
-              </button>
-            </Card>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ===========================================================================
 // CONTACT — department info cards + full form + FAQ.
 // ===========================================================================
 export function ContactPage({ ctx }: { ctx: Ctx }) {
   const info: [string, string, string][] = [
-    ['Address', 'Radiology Department, Building B — Ground Floor', 'Rooms R-101 to R-107 (see Equipment page)'],
+    ['Address', 'Radiology Department, Building B — Ground Floor', 'Reception on the ground floor'],
     ['Opening hours', 'Sunday – Thursday, 9:00 AM – 2:00 PM', 'Saturday 10:00 AM – 12:00 PM (CT clinic)'],
     ['Phone', '+20 2 3570 0000', 'Reception — booking help and report queries'],
     ['Email', 'radiology@hospital.example.org', 'Replies within one working day'],

@@ -20,6 +20,8 @@ import {
   createStaff,
   validateBooking,
   usageCount,
+  bookAppointmentAuto, rescheduleAppointmentAuto, availableAutoSlots,
+  changeAppointmentMachine, autoAssign,
 } from '../src/lib/core.js'
 
 let pass = 0, fail = 0
@@ -466,6 +468,71 @@ group('Ready-made demo accounts (Supabase Auth seeded separately)')
   const slots = availableSlots(d, 1, day, 1, 20, 1)
   check('busy_slots interval blocks the slot without patient data',
     slots.find(x => x.time === '09:00')?.doctorBusy === true)
+}
+
+group('Automatic assignment booking (migration 0004 mirror)')
+{
+  const d = seed()
+  const day = d.appointments[0].appt_date
+  let r = bookAppointmentAuto(d, { patient_id: 3, exam_id: 1, appt_date: day, appt_time: '11:00', reason: '' })
+  check('auto booking requires a reason', r.ok === false, r.error)
+  r = bookAppointmentAuto(d, { patient_id: 3, exam_id: 1, appt_date: '2020-01-06', appt_time: '11:00', reason: 'x' })
+  check('auto booking rejects past date', r.ok === false, r.error)
+  r = bookAppointmentAuto(d, { patient_id: 3, exam_id: 1, appt_date: day, appt_time: '11:00', reason: 'Headache' })
+  check('auto booking assigns doctor + machine', r.ok === true && !!r.appointment.doctor_id && !!r.appointment.equipment_id,
+    `doctor=${r.appointment?.doctor_id} machine=${r.appointment?.equipment_id}`)
+  const slots = availableAutoSlots(d, 1, day)
+  check('auto slots only where both free', Array.isArray(slots) && slots.every(t =>
+    autoAssign(d, { exam_id: 1, appt_date: day, appt_time: t }).ok), slots.join(','))
+  const appt = r.appointment
+  const otherMachine = d.equipment.find(e => e.modality_type === 'CT' && e.status === 'active' && e.equipment_id !== appt.equipment_id)
+  if (otherMachine) {
+    const c = changeAppointmentMachine(d, appt.appointment_id, otherMachine.equipment_id)
+    check('technician machine change to free compatible machine', c.ok === true, c.error)
+  }
+  const bad = changeAppointmentMachine(d, appt.appointment_id,
+    d.equipment.find(e => e.modality_type === 'MRI').equipment_id)
+  check('machine change rejects wrong modality', bad.ok === false, bad.error)
+  const rs = rescheduleAppointmentAuto(d, appt.appointment_id, { appt_date: day, appt_time: '12:00' })
+  check('auto reschedule reassigns', rs.ok === true, rs.error)
+}
+
+group('Equipment privacy + role homes + chat grants (A-C)')
+{
+  const fs = await import('node:fs')
+  const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8')
+  const visitor = read('src/pages/Visitor.tsx')
+  const app = read('src/App.tsx')
+  const patient = read('src/pages/Patient.tsx')
+  const doctor = read('src/pages/Doctor.tsx')
+  const mig = read('supabase/migrations/0004_auto_assignment_booking.sql')
+  const chat = read('api/chat.js')
+  check('no public Equipment page/nav/section/counter',
+    !visitor.includes('EquipmentPage') && !visitor.includes('Our machines') &&
+    !visitor.includes('Machines available') && !app.includes("'equipment'"))
+  check('no machine names on patient/doctor screens',
+    !patient.includes("nameOf(db, 'equipment'") &&
+    !doctor.includes("nameOf(db, 'equipment'"))
+  check('role homes wired in App (patient/doctor/tech/admin)',
+    app.includes('<PatientDash ctx={ctx} home />') &&
+    app.includes('<DoctorDash ctx={ctx} home />') &&
+    app.includes('<TechDash ctx={ctx} home />') &&
+    app.includes('<AdminDash ctx={ctx} home />') &&
+    app.includes("view === 'home' && !user"))
+  check('patient home: next appointment + preparation + book + ready reports',
+    patient.includes('Next appointment') && patient.includes('Preparation:') &&
+    patient.includes('Book a scan') && patient.includes('Ready reports'))
+  check('migration revokes anon equipment + drops public_equipment',
+    mig.includes('revoke all on public.equipment from anon') &&
+    mig.includes('drop function if exists public.public_equipment()') &&
+    !mig.includes('grant execute on function public.public_equipment'))
+  check('migration grants service_role tables (chat 42501 fix)',
+    mig.includes('grant select, insert, update, delete on all tables in schema public to service_role'))
+  check('chat context has no equipment, staff-only refusal present',
+    !chat.includes('equipment, and how reports') &&
+    chat.includes('Machine and maintenance details are staff-only'))
+  check('image deploy safeguard script exists',
+    fs.existsSync(new URL('../scripts/check-images.mjs', import.meta.url)))
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

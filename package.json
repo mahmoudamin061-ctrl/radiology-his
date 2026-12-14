@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "test": "node scripts/test-booking.mjs && node scripts/test-chat-api.mjs",
     "test:rls": "node scripts/test-rls.mjs",
-    "seed:supabase": "node scripts/seed-supabase.mjs"
+    "seed:supabase": "node scripts/seed-supabase.mjs",
+    "check:images": "node scripts/check-images.mjs && node scripts/check-images.mjs dist",
+    "deploy:prod": "node scripts/check-images.mjs && npm run build && node scripts/check-images.mjs dist"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

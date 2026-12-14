@@ -13,7 +13,7 @@ import { useEffect, type ReactNode } from 'react'
  *            so pages can `const r = ctx.update(d => bookAppointment(d, b))`
  *            and then check `r.ok` / `r.error`.
  * - flash:   toast notification ('success' default, or 'error')
- * - go:      navigate to a view (home/exams/doctors/equipment/contact/
+ * - go:      navigate to a view (home/exams/doctors/contact/
  *            login/register/dashboard/profile/chat)
  * - user:    signed-in users row (or null); profile: its 1:1 profile row
  *            (patients/doctors/technicians) or null for admin/visitor.
@@ -257,15 +257,18 @@ export function StatusBadge({ status }: { status?: string }) {
 
 // ---------------------------------------------------------------------------
 // Appointments table — shared by patient/doctor/technician/admin screens.
-// Columns: date/time, patient, doctor, exam (+price), machine, status,
+// Columns: date/time, patient, doctor, exam (+price), status (machine only
+// when showMachine — admin/technician),
 // and an optional actions column rendered by the caller per appointment.
 // ---------------------------------------------------------------------------
-export function ApptTable({ db, appts, actions }: {
+export function ApptTable({ db, appts, actions, showMachine = false }: {
   db: any; appts: any[]; actions?: (appt: any) => ReactNode
+  /** Machine names are admin+technician only; other roles never see them. */
+  showMachine?: boolean
 }) {
   if (!appts.length) return <Empty title="No appointments" text="Nothing matches this filter yet." />
   const examOf = (a: any) => db.exam_catalog.find((x: any) => x.exam_id === a.exam_id)
-  const head: ReactNode[] = ['Date & time', 'Patient', 'Doctor', 'Exam', 'Machine', 'Status']
+  const head: ReactNode[] = ['Date & time', 'Patient', 'Doctor', 'Exam', ...(showMachine ? ['Machine'] : []), 'Status']
   if (actions) head.push('Actions')
   const rows = appts.map((a: any) => {
     const exam = examOf(a)
@@ -277,7 +280,7 @@ export function ApptTable({ db, appts, actions }: {
       <span key="e">{exam?.exam_name ?? `#${a.exam_id}`}
         {exam && <><br /><span className="text-xs text-slate-500">{exam.modality_type} · {money(exam.price)}</span></>}
         {a.reason && <><br /><span className="text-xs italic text-slate-400">“{a.reason}”</span></>}</span>,
-      nameOf(db, 'equipment', 'equipment_id', a.equipment_id),
+      ...(showMachine ? [nameOf(db, 'equipment', 'equipment_id', a.equipment_id)] : []),
       <StatusBadge key="s" status={a.status} />,
     ]
     if (actions) cells.push(<div key="a" className="flex flex-wrap gap-2">{actions(a)}</div>)
