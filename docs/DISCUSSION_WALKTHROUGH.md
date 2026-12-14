@@ -173,9 +173,12 @@ Open the **Assistant** and ask, one at a time:
 - `Is my report ready?` → 1 final report ready, 1 study still waiting
   (from her own `studies`/`reports`).
 
-Say: *"Rule-based, but answers come from the live tables, and both sides of
-the conversation are stored in `chat_sessions`/`chat_messages`. It gives
-information only — never a diagnosis."*
+Say: *"The chat tries Gemini first, then the Meta Model API, through a
+serverless endpoint with the keys kept server-side — grounded with the live
+catalog and schedules. If no provider answers, a local assistant reads the
+same live tables, so it never breaks. Both sides of the conversation are
+stored in `chat_sessions`/`chat_messages`, and the screen shows which
+provider answered. Information only — never a diagnosis."*
 
 ### Step 4 — Technician: perform + multi-upload (5:00–6:30) ★
 
@@ -303,8 +306,10 @@ images, and we label it `DemoAssist v1 (record only)`. The design point is
 the schema and workflow: classification, priority, key findings and
 confidence stored per study, doctor queue ordered critical-first, doctor
 confirms or dismisses. It never diagnoses; the report is the decision.
-The chatbot is likewise rule-based, but its answers (prices, schedules,
-report readiness) are read from the live tables.
+The chatbot is a provider chain (Gemini → Meta Model API → local
+rule-based fallback) behind `api/chat.js`, grounded with live catalog /
+schedule / account context; the local fallback reads the same live tables,
+so answers stay correct even with no API key or quota.
 
 **What database is it — is this really PostgreSQL/Supabase?**
 The schema is PostgreSQL, in `supabase/migrations/0001_schema.sql`, ready to

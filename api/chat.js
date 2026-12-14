@@ -1,0 +1,166 @@
+// ============================================================================
+// POST /api/chat — AI chatbot provider chain (Vercel serverless function)
+// ----------------------------------------------------------------------------
+// Providers are tried server-side, in order, until one answers:
+//   1. Gemini      (GEMINI_API_KEY, or GOOGLE_GENERATIVE_AI_API_KEY)
+//   2. Meta Model API (MODEL_API_KEY, or META_MODEL_API_KEY)
+//   3. { ok:false, fallback:true } -> the frontend answers with its local
+//      rule-based assistant computed from live database rows, so the demo /
+//      discussion never breaks even with no keys or no quota.
+//
+// Keys live ONLY in server environment variables. They are never sent to
+// the browser, never committed to the repo, never written in the README,
+// and must never be pasted in chat.
+//
+// Setup (Mahmoud):
+//   Gemini: Google AI Studio -> copy the "Default Gemini API Key" from
+//     Default Gemini Project (clean free tier; ignore the Gemini Project
+//     key until its payments-account issue is resolved) -> Vercel project
+//     radiology-his -> Settings -> Environment Variables -> add
+//     GEMINI_API_KEY (Production) -> redeploy. Can be added anytime.
+//   Meta: dev.meta.ai -> Billing -> add a payment method (the dashboard
+//     blocks API use without one; optional spend limit) -> copy the
+//     "Playground" API key (or create a dedicated "radiology-his" key) ->
+//     add MODEL_API_KEY in Vercel (Production) -> redeploy.
+// ============================================================================
+
+// Free-tier Flash-Lite default (Mahmoud's Default Gemini Project is clean
+// free tier); override with GEMINI_MODEL. A model-not-found/quota error
+// simply falls through to Meta, then to the local assistant.
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite'
+const META_ENDPOINT = 'https://api.meta.ai/v1/responses'
+// Fast/cheap Model API model; override with MODEL_API_MODEL. Never use a
+// Contributor variant — those train on data, wrong for a medical app.
+const META_MODEL = process.env.MODEL_API_MODEL || 'muse-ember-1.1'
+
+const SYSTEM_PROMPT = [
+  'You are the assistant for a hospital Radiology department (SBES150 Radiology HIS demo).',
+  'Help with: exam information and prices, preparation instructions, booking / cancelling / rescheduling,',
+  'doctor working hours, equipment, and how reports are delivered.',
+  'Use ONLY the department context supplied below for prices, preparation and schedules; if something is not in the context, say you do not have it and suggest asking the department.',
+  'Assist only — never diagnose, never interpret a scan or report, never give medical advice about a condition.',
+  'For medical decisions, direct the user to their doctor. Keep answers short, warm and concrete.',
+].join(' ')
+
+/** Trim untrusted client context to a safe, bounded plain-text summary. */
+function cleanContext(context) {
+  if (!context || typeof context !== 'object') return ''
+  const lines = []
+  if (context.role) lines.push(`Signed-in role: ${String(context.role).slice(0, 30)}`)
+  if (Array.isArray(context.exams)) {
+    lines.push('Exam catalog (name | modality | price EGP | minutes | preparation):')
+    for (const e of context.exams.slice(0, 30)) lines.push(`- ${String(e).slice(0, 220)}`)
+  }
+  if (Array.isArray(context.doctors)) {
+    lines.push('Doctors and working hours:')
+    for (const d of context.doctors.slice(0, 20)) lines.push(`- ${String(d).slice(0, 220)}`)
+  }
+  if (context.accountSummary) lines.push(`Account summary: ${String(context.accountSummary).slice(0, 400)}`)
+  return lines.join('\n').slice(0, 6000)
+}
+
+function instructions(context) {
+  return SYSTEM_PROMPT + (context ? `\n\nDepartment context:\n${context}` : '')
+}
+
+async function fetchJson(url, options, timeoutMs = 20000) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal })
+    if (!res.ok) return { ok: false, status: res.status }
+    return { ok: true, data: await res.json() }
+  } catch {
+    return { ok: false, status: 0 }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Provider 1 — Gemini generateContent. Returns reply text or ''. */
+async function tryGemini(message, context) {
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY
+  if (!apiKey) return ''
+  const model = encodeURIComponent(process.env.GEMINI_MODEL || GEMINI_MODEL)
+  const { ok, data } = await fetchJson(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: instructions(context) }] },
+        contents: [{ role: 'user', parts: [{ text: message }] }],
+        generationConfig: { maxOutputTokens: 600 },
+      }),
+    },
+  )
+  if (!ok) return ''
+  const parts = data?.candidates?.[0]?.content?.parts
+  if (!Array.isArray(parts)) return ''
+  return parts.map(p => (typeof p?.text === 'string' ? p.text : '')).join('').trim()
+}
+
+/** Provider 2 — Meta Model API Responses endpoint. Returns reply or ''. */
+async function tryMeta(message, context) {
+  const apiKey = process.env.MODEL_API_KEY || process.env.META_MODEL_API_KEY
+  if (!apiKey) return ''
+  const { ok, data } = await fetchJson(META_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model: process.env.MODEL_API_MODEL || META_MODEL,
+      instructions: instructions(context),
+      input: [{ role: 'user', content: [{ type: 'input_text', text: message }] }],
+      max_output_tokens: 600,
+    }),
+  })
+  if (!ok) return ''
+  // Responses API: output_text convenience field, or output[] message items
+  // whose content[] parts carry { type: 'output_text', text }.
+  if (typeof data?.output_text === 'string' && data.output_text.trim()) return data.output_text.trim()
+  if (Array.isArray(data?.output)) {
+    const parts = []
+    for (const item of data.output) {
+      if (typeof item?.text === 'string') parts.push(item.text)
+      if (Array.isArray(item?.content))
+        for (const part of item.content)
+          if (typeof part?.text === 'string') parts.push(part.text)
+    }
+    if (parts.length) return parts.join('').trim()
+  }
+  const content = data?.choices?.[0]?.message?.content
+  if (typeof content === 'string') return content.trim()
+  return ''
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') {
+    res.status(405).json({ ok: false, fallback: true, source: 'local', reason: 'method_not_allowed' })
+    return
+  }
+  let body = req.body
+  if (typeof body === 'string') { try { body = JSON.parse(body) } catch { body = {} } }
+  const message = String(body?.message || '').trim().slice(0, 2000)
+  if (!message) {
+    res.status(400).json({ ok: false, fallback: true, source: 'local', reason: 'empty_message' })
+    return
+  }
+  const context = cleanContext(body?.context)
+
+  const geminiReply = await tryGemini(message, context)
+  if (geminiReply) { res.status(200).json({ ok: true, reply: geminiReply, source: 'gemini' }); return }
+
+  const metaReply = await tryMeta(message, context)
+  if (metaReply) { res.status(200).json({ ok: true, reply: metaReply, source: 'meta' }); return }
+
+  // No provider answered (no keys, no quota, billing blocked, network):
+  // the frontend's local live-data assistant takes over seamlessly.
+  const anyKey = Boolean(
+    process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+    process.env.MODEL_API_KEY || process.env.META_MODEL_API_KEY,
+  )
+  res.status(200).json({
+    ok: false, fallback: true, source: 'local',
+    reason: anyKey ? 'providers_unavailable' : 'no_key',
+  })
+}

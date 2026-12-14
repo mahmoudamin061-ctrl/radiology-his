@@ -34,17 +34,17 @@ export type Ctx = {
 // Class-name constants — one source of truth for form controls and buttons.
 // ---------------------------------------------------------------------------
 export const inputCls =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 ' +
-  'placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100'
+  'min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50/60 px-3.5 py-2.5 text-sm text-slate-900 ' +
+  'transition placeholder:text-slate-400 hover:border-slate-400 focus:border-teal-500 focus:bg-white focus:ring-4 focus:ring-teal-100 disabled:bg-slate-100'
 export const btnCls =
-  'inline-flex items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm ' +
-  'font-semibold text-white shadow-sm transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-teal-500 to-teal-700 px-5 py-2.5 text-sm ' +
+  'font-bold text-white shadow-glow transition hover:from-teal-600 hover:to-teal-800 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none'
 export const btnGhost =
-  'inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 ' +
-  'text-sm font-semibold text-slate-700 transition hover:border-teal-500 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 ' +
+  'text-sm font-bold text-slate-700 shadow-sm transition hover:border-teal-500 hover:text-teal-700 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50'
 export const btnDanger =
-  'inline-flex items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm ' +
-  'font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-rose-500 to-rose-700 px-5 py-2.5 text-sm ' +
+  'font-bold text-white shadow-sm transition hover:from-rose-600 hover:to-rose-800 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50'
 
 // ---------------------------------------------------------------------------
 // Formatting / lookup helpers
@@ -77,11 +77,11 @@ export function Card({ title, subtitle, children, action }: {
   title?: ReactNode; subtitle?: ReactNode; children: ReactNode; action?: ReactNode
 }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-card sm:p-6">
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
-            {title && <h3 className="text-base font-bold text-[#0a1628]">{title}</h3>}
+            {title && <h3 className="text-lg font-extrabold text-[#0a1628]">{title}</h3>}
             {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
           </div>
           {action}
@@ -107,7 +107,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 export function Err({ msg }: { msg?: string | null }) {
   if (!msg) return null
   return (
-    <div role="alert" className="rounded-lg border border-rose-300 bg-rose-50 px-4 py-2.5 text-sm font-medium text-rose-800">
+    <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
       {msg}
     </div>
   )
@@ -116,8 +116,13 @@ export function Err({ msg }: { msg?: string | null }) {
 /** Friendly empty state with an optional call-to-action node. */
 export function Empty({ title, text, action }: { title: string; text?: string; action?: ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center">
-      <p className="font-semibold text-slate-700">{title}</p>
+    <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 px-6 py-10 text-center">
+      <div aria-hidden className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-teal-100 text-teal-700">
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+          <circle cx="12" cy="12" r="8" /><path d="M12 8v4M12 16h.01" />
+        </svg>
+      </div>
+      <p className="font-bold text-slate-700">{title}</p>
       {text && <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">{text}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -138,7 +143,7 @@ export function Badge({ tone = 'slate', children }: {
     sky: 'bg-sky-100 text-sky-800',
   }
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${tones[tone] || tones.slate}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset ring-black/5 ${tones[tone] || tones.slate}`}>
       {children}
     </span>
   )
@@ -147,10 +152,11 @@ export function Badge({ tone = 'slate', children }: {
 /** Big-number stat tile used on dashboards and the home page. */
 export function StatCard({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="text-2xl font-extrabold text-[#0a1628]">{value}</div>
-      <div className="mt-0.5 text-sm font-semibold text-slate-600">{label}</div>
-      {sub && <div className="text-xs text-slate-400">{sub}</div>}
+    <div className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-5 shadow-card">
+      <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-teal-400 via-teal-600 to-sky-500" />
+      <div className="text-3xl font-extrabold tabular-nums tracking-tight text-[#0a1628]">{value}</div>
+      <div className="mt-1 text-sm font-bold text-slate-600">{label}</div>
+      {sub && <div className="mt-0.5 text-xs text-slate-400">{sub}</div>}
     </div>
   )
 }
@@ -159,9 +165,13 @@ export function StatCard({ label, value, sub }: { label: string; value: ReactNod
 export function SectionTitle({ kicker, title, text }: { kicker?: string; title: string; text?: string }) {
   return (
     <div className="mb-5">
-      {kicker && <p className="text-xs font-bold uppercase tracking-widest text-teal-600">{kicker}</p>}
-      <h2 className="mt-1 text-2xl font-extrabold text-[#0a1628]">{title}</h2>
-      {text && <p className="mt-1 max-w-2xl text-sm text-slate-500">{text}</p>}
+      {kicker && (
+        <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[.18em] text-teal-600">
+          <span aria-hidden className="h-px w-6 bg-teal-500" />{kicker}
+        </p>
+      )}
+      <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[#0a1628]">{title}</h2>
+      {text && <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-500">{text}</p>}
     </div>
   )
 }
@@ -172,15 +182,15 @@ export function SectionTitle({ kicker, title, text }: { kicker?: string; title: 
  */
 export function Table({ head, rows }: { head: ReactNode[]; rows: ReactNode[][] }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200">
+    <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-sm">
       <table className="min-w-full divide-y divide-slate-200 text-sm">
-        <thead className="bg-[#0a1628] text-left text-white">
-          <tr>{head.map((h, i) => <th key={i} className="px-3 py-2.5 font-semibold">{h}</th>)}</tr>
+        <thead className="bg-gradient-to-r from-[#0a1628] to-[#14304f] text-left text-white">
+          <tr>{head.map((h, i) => <th key={i} className="whitespace-nowrap px-4 py-3 text-xs font-extrabold uppercase tracking-wider">{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-slate-100 bg-white">
           {rows.map((cells, i) => (
-            <tr key={i} className="hover:bg-teal-50/50">
-              {cells.map((c, j) => <td key={j} className="px-3 py-2.5 align-top text-slate-700">{c}</td>)}
+            <tr key={i} className="transition hover:bg-teal-50/60">
+              {cells.map((c, j) => <td key={j} className="px-4 py-3 align-top text-slate-700">{c}</td>)}
             </tr>
           ))}
         </tbody>
@@ -198,16 +208,20 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0a1628]/60 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#060f1f]/70 p-4 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="my-8 w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl"
+        className="fade-in my-8 w-full max-w-lg rounded-3xl bg-white p-6 shadow-lift"
         onClick={(e) => e.stopPropagation()}
         role="dialog" aria-modal="true" aria-label={title}
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <h3 className="text-lg font-bold text-[#0a1628]">{title}</h3>
           <button type="button" onClick={onClose} aria-label="Close"
-            className="rounded-full px-2 py-0.5 text-lg leading-none text-slate-500 hover:bg-slate-100 hover:text-slate-800">✕</button>
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-800">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
         </div>
         {children}
       </div>

@@ -230,7 +230,8 @@ export function pendingStudies(db, doctorId = null) {
     .filter(s => { const r = reportOfStudy(db, s.study_id); return !r || r.status !== 'final' })
     // Assigned doctor only: a study belongs to its appointment's doctor.
     .filter(s => !doctorId || db.appointments.find(a => a.appointment_id === s.appointment_id)?.doctor_id === doctorId)
-    .sort((a, b) => (rank[aiOfStudy(db, a.study_id)?.priority] ?? 3) - (rank[aiOfStudy(db, b.study_id)?.priority] ?? 3))
+    .sort((a, b) => ((rank[aiOfStudy(db, a.study_id)?.priority] ?? 3) - (rank[aiOfStudy(db, b.study_id)?.priority] ?? 3)) ||
+      String(a.study_date).localeCompare(String(b.study_date)) || a.study_id - b.study_id)
 }
 
 // ============================================================================
@@ -359,8 +360,13 @@ export function validateBooking(db, b, excludeAppointmentId = null) {
   if (!exam) return { ok: false, error: 'Exam not found in the catalog.' }
   if (!b.appt_date || !b.appt_time) return { ok: false, error: 'Choose a date and a time slot.' }
   if (b.appt_date < today()) return { ok: false, error: 'Appointments cannot be booked in the past.' }
+  if (b.appt_date === today() && b.appt_time <=
+      `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`)
+    return { ok: false, error: 'That time today has already passed. Choose a later slot.' }
   if (equipment.status !== 'active')
-    return { ok: false, error: `${equipment.name} is under maintenance and cannot be booked.` }
+    return { ok: false, error: equipment.status === 'retired'
+      ? `${equipment.name} is retired and cannot be booked.`
+      : `${equipment.name} is under maintenance and cannot be booked.` }
   if (equipment.modality_type !== exam.modality_type)
     return { ok: false, error: `${exam.exam_name} needs a ${exam.modality_type} machine, not ${equipment.modality_type}.` }
   const maint = blockingMaintenance(db, b.equipment_id, b.appt_date)
@@ -406,7 +412,7 @@ export function bookAppointment(db, b) {
  * Each slot says whether the doctor is free and (if a machine is given)
  * whether that machine is free — the UI only offers valid slots.
  */
-export function availableSlots(db, doctorId, dateStr, equipmentId = null, durationMin = 30) {
+export function availableSlots(db, doctorId, dateStr, equipmentId = null, durationMin = 30, excludeAppointmentId = null) {
   if (!dateStr) return []
   const sched = db.doctor_schedules.find(s => s.doctor_id === doctorId && s.day_of_week === dayOfWeek(dateStr))
   if (!sched) return []
@@ -417,7 +423,7 @@ export function availableSlots(db, doctorId, dateStr, equipmentId = null, durati
     const time = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`
     const slotEnd = mins + durationMin
     const clash = db.appointments.filter(a => {
-      if (!active(a) || a.appt_date !== dateStr) return false
+      if (!active(a) || a.appt_date !== dateStr || a.appointment_id === excludeAppointmentId) return false
       const [ah, am] = a.appt_time.split(':').map(Number)
       const aStart = ah * 60 + am, aEnd = aStart + (examOf(db, a)?.duration_min || 30)
       return mins < aEnd && aStart < slotEnd
@@ -489,7 +495,11 @@ export function createStudy(db, s, uploads = []) {
   if (!db.technicians.some(t => t.technician_id === s.technician_id)) return { ok: false, error: 'Technician not found.' }
   if (!db.equipment.some(e => e.equipment_id === s.equipment_id)) return { ok: false, error: 'Equipment not found.' }
   if (s.equipment_id !== appt.equipment_id) return { ok: false, error: 'Study equipment must match the booked machine.' }
-  if (appt.status === 'cancelled') return { ok: false, error: 'A cancelled appointment cannot be performed.' }
+  if (appt.status !== 'booked')
+    return { ok: false, error: `Only a booked appointment can be performed (this one is ${appt.status}).` }
+  const machine = db.equipment.find(e => e.equipment_id === s.equipment_id)
+  if (machine.status !== 'active' || blockingMaintenance(db, machine.equipment_id, s.study_date || today()))
+    return { ok: false, error: `${machine.name} is not available (maintenance/retired), so this study cannot be performed on it now.` }
   const study = { study_id: nextId(db.studies, 'study_id'), status: 'performed', ...s }
   db.studies.push(study)
   appt.status = 'completed'
@@ -510,6 +520,9 @@ export function createStudy(db, s, uploads = []) {
 /** Add more images to an existing study (technician upload). */
 export function addStudyImages(db, studyId, uploads) {
   if (!db.studies.some(s => s.study_id === studyId)) return { ok: false, error: 'Study not found.' }
+  if (reportOfStudy(db, studyId)?.status === 'final')
+    return { ok: false, error: 'The report for this study is final, so its image set is locked.' }
+  if (!uploads?.length) return { ok: false, error: 'Choose at least one image to upload.' }
   const images = uploads.map(u => {
     const image = {
       image_id: nextId(db.images, 'image_id'), study_id: studyId,
@@ -531,6 +544,8 @@ export function createReport(db, r) {
   if (assigned && assigned !== r.doctor_id)
     return { ok: false, error: 'Only the assigned doctor (the appointment doctor) can report this study.' }
   if (r.status && !['draft', 'final'].includes(r.status)) return { ok: false, error: 'Report status must be draft or final.' }
+  if (!r.findings?.trim() || !r.impression?.trim())
+    return { ok: false, error: 'Findings and impression are both required.' }
   if (db.reports.some(x => x.study_id === r.study_id))
     return { ok: false, error: 'This study already has a report (one report per study). Edit the existing report instead.' }
   const report = { report_id: nextId(db.reports, 'report_id'), status: 'final', ...r }
@@ -546,7 +561,13 @@ export function updateReport(db, reportId, patch, actingDoctorId = null) {
   if (!report) return { ok: false, error: 'Report not found.' }
   if (actingDoctorId && actingDoctorId !== report.doctor_id)
     return { ok: false, error: 'Only the assigned doctor can edit this report.' }
+  if (report.status === 'final')
+    return { ok: false, error: 'A final report is locked and cannot be edited or reopened.' }
   if (patch.status && !['draft', 'final'].includes(patch.status)) return { ok: false, error: 'Report status must be draft or final.' }
+  const nextFindings = patch.findings !== undefined ? patch.findings : report.findings
+  const nextImpression = patch.impression !== undefined ? patch.impression : report.impression
+  if (!nextFindings?.trim() || !nextImpression?.trim())
+    return { ok: false, error: 'Findings and impression are both required.' }
   for (const k of ['findings', 'impression', 'status', 'report_date'])
     if (patch[k] !== undefined) report[k] = patch[k]
   const study = db.studies.find(s => s.study_id === report.study_id)
@@ -569,6 +590,11 @@ export function addSchedule(db, doctorId, day, start, end) {
 export function removeSchedule(db, scheduleId) {
   const i = db.doctor_schedules.findIndex(s => s.schedule_id === scheduleId)
   if (i < 0) return { ok: false, error: 'Schedule row not found.' }
+  const row = db.doctor_schedules[i]
+  const orphaned = db.appointments.filter(a => a.doctor_id === row.doctor_id &&
+    a.status === 'booked' && a.appt_date >= today() && dayOfWeek(a.appt_date) === row.day_of_week)
+  if (orphaned.length)
+    return { ok: false, error: `Cannot remove ${DAY_NAMES[row.day_of_week]}: ${orphaned.length} upcoming booking(s) fall on that day. Reschedule or cancel them first.` }
   db.doctor_schedules.splice(i, 1)
   return { ok: true }
 }
@@ -670,6 +696,11 @@ export function deleteUser(db, userId) {
 export function addMaintenance(db, f) {
   const eq = db.equipment.find(x => x.equipment_id === Number(f.equipment_id))
   if (!eq) return { ok: false, error: 'Equipment not found.' }
+  if (f.status && !['scheduled', 'in_progress', 'done'].includes(f.status))
+    return { ok: false, error: 'Maintenance status must be scheduled, in_progress or done.' }
+  if (Number(f.cost || 0) < 0) return { ok: false, error: 'Maintenance cost cannot be negative.' }
+  if (f.next_due_date && f.maintenance_date && f.next_due_date < f.maintenance_date)
+    return { ok: false, error: 'Next due date cannot be before the maintenance date.' }
   const row = {
     maintenance_id: nextId(db.maintenance, 'maintenance_id'), equipment_id: eq.equipment_id,
     maintenance_date: f.maintenance_date || today(), type: f.type || 'Preventive',
@@ -678,9 +709,14 @@ export function addMaintenance(db, f) {
   }
   db.maintenance.push(row)
   if (row.status === 'in_progress') eq.status = 'maintenance'
-  return { ok: true, maintenance: row }
+  const affectedBookings = db.appointments.filter(a => a.equipment_id === eq.equipment_id &&
+    a.status === 'booked' && a.appt_date >= today() &&
+    (row.status === 'in_progress' || a.appt_date === row.maintenance_date)).length
+  return { ok: true, maintenance: row, affectedBookings }
 }
 export function setMaintenanceStatus(db, maintenanceId, status) {
+  if (!['scheduled', 'in_progress', 'done'].includes(status))
+    return { ok: false, error: 'Maintenance status must be scheduled, in_progress or done.' }
   const row = db.maintenance.find(m => m.maintenance_id === maintenanceId)
   if (!row) return { ok: false, error: 'Maintenance record not found.' }
   row.status = status
@@ -829,14 +865,16 @@ export function assistantReply(text, db = null, user = null) {
   return 'I can help with booking, exam prices, preparation, doctor schedules and reports — try "How much is MRI Brain?", "When does Dr. Sara work?" or "Is my report ready?". For medical questions about your condition, please ask your doctor directly.'
 }
 
-/** Store a chat exchange in chat_sessions/chat_messages; returns the reply. */
-export function sendChatMessage(db, user, text) {
+/** Store a chat exchange in chat_sessions/chat_messages; returns the reply.
+ *  `precomputedReply` is used when the Meta Model API answered server-side;
+ *  without it the offline rule-based assistantReply answers from live rows. */
+export function sendChatMessage(db, user, text, precomputedReply = null) {
   let session = db.chat_sessions.find(s => s.user_id === user.user_id)
   if (!session) {
     session = { session_id: nextId(db.chat_sessions, 'session_id'), user_id: user.user_id, topic: 'General help', started_at: today() }
     db.chat_sessions.push(session)
   }
-  const reply = assistantReply(text, db, user)
+  const reply = precomputedReply?.trim() ? precomputedReply.trim() : assistantReply(text, db, user)
   db.chat_messages.push({ message_id: nextId(db.chat_messages, 'message_id'), session_id: session.session_id, sender: 'user', message_text: text, sent_at: today() })
   db.chat_messages.push({ message_id: nextId(db.chat_messages, 'message_id'), session_id: session.session_id, sender: 'assistant', message_text: reply, sent_at: today() })
   return { ok: true, reply, session }

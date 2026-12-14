@@ -36,12 +36,19 @@ const scheduleSummary = (db: any, doctorId: number) =>
  * made visible. `ownTime` re-enables the appointment's current slot when
  * rescheduling (it only looks busy because of itself).
  */
-function SlotPicker({ db, doctorId, date, equipmentId, value, onPick, ownTime, durationMin = 30 }: {
+function SlotPicker({ db, doctorId, date, equipmentId, value, onPick, ownTime, durationMin = 30, excludeAppointmentId }: {
   db: any; doctorId: number; date: string; equipmentId: number | null
   value: string; onPick: (t: string) => void; ownTime?: string; durationMin?: number
+  excludeAppointmentId?: number | null
 }) {
+  if (!equipmentId) return (
+    <div className="rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+      No active machine is available for this exam right now, so no slots can be booked.
+      Pick another exam or contact the department.
+    </div>
+  )
   if (!doctorId || !date) return <p className="text-sm text-slate-500">Choose a doctor and a date to see free slots.</p>
-  const slots = availableSlots(db, doctorId, date, equipmentId, durationMin)
+  const slots = availableSlots(db, doctorId, date, equipmentId, durationMin, excludeAppointmentId ?? null)
   if (!slots.length) {
     return (
       <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -55,8 +62,9 @@ function SlotPicker({ db, doctorId, date, equipmentId, value, onPick, ownTime, d
     <div className="flex flex-wrap gap-2">
       {slots.map((s: any) => {
         const own = ownTime === s.time
-        const free = s.available || own
-        const reason = own ? 'Your current slot'
+        const free = s.available
+        const reason = own && free ? 'Your current slot'
+          : s.machineDown ? 'Machine unavailable (maintenance) on this day'
           : s.inPast ? 'This time has already passed'
             : !s.fitsHours ? 'Exam would finish after the doctor working hours'
             : s.doctorBusy && s.machineBusy ? 'Doctor and machine already booked'
@@ -218,9 +226,9 @@ export function PatientDash({ ctx }: { ctx: Ctx }) {
         <div className="flex flex-wrap gap-2">
           {TABS.map(([key, label]) => (
             <button key={key} type="button" onClick={() => setTab(key)}
-              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
-                tab === key ? 'bg-[#0a1628] text-white'
-                  : 'border border-slate-300 bg-white text-slate-600 hover:border-teal-500 hover:text-teal-700'}`}>
+              className={`min-h-[44px] rounded-full px-5 py-2.5 text-sm font-bold transition ${
+                tab === key ? 'bg-gradient-to-b from-navy-700 to-navy-900 text-white shadow-card'
+                  : 'border border-slate-300 bg-white text-slate-600 shadow-sm hover:border-teal-500 hover:text-teal-700'}`}>
               {label}
             </button>
           ))}
@@ -406,7 +414,7 @@ export function PatientDash({ ctx }: { ctx: Ctx }) {
                       {ai && (
                         <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50/60 p-3.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-sm font-bold text-[#0a1628]">AI assist — {ai.classification}</span>
+                            <span className="text-sm font-bold text-[#0a1628]">AI assist{report?.status === 'final' ? ` — ${ai.classification}` : ' — with your doctor for review'}</span>
                             <Badge tone="teal">doctor review</Badge>
                           </div>
                           <p className="mt-1 text-sm text-slate-600">An AI-assist record was created for the reporting doctor. The detailed findings are reviewed by your doctor first — your signed report is the medical result.</p>
@@ -521,7 +529,8 @@ export function PatientDash({ ctx }: { ctx: Ctx }) {
               </div>
               <Field label="Available time slots">
                 <SlotPicker db={db} doctorId={rDoctor} date={rDate}
-                  equipmentId={rEquipment || null} value={rTime} onPick={setRTime} ownTime={ownTime} durationMin={reschedExam?.duration_min ?? 30} />
+                  equipmentId={rEquipment || null} value={rTime} onPick={setRTime} ownTime={ownTime}
+                  durationMin={reschedExam?.duration_min ?? 30} excludeAppointmentId={resched.appointment_id} />
               </Field>
               <div className="flex flex-wrap justify-end gap-2">
                 <button type="button" className={btnGhost} onClick={() => setResched(null)}>Keep current booking</button>

@@ -36,8 +36,17 @@ type Upload = { file_path: string; file_format: string; data_url: string }
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024 // demo DB lives in localStorage; keep uploads small
 function readFiles(files: FileList | null): Promise<Upload[]> {
   if (!files?.length) return Promise.resolve([])
-  const tooBig = Array.from(files).find(f => f.size > MAX_UPLOAD_BYTES)
-  if (tooBig) return Promise.reject(new Error(`"${tooBig.name}" is larger than 2 MB. In the demo, uploads are stored in the browser — please use a smaller image (DICOM files are registered by name).`))
+  const list = Array.from(files)
+  if (list.length > 8) return Promise.reject(new Error('Please upload at most 8 files at a time (demo storage limit).'))
+  const isDicom = (f: File) => /\.dcm$/i.test(f.name)
+  const badType = list.find(f => !f.type.startsWith('image/') && !isDicom(f))
+  if (badType) return Promise.reject(new Error(`"${badType.name}" is not an image or DICOM (.dcm) file.`))
+  // DICOM files are registered by name only (no bytes stored), so the 2 MB
+  // cap applies to inline images, not to DICOM registrations.
+  const tooBig = list.find(f => !isDicom(f) && f.size > MAX_UPLOAD_BYTES)
+  if (tooBig) return Promise.reject(new Error(`"${tooBig.name}" is larger than 2 MB. In the demo, image uploads are stored in the browser — please use a smaller image (DICOM files are registered by name, any size).`))
+  const totalInline = list.filter(f => !isDicom(f)).reduce((sum, f) => sum + f.size, 0)
+  if (totalInline > 6 * 1024 * 1024) return Promise.reject(new Error('Those images total more than 6 MB — please upload fewer/smaller images (demo storage limit).'))
   return Promise.all(Array.from(files).map(file => new Promise<Upload>(resolve => {
     const ext = (file.name.split('.').pop() ?? '').toUpperCase()
     const base: Upload = {
@@ -300,6 +309,10 @@ export function TechDash({ ctx }: { ctx: Ctx }) {
     }
     // Zero images is allowed (e.g. DICOM pushed straight from the modality)
     // but the technician must confirm, because the doctor needs images.
+    if (performAppt.appt_date !== today() &&
+        !window.confirm(`This appointment is booked for ${fmtDate(performAppt.appt_date)}, not today. Perform it now anyway (early/late demo workflow)?`)) {
+      return
+    }
     if (uploads.length === 0 &&
         !window.confirm('Complete this study with NO images attached? The reporting doctor will have nothing to review. You can add images afterwards from My Studies.')) {
       return
@@ -384,7 +397,7 @@ export function TechDash({ ctx }: { ctx: Ctx }) {
           <button key={name} role="tab" aria-selected={tab === name}
             onClick={() => setTab(name)}
             className={tab === name
-              ? 'rounded-full bg-[#0e1f38] px-4 py-2 text-sm font-semibold text-white'
+              ? 'min-h-[44px] rounded-full bg-gradient-to-b from-navy-700 to-navy-900 px-5 py-2.5 text-sm font-bold text-white shadow-card'
               : 'rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-teal-500 hover:text-teal-700'}>
             {name}
             {name === 'Worklist' && worklist.length > 0 && (
@@ -500,11 +513,13 @@ export function TechDash({ ctx }: { ctx: Ctx }) {
                 }>
                 <div className="space-y-3">
                   <Gallery db={db} studyId={s.study_id} />
-                  <label className={`${btnGhost} inline-block cursor-pointer`}>
+                  {report?.status === 'final'
+                    ? <p className="text-xs italic text-slate-400">Report is final — the image set is locked.</p>
+                    : <label className={`${btnGhost} inline-block cursor-pointer`}>
                     Add more images
                     <input type="file" multiple accept="image/*,.dcm" className="hidden"
                       onChange={e => { addImages(s, e.target.files); e.target.value = '' }} />
-                  </label>
+                  </label>}
                 </div>
               </Card>
             )

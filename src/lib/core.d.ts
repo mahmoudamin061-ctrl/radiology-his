@@ -28,7 +28,7 @@ export function changePassword(db: DB, userId: number, current: string, next: st
 export function blockingMaintenance(db: DB, equipmentId: number, dateStr: string): Row | undefined
 export function validateBooking(db: DB, b: Row, excludeAppointmentId?: number | null): Result
 export function bookAppointment(db: DB, b: Row): Result
-export function availableSlots(db: DB, doctorId: number, dateStr: string, equipmentId?: number | null, durationMin?: number): Row[]
+export function availableSlots(db: DB, doctorId: number, dateStr: string, equipmentId?: number | null, durationMin?: number, excludeAppointmentId?: number | null): Row[]
 export function cancelAppointment(db: DB, appointmentId: number): Result
 export function rescheduleAppointment(db: DB, appointmentId: number, patch: Row): Result
 export function makeAiAnalysis(db: DB, study: Row): Row
@@ -50,4 +50,4 @@ export function addContactMessage(db: DB, fields: Row): Result
 export function setContactStatus(db: DB, messageId: number, status: string): Result
 export function computeStats(db: DB): Row
 export function assistantReply(text: string, db?: DB | null, user?: Row | null): string
-export function sendChatMessage(db: DB, user: Row, text: string): Result
+export function sendChatMessage(db: DB, user: Row, text: string, precomputedReply?: string | null): Result

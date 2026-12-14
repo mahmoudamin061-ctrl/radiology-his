@@ -13,7 +13,7 @@ import {
   registerPatient, loginUser, updateProfile, changePassword,
   saveExam, deleteExam, saveEquipment, deleteEquipment,
   setUserActive, deleteUser, addContactMessage, setContactStatus,
-  sendChatMessage, assistantReply,
+  sendChatMessage, assistantReply, addStudyImages, today,
   addMaintenance, setMaintenanceStatus, updateReport,
   addSchedule, removeSchedule, computeStats, pendingStudies, aiOfStudy,
   AI_PRIORITIES,
@@ -405,6 +405,46 @@ group('Assigned doctor, intervals, seed integrity')
   check('seed technician with studies cannot be deleted', r.ok === false, r.error)
   r = deleteEquipment(d, 4) // Ultrasound 1 has maintenance history
   check('equipment with maintenance history cannot be deleted', r.ok === false, r.error)
+}
+
+// ============================================================================
+// Review-pass guards: final-report lock, study guards, schedule orphans,
+// maintenance validation, Meta-chat precomputed reply storage
+// ============================================================================
+group('Final-report lock and study/schedule guards')
+{
+  const d = seed()
+  // Final report 1 cannot be edited or reopened.
+  let r = updateReport(d, 1, { findings: 'Changed.', impression: 'Changed.', status: 'draft' }, 1)
+  check('final report cannot be edited/reopened', r.ok === false && /locked/.test(r.error), r.error)
+  // Images cannot be added after a final report (study 1).
+  r = addStudyImages(d, 1, [{ file_path: 'upload/late.png', file_format: 'PNG', data_url: 'data:image/png;base64,AAAA' }])
+  check('images locked after final report', r.ok === false && /locked/.test(r.error), r.error)
+  // Completed appointment cannot be performed again as a new study.
+  const completedNoStudy = { ...d.appointments[0], appointment_id: 999, status: 'completed', appt_date: '2020-01-06' }
+  d.appointments.push(completedNoStudy)
+  r = createStudy(d, { appointment_id: 999, equipment_id: 1, technician_id: 1, body_part: 'Head', study_date: today() })
+  check('completed appointment cannot be performed', r.ok === false && /Only a booked/.test(r.error), r.error)
+  // Removing a schedule day with upcoming bookings is blocked (Sara Mon/Wed).
+  const saraRow = d.doctor_schedules.find(x => x.doctor_id === 1 && x.day_of_week === dayOfWeek(d.appointments[0].appt_date))
+  r = removeSchedule(d, saraRow.schedule_id)
+  check('schedule removal with upcoming bookings blocked', r.ok === false && /upcoming booking/.test(r.error), r.error)
+  // Maintenance validation.
+  r = addMaintenance(d, { equipment_id: 1, maintenance_date: today(), cost: -5, status: 'scheduled' })
+  check('negative maintenance cost rejected', r.ok === false, r.error)
+  r = addMaintenance(d, { equipment_id: 1, maintenance_date: today(), cost: 100, status: 'bogus' })
+  check('invalid maintenance status rejected', r.ok === false, r.error)
+  // Meta AI reply path: precomputed reply is stored verbatim.
+  const hana = d.users.find(u => u.username === 'hana')
+  const before = d.chat_messages.length
+  r = sendChatMessage(d, hana, 'Hello?', 'Meta AI answer from live context.')
+  check('precomputed Meta reply stored in chat_messages',
+    r.ok === true && r.reply === 'Meta AI answer from live context.' && d.chat_messages.length === before + 2)
+  // Reschedule slots exclude the appointment being moved.
+  const day = d.appointments[0].appt_date
+  const slots = availableSlots(d, 1, day, 1, 20, 1)
+  check('availableSlots excludes rescheduled appointment itself',
+    slots.find(x => x.time === '09:00')?.doctorBusy === false)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

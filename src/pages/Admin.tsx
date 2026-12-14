@@ -526,7 +526,7 @@ export function AdminDash({ ctx }: { ctx: Ctx }) {
           <button key={name} role="tab" aria-selected={tab === name}
             onClick={() => setTab(name)}
             className={tab === name
-              ? 'rounded-full bg-[#0e1f38] px-4 py-2 text-sm font-semibold text-white'
+              ? 'min-h-[44px] rounded-full bg-gradient-to-b from-navy-700 to-navy-900 px-5 py-2.5 text-sm font-bold text-white shadow-card'
               : 'rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-teal-500 hover:text-teal-700'}>
             {name}
             {!!tabBadges[name] && (

@@ -233,7 +233,7 @@ function ReportForm({ ctx, study, onDone }: { ctx: Ctx; study: any; onDone?: () 
     ctx.flash(status === 'final'
       ? `Report finalized for study #${study.study_id}. The patient can now see it.`
       : `Draft saved for study #${study.study_id}.`)
-    onDone?.()
+    if (status === 'final') onDone?.() // draft stays open so writing can continue
   }
 
   if (existing?.status === 'final')
@@ -266,7 +266,9 @@ function ReportForm({ ctx, study, onDone }: { ctx: Ctx; study: any; onDone?: () 
       {error && <p className="text-sm font-medium text-red-600">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button className={btnGhost} onClick={() => save('draft')}>Save as draft</button>
-        <button className={btnCls} onClick={() => save('final')}>Finalize report</button>
+        <button className={btnCls} onClick={() => {
+          if (window.confirm('Finalize this report? A final report is locked, the patient can read it, and it cannot be edited or reopened.')) save('final')
+        }}>Finalize report</button>
       </div>
     </div>
   )
@@ -417,7 +419,7 @@ export function DoctorDash({ ctx }: { ctx: Ctx }) {
           <button key={name} role="tab" aria-selected={tab === name}
             onClick={() => setTab(name)}
             className={tab === name
-              ? 'rounded-full bg-[#0e1f38] px-4 py-2 text-sm font-semibold text-white'
+              ? 'min-h-[44px] rounded-full bg-gradient-to-b from-navy-700 to-navy-900 px-5 py-2.5 text-sm font-bold text-white shadow-card'
               : 'rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-teal-500 hover:text-teal-700'}>
             {name}
             {name === 'Pending Studies' && pending.length > 0 && (
@@ -774,7 +776,7 @@ export function DoctorDash({ ctx }: { ctx: Ctx }) {
                 <p>{printReport.impression}</p>
               <p className="pt-8 text-slate-500">Signature / stamp: ______________________</p>
               </div>
-              <div className="flex gap-2 pt-2">
+              <div className="flex gap-2 pt-2 print:hidden">
                 <button className={btnCls} onClick={() => window.print()}>Print report</button>
                 <button className={btnGhost} onClick={() => setPrintReportId(null)}>Close</button>
               </div>

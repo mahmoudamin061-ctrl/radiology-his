@@ -45,7 +45,7 @@ const FAQS: [string, string][] = [
 export function Faq() {
   const [open, setOpen] = useState<number | null>(0)
   return (
-    <div className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div className="divide-y divide-slate-200 rounded-3xl border border-slate-200 bg-white shadow-card">
       {FAQS.map(([q, a], i) => (
         <div key={q}>
           <button type="button" onClick={() => setOpen(open === i ? null : i)}
@@ -144,15 +144,19 @@ export function Home({ ctx }: { ctx: Ctx }) {
   return (
     <div className="space-y-14">
       {/* ---- Hero ---- */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#0a1628] text-white shadow">
+      <section className="relative overflow-hidden rounded-[2rem] bg-[#0a1628] text-white shadow-lift">
         <img src={heroCt} alt="CT scanner in the radiology department"
-          className="absolute inset-0 h-full w-full object-cover opacity-40" />
-        <div className="relative max-w-2xl px-6 py-14 sm:px-10">
-          <p className="text-xs font-bold uppercase tracking-widest text-teal-300">Radiology Department · Hospital Information System</p>
-          <h1 className="mt-3 text-3xl font-extrabold leading-tight sm:text-4xl">
+          className="absolute inset-0 h-full w-full object-cover opacity-45" />
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-[#060f1f]/95 via-[#0a1628]/80 to-transparent" />
+        <div className="relative max-w-2xl px-6 py-16 sm:px-12 sm:py-20">
+          <p className="inline-flex items-center gap-2 rounded-full bg-teal-500/15 px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-[.16em] text-teal-200 ring-1 ring-teal-400/40">
+            <span aria-hidden className="h-2 w-2 rounded-full bg-teal-300" />
+            Radiology Department · Hospital Information System
+          </p>
+          <h1 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl">
             Book your scan, follow your study, read your doctor’s report — in one place.
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-slate-200 sm:text-base">
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-200">
             CT, MRI, X-Ray, Ultrasound and Mammography with transparent catalog prices,
             preparation guidance, and reports signed by our radiologists.
           </p>
@@ -161,10 +165,15 @@ export function Home({ ctx }: { ctx: Ctx }) {
               {ctx.user?.role === 'patient' ? 'Book an appointment' : 'Create a patient account'}
             </button>
             <button type="button" onClick={() => ctx.go('exams')}
-              className="inline-flex items-center rounded-lg border border-white/60 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10">
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-white/50 bg-white/5 px-5 py-2.5 text-sm font-bold text-white backdrop-blur transition hover:bg-white/15">
               Browse exams &amp; prices
             </button>
           </div>
+          <ul className="mt-8 flex flex-wrap gap-2 text-xs font-bold text-slate-100">
+            {['Transparent catalog prices', 'No double-booking — doctor or machine', 'Doctor-signed reports online'].map(t => (
+              <li key={t} className="rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/20">{t}</li>
+            ))}
+          </ul>
         </div>
       </section>
 
@@ -187,8 +196,11 @@ export function Home({ ctx }: { ctx: Ctx }) {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {modalities.map((m) => (
             <button key={m.name} type="button" onClick={() => ctx.go('exams')}
-              className="group overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition hover:shadow-md">
-              <img loading="lazy" src={m.img} alt={`${m.name} imaging`} className="h-36 w-full object-cover" />
+              className="group overflow-hidden rounded-3xl border border-slate-200 bg-white text-left shadow-card transition hover:-translate-y-1 hover:shadow-lift">
+              <span className="block overflow-hidden">
+                <img loading="lazy" src={m.img} alt={`${m.name} imaging`}
+                  className="h-40 w-full object-cover transition duration-500 group-hover:scale-105" />
+              </span>
               <div className="p-4">
                 <h3 className="font-bold text-[#0a1628] group-hover:text-teal-700">{m.name}</h3>
                 <p className="mt-1 text-sm text-slate-500">{m.text}</p>
@@ -204,8 +216,11 @@ export function Home({ ctx }: { ctx: Ctx }) {
         <SectionTitle kicker="How it works" title="From booking to report in four steps" />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {steps.map(([t, text]) => (
-            <div key={t} className="rounded-2xl border-t-4 border-teal-500 bg-white p-5 shadow-sm">
-              <h3 className="font-bold text-[#0a1628]">{t}</h3>
+            <div key={t} className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-card">
+              <span aria-hidden className="mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-400 to-teal-700 text-base font-extrabold text-white shadow-glow">
+                {t.charAt(0)}
+              </span>
+              <h3 className="font-extrabold text-[#0a1628]">{t.slice(4)}</h3>
               <p className="mt-1 text-sm leading-relaxed text-slate-500">{text}</p>
             </div>
           ))}

@@ -130,12 +130,12 @@ export default function App() {
   ]
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="flex min-h-screen flex-col">
       {/* ---------- Header ---------- */}
-      <header className="bg-navy-900 text-white sticky top-0 z-30 shadow-md print:hidden">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
+      <header className="sticky top-0 z-30 bg-gradient-to-r from-navy-950 via-navy-900 to-navy-700 text-white shadow-lift print:hidden">
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
           <button onClick={() => go('home')} className="flex items-center gap-3 text-left shrink-0" aria-label="Radiology HIS home">
-            <span className="w-10 h-10 rounded-lg bg-teal-500 flex items-center justify-center font-black text-lg" aria-hidden>
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-400 to-teal-700 shadow-glow ring-1 ring-white/25" aria-hidden>
               {/* scan-ring logo mark */}
               <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="white" strokeWidth="2.4">
                 <circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="2.6" fill="white" stroke="none" />
@@ -143,43 +143,48 @@ export default function App() {
               </svg>
             </span>
             <span>
-              <span className="block font-bold text-lg leading-tight">Radiology HIS</span>
+              <span className="block text-lg font-extrabold leading-tight tracking-tight">Radiology HIS</span>
               <span className="block text-teal-300 text-[11px] leading-tight">Hospital Information System — Radiology Department</span>
             </span>
           </button>
 
           <nav className="ml-auto hidden lg:flex items-center gap-1 text-sm" aria-label="Main">
             {nav.map(([v, label]) => (
-              <button key={v} onClick={() => go(v)}
-                className={`px-3 py-1.5 rounded-md transition ${view === v ? 'bg-teal-500 text-white font-semibold' : 'hover:bg-navy-700 text-slate-100'}`}>
+              <button key={v} onClick={() => go(v)} aria-current={view === v ? 'page' : undefined}
+                className={`min-h-[44px] rounded-full px-3.5 py-2 transition ${view === v ? 'bg-teal-500 font-bold text-white shadow-glow' : 'text-slate-100 hover:bg-white/10'}`}>
                 {label}
               </button>
             ))}
             {user && (
               <>
-                <span className="px-2 text-teal-200 text-xs whitespace-nowrap">
+                <span className="whitespace-nowrap rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-teal-100 ring-1 ring-white/15">
                   {profile?.full_name ?? user.username} · {user.role}
                 </span>
-                <button onClick={signOut} className="px-3 py-1.5 rounded-md bg-navy-700 hover:bg-navy-800">Sign Out</button>
+                <button onClick={signOut} className="min-h-[44px] rounded-full bg-white/10 px-4 py-2 font-semibold ring-1 ring-white/20 transition hover:bg-white/20">Sign Out</button>
               </>
             )}
           </nav>
 
-          <button className="ml-auto lg:hidden px-3 py-2 rounded-md bg-navy-700" aria-label="Toggle menu" aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(o => !o)}>{menuOpen ? '✕' : '☰'}</button>
+          <button className="ml-auto flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/20 lg:hidden"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(o => !o)}>
+            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+              {menuOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+            </svg>
+          </button>
         </div>
 
         {/* Mobile nav */}
         {menuOpen && (
-          <nav className="lg:hidden border-t border-navy-700 px-4 py-3 grid gap-1 text-sm" aria-label="Mobile">
+          <nav className="grid gap-1 border-t border-white/10 px-4 py-3 text-sm lg:hidden" aria-label="Mobile">
             {nav.map(([v, label]) => (
-              <button key={v} onClick={() => go(v)}
-                className={`text-left px-3 py-2 rounded-md ${view === v ? 'bg-teal-500 font-semibold' : 'hover:bg-navy-700'}`}>
+              <button key={v} onClick={() => go(v)} aria-current={view === v ? 'page' : undefined}
+                className={`min-h-[44px] rounded-xl px-4 py-2.5 text-left ${view === v ? 'bg-teal-500 font-bold' : 'hover:bg-white/10'}`}>
                 {label}
               </button>
             ))}
             {user && (
-              <button onClick={signOut} className="text-left px-3 py-2 rounded-md hover:bg-navy-700">
+              <button onClick={signOut} className="min-h-[44px] rounded-xl px-4 py-2.5 text-left hover:bg-white/10">
                 Sign Out ({profile?.full_name ?? user.username} · {user.role})
               </button>
             )}
@@ -191,17 +196,22 @@ export default function App() {
       <div className="fixed bottom-4 right-4 z-50 grid gap-2 max-w-sm print:hidden" aria-live="polite">
         {toasts.map(t => (
           <div key={t.id}
-            className={`rounded-lg shadow-lg px-4 py-3 text-sm border ${t.kind === 'error'
-              ? 'bg-red-50 border-red-300 text-red-900'
-              : 'bg-emerald-50 border-emerald-300 text-emerald-900'}`}>
+            className={`fade-in rounded-2xl border px-4 py-3 text-sm font-semibold shadow-lift ${t.kind === 'error'
+              ? 'border-red-300 bg-red-50 text-red-900'
+              : 'border-emerald-300 bg-emerald-50 text-emerald-900'}`}>
             {t.msg}
           </div>
         ))}
       </div>
 
       {/* ---------- Routed screens ---------- */}
-      <main className="max-w-7xl w-full mx-auto px-4 py-6 flex-1">
-        <Suspense fallback={<p className="py-16 text-center text-slate-500">Loading…</p>}>
+      <main className="fade-in mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
+        <Suspense fallback={(
+          <div className="flex flex-col items-center gap-3 py-20 text-slate-500" role="status">
+            <span aria-hidden className="h-10 w-10 animate-spin rounded-full border-4 border-teal-200 border-t-teal-600" />
+            <p className="text-sm font-semibold">Loading…</p>
+          </div>
+        )}>
         {view === 'home' && <Home ctx={ctx} />}
         {view === 'exams' && <ExamsPage ctx={ctx} />}
         {view === 'doctors' && <DoctorsPage ctx={ctx} />}
@@ -223,8 +233,8 @@ export default function App() {
       </main>
 
       {/* ---------- Footer ---------- */}
-      <footer className="bg-navy-900 text-slate-300 text-sm mt-10 print:hidden">
-        <div className="max-w-7xl mx-auto px-4 py-8 grid md:grid-cols-3 gap-6">
+      <footer className="mt-14 bg-gradient-to-b from-navy-900 to-navy-950 text-sm text-slate-300 print:hidden">
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-3">
           <div>
             <div className="font-bold text-white mb-1">Radiology HIS</div>
             <p className="text-slate-400">
@@ -237,7 +247,7 @@ export default function App() {
             <div className="font-semibold text-white mb-2">Explore</div>
             <div className="grid gap-1">
               {nav.slice(0, 5).map(([v, label]) => (
-                <button key={v} className="text-left hover:text-teal-300" onClick={() => go(v)}>{label}</button>
+                <button key={v} className="min-h-[36px] text-left transition hover:text-teal-300" onClick={() => go(v)}>{label}</button>
               ))}
             </div>
           </div>

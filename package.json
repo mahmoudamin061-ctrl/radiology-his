@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "node scripts/test-booking.mjs"
+    "test": "node scripts/test-booking.mjs && node scripts/test-chat-api.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

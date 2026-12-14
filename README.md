@@ -100,7 +100,7 @@ The screens below are the ones to capture for the submission/discussion
 | 1:1 study per appointment, 1:1 report per study | Unique `studies.appointment_id` and unique `reports.study_id`; second study/report is rejected with a clear message. |
 | Patient reached via appointment | `studies` has **no `patient_id`** by design — the patient is reached through `studies.appointment_id → appointments.patient_id`. |
 | `AI_ANALYSIS` (classification, priority, key_findings, confidence) | One assist record created with each study; priority ∈ {`normal`, `abnormal`, `critical`}; doctor queue is critical-first. Assist only, never a diagnosis. |
-| AI chatbot for patient + doctor | `chat_sessions` + `chat_messages`; rule-based answers read from live tables (prices, preparation, schedules, report readiness, machines). |
+| AI chatbot for patient + doctor | `chat_sessions` + `chat_messages`; provider chain Gemini → Meta Model API → local live-data answers (prices, preparation, schedules, report readiness, machines), keys server-side in `api/chat.js`. |
 | Equipment `usage_count` (derived attribute) + `MAINTENANCE` | `usage_count` is computed as `COUNT(studies)` per machine (SQL view `equipment_usage`), never stored. Maintenance records block bookings: in-progress work blocks everything, scheduled work blocks its date. |
 
 ## User roles
@@ -234,13 +234,51 @@ deactivated accounts cannot log in.
   generated deterministically — **no real AI model reads the images**. Its
   purpose in the design is queue prioritisation: the doctor sees critical
   studies first and confirms or dismisses every flag in the report.
-- **Chatbot** is **rule-based**, but its answers are read from the **live
-  tables**: exam prices/preparation from `exam_catalog`, working hours from
-  `doctor_schedules`, report readiness from the signed-in patient's
-  `studies`/`reports`, machine status from `equipment`. Change a price in
-  the admin catalog and the chatbot quotes the new price.
+- **Chatbot** is a **provider chain** behind one serverless endpoint
+  (`api/chat.js`, keys server-side only), grounded with live department
+  context (exam catalog, doctor schedules, the signed-in user's summary):
+  1. **Gemini** (`GEMINI_API_KEY`, model `gemini-2.5-flash-lite` by default,
+     override with `GEMINI_MODEL`) — tried first.
+  2. **Meta Model API** (`MODEL_API_KEY`, model `muse-ember-1.1` by
+     default, override with `MODEL_API_MODEL`; never a Contributor variant,
+     those train on data) — tried if Gemini has no key/quota.
+  3. **Local rule-based assistant** — answers read from the **live tables**
+     (prices/preparation from `exam_catalog`, hours from
+     `doctor_schedules`, report readiness from `studies`/`reports`, machine
+     status from `equipment`), so the demo/discussion never breaks.
+  The chat screen shows which provider answered. Change a price in the
+  admin catalog and every provider quotes the new price.
 - Neither feature diagnoses, and the UI says so. Medical questions are
   directed to the doctor; the doctor's final report is the decision.
+
+### Activating the AI chatbot providers (keys)
+
+Keys are **never** in frontend code, this repo, or chat — only in Vercel
+environment variables.
+
+**Gemini (can be added anytime):**
+
+1. Open [Google AI Studio](https://aistudio.google.com) → **Get API key**.
+2. Copy the **"Default Gemini API Key"** from **Default Gemini Project**
+   (clean free tier). Ignore the Gemini Project key until its
+   payments-account issue is resolved.
+3. Vercel → project `radiology-his` → **Settings → Environment Variables**
+   → add `GEMINI_API_KEY` (Production).
+4. Redeploy.
+
+**Meta Model API:**
+
+1. [dev.meta.ai](https://dev.meta.ai) → **Billing** → add a payment method
+   (the dashboard blocks API use without one) and optionally set a spend
+   limit.
+2. **API keys** tab → copy the existing **"Playground"** key, or create a
+   dedicated `radiology-his` key (copy it once).
+3. Vercel → project `radiology-his` → **Settings → Environment Variables**
+   → add `MODEL_API_KEY` (Production).
+4. Redeploy.
+
+Until a key is added (or if quota/billing blocks a provider), the chatbot
+seamlessly uses the local live-data assistant.
 
 ## How to run
 
@@ -255,7 +293,11 @@ npm run preview    # preview the production build locally
 ```
 
 No environment variables or backend setup are needed for the demo: the
-seeded demo database is created in the browser on first load.
+seeded demo database is created in the browser on first load. (Optional
+`GEMINI_API_KEY` / `MODEL_API_KEY` only activate the AI chatbot providers
+on Vercel — see *Activating the AI chatbot providers* above. Locally,
+`/api/chat` is not served by `vite preview`, so chat uses the local
+assistant.)
 
 ## How to deploy
 
