@@ -4,20 +4,22 @@
 // The radiographer's workspace: the waiting worklist (booked appointments with
 // no study yet), performing a study with multiple image uploads (creating the
 // study 1:1 with its appointment plus its AI-assist record), own completed
-// studies with extra image uploads, the equipment fleet with maintenance
-// logging (in-progress maintenance blocks booking), and an all-studies browser.
+// studies with extra image uploads, the equipment fleet and maintenance
+// records (read-only here — maintenance writes are admin-only under RLS, so
+// no add/start/done controls are offered to technicians), and an
+// all-studies browser.
 // All mutations go through core.js inside ctx.update(...) so the demo DB rules
 // are always enforced; results are checked and flashed to the user.
 // ============================================================================
 import { useMemo, useState } from 'react'
 import {
-  MODALITIES, today, usageCount, aiOfStudy, reportOfStudy, imagesOfStudy,
+  MODALITIES, today, usageCount, aiOfStudy, imagesOfStudy,
   patientOfAppointment, examOf,
-  addMaintenance, setMaintenanceStatus,
 } from '../lib/core'
 import {
   Card, Field, inputCls, btnCls, btnGhost, Empty, Badge, StatCard,
   Table, fmtDate, nameOf, PriorityBadge, StatusBadge, Modal, ApptTable,
+  isDisplayableImage,
 } from '../components/ui'
 import { supabase } from '../lib/supabase'
 
@@ -101,9 +103,9 @@ function Gallery({ db, studyId }: { db: any; studyId: number }) {
   return (
     <div className="flex flex-wrap gap-3">
       {images.map((img: any) =>
-        (img.signed_url || img.data_url) ? (
+        (isDisplayableImage(img) && (img.signed_url || img.data_url)) ? (
           <figure key={img.image_id} className="w-32">
-            <img src={img.signed_url || img.data_url} alt={img.file_path}
+            <img src={img.data_url || img.signed_url} alt={img.file_path}
               className="h-24 w-32 rounded-lg border border-slate-200 object-cover" />
             <figcaption className="mt-1 truncate text-xs text-slate-500" title={img.file_path}>
               {img.file_path}
@@ -148,113 +150,6 @@ function UploadPreviews({ uploads, onRemove }: {
           </button>
         </div>
       ))}
-    </div>
-  )
-}
-
-/** Maintenance status pill + the next-step action buttons for a record. */
-function MaintenanceActions({ ctx, row }: { ctx: Ctx; row: any }) {
-  const set = (status: string, label: string) => {
-    const res = ctx.update((draft: any) => setMaintenanceStatus(draft, row.maintenance_id, status))
-    if (!res?.ok) ctx.flash(res?.error ?? 'Could not update maintenance.', 'error')
-    else ctx.flash(`Maintenance #${row.maintenance_id} ${label}.`)
-  }
-  return (
-    <span className="flex flex-wrap gap-1">
-      {row.status === 'scheduled' && (
-        <button className={btnGhost} onClick={() => set('in_progress', 'started — machine now blocks booking')}>
-          Start work
-        </button>
-      )}
-      {row.status === 'in_progress' && (
-        <button className={btnCls} onClick={() => set('done', 'finished — machine is active again')}>
-          Mark done
-        </button>
-      )}
-      {row.status === 'done' && <span className="text-sm text-slate-400">closed</span>}
-    </span>
-  )
-}
-
-/** Add-maintenance form, shared by the equipment section. */
-function MaintenanceForm({ ctx }: { ctx: Ctx }) {
-  const { db } = ctx
-  const [equipmentId, setEquipmentId] = useState(String(db.equipment[0]?.equipment_id ?? ''))
-  const [type, setType] = useState('Preventive')
-  const [date, setDate] = useState(today())
-  const [nextDue, setNextDue] = useState('')
-  const [cost, setCost] = useState('')
-  const [description, setDescription] = useState('')
-  const [status, setStatus] = useState('scheduled')
-  const [error, setError] = useState('')
-
-  const submit = () => {
-    if (!equipmentId) { setError('Choose a machine.'); return }
-    if (!description.trim()) { setError('Describe the maintenance work.'); return }
-    if (cost && Number(cost) < 0) { setError('Cost cannot be negative.'); return }
-    const res = ctx.update((draft: any) => addMaintenance(draft, {
-      equipment_id: Number(equipmentId), type, maintenance_date: date || today(),
-      next_due_date: nextDue, cost: Number(cost) || 0,
-      description: description.trim(), status,
-    }))
-    if (!res?.ok) {
-      setError(res?.error ?? 'Could not add the maintenance record.')
-      ctx.flash(res?.error ?? 'Could not add the maintenance record.', 'error')
-      return
-    }
-    setError('')
-    setDescription('')
-    setCost('')
-    ctx.flash(status === 'in_progress'
-      ? 'Maintenance logged and started — the machine is now blocked for booking.'
-      : 'Maintenance record added.')
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Machine">
-          <select className={inputCls} value={equipmentId} onChange={e => setEquipmentId(e.target.value)}>
-            {db.equipment.map((e: any) => (
-              <option key={e.equipment_id} value={e.equipment_id}>
-                {e.name} ({e.modality_type}, {e.room_no})
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Type">
-          <select className={inputCls} value={type} onChange={e => setType(e.target.value)}>
-            <option>Preventive</option>
-            <option>Corrective</option>
-            <option>Calibration</option>
-            <option>Safety check</option>
-          </select>
-        </Field>
-        <Field label="Maintenance date">
-          <input type="date" className={inputCls} value={date} onChange={e => setDate(e.target.value)} />
-        </Field>
-        <Field label="Next due date">
-          <input type="date" className={inputCls} value={nextDue} onChange={e => setNextDue(e.target.value)} />
-        </Field>
-        <Field label="Cost (EGP)">
-          <input type="number" min="0" className={inputCls} value={cost}
-            onChange={e => setCost(e.target.value)} placeholder="0" />
-        </Field>
-        <Field label="Status" hint="In-progress work blocks booking on that machine">
-          <select className={inputCls} value={status} onChange={e => setStatus(e.target.value)}>
-            <option value="scheduled">Scheduled</option>
-            <option value="in_progress">In progress (blocks booking)</option>
-            <option value="done">Done</option>
-          </select>
-        </Field>
-      </div>
-      <Field label="Description">
-        <textarea className={inputCls} rows={2} value={description}
-          onChange={e => setDescription(e.target.value)}
-          placeholder="What work is being done on the machine?" />
-      </Field>
-      {error && <p className="text-sm font-medium text-red-600">{error}</p>}
-      <button className={btnCls} onClick={submit}>Add maintenance record</button>
     </div>
   )
 }
@@ -331,23 +226,39 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
     if (uploads.length === 0 &&
         !window.confirm('Complete this study with NO images attached? The reporting doctor will have nothing to review. You can add images afterwards from My Studies.')) return
     if (!supabase) { setPerformError('Supabase is not configured.'); return }
+    let data: any
+    let study: any
     try {
       // Atomic in Postgres: study + AI-assist record + appointment completed.
-      const { data, error } = await supabase.rpc('perform_study', {
+      const res = await supabase.rpc('perform_study', {
         p_appointment_id: performAppt.appointment_id,
         p_body_part: bodyPart.trim(),
         p_uploads: [],
       })
-      if (error) throw new Error(error.message)
-      const study = data?.study ?? data
-      const images = await uploadStudyFiles(study.study_id, uploads)
-      await ctx.reload?.()
-      setPerformError('')
-      setLastCreated({ study, images, ai: data?.ai ?? data?.ai_analysis })
-      ctx.flash(`Study #${study.study_id} completed with ${images.length} image(s).`)
+      if (res.error) throw new Error(res.error.message)
+      data = res.data
+      study = data?.study ?? data
     } catch (e: any) {
       setPerformError(e?.message ?? 'Could not complete the study.')
       ctx.flash(e?.message ?? 'Could not complete the study.', 'error')
+      return
+    }
+    // The study is saved at this point; an upload failure must not read as
+    // "study failed" — images can still be added from the My Studies tab.
+    let images: any[] = []
+    let uploadError = ''
+    try {
+      images = await uploadStudyFiles(study.study_id, uploads)
+    } catch (e: any) {
+      uploadError = e?.message ?? 'Image upload failed.'
+    }
+    await ctx.reload?.()
+    setPerformError('')
+    setLastCreated({ study, images, ai: data?.ai ?? data?.ai_analysis, uploadError })
+    if (uploadError) {
+      ctx.flash(`Study #${study.study_id} saved, but the image upload failed: ${uploadError} You can add the images from My Studies.`, 'error')
+    } else {
+      ctx.flash(`Study #${study.study_id} completed with ${images.length} image(s).`)
     }
   }
 
@@ -563,7 +474,9 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             const a = apptOfStudy(db, s)
             const patient = a ? patientOfAppointment(db, a) : undefined
             const ai = aiOfStudy(db, s.study_id)
-            const report = reportOfStudy(db, s.study_id)
+            // Report state comes from studies.status: technicians cannot rely
+            // on reading the reports table, so it is not consulted here.
+            const reported = s.status === 'reported'
             return (
               <Card key={s.study_id}
                 title={`${patient?.full_name ?? 'Patient'} — ${a ? examOf(db, a)?.exam_name : 'Study'}`}
@@ -572,14 +485,14 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge status={s.status} />
                     {ai && <PriorityBadge priority={ai.priority} />}
-                    <Badge tone={report?.status === 'final' ? 'green' : 'amber'}>
-                      {report ? `report: ${report.status}` : 'awaiting report'}
+                    <Badge tone={reported ? 'green' : 'amber'}>
+                      {reported ? 'reported' : 'awaiting report'}
                     </Badge>
                   </div>
                 }>
                 <div className="space-y-3">
                   <Gallery db={db} studyId={s.study_id} />
-                  {report?.status === 'final'
+                  {reported
                     ? <p className="text-xs italic text-slate-400">Report is final — the image set is locked.</p>
                     : <label className={`${btnGhost} inline-block cursor-pointer`}>
                     Add more images
@@ -609,13 +522,18 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             />
           </Card>
           <div className="grid gap-6 lg:grid-cols-2">
-            <Card title="Log maintenance"
-              subtitle="Starting work flips the machine to maintenance and blocks new bookings">
-              <MaintenanceForm ctx={ctx} />
+            <Card title="Maintenance is managed by the admin"
+              subtitle="Read-only for technicians">
+              <p className="text-sm text-slate-600">
+                Adding maintenance records and starting or finishing work are
+                admin-only. Ask the department admin to log or update
+                maintenance — in-progress work blocks new bookings on that
+                machine. The current records are shown here for reference.
+              </p>
             </Card>
-            <Card title="Maintenance records" subtitle="Newest first">
+            <Card title="Maintenance records" subtitle="Newest first · read-only">
               {maintenance.length === 0 ? (
-                <Empty title="No maintenance records" text="Log the first record with the form." />
+                <Empty title="No maintenance records" text="The admin has not logged any maintenance yet." />
               ) : (
                 <div className="space-y-3">
                   {maintenance.map((m: any) => (
@@ -633,7 +551,6 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                         {m.next_due_date && <> · next due {fmtDate(m.next_due_date)}</>}
                         {m.cost > 0 && <> · cost {Number(m.cost).toLocaleString()} EGP</>}
                       </p>
-                      <div className="mt-2"><MaintenanceActions ctx={ctx} row={m} /></div>
                     </div>
                   ))}
                 </div>
@@ -665,7 +582,6 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               rows={filteredStudies.map((s: any) => {
                 const a = apptOfStudy(db, s)
                 const ai = aiOfStudy(db, s.study_id)
-                const report = reportOfStudy(db, s.study_id)
                 return [
                   `#${s.study_id}`,
                   a ? patientOfAppointment(db, a)?.full_name ?? '—' : '—',
@@ -675,7 +591,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   nameOf(db, 'technicians', 'technician_id', s.technician_id),
                   <StatusBadge key="st" status={s.status} />,
                   ai ? <PriorityBadge key="ai" priority={ai.priority} /> : '—',
-                  report ? report.status : 'awaiting',
+                  s.status === 'reported' ? 'reported' : 'awaiting',
                 ]
               })}
             />
@@ -697,6 +613,12 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 {lastCreated.images.length} image(s) attached. The appointment is now
                 completed and the study is in the doctors' reporting queue.
               </p>
+              {lastCreated.uploadError && (
+                <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
+                  The study was saved, but the image upload failed: {lastCreated.uploadError}{' '}
+                  You can add the images from My Studies.
+                </p>
+              )}
               <div className="rounded-xl border border-teal-100 bg-teal-50/60 p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-bold uppercase tracking-wide text-teal-700">
@@ -707,7 +629,10 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 </div>
                 <p className="mt-2">{lastCreated.ai.key_findings}</p>
                 <p className="mt-1 text-slate-500">
-                  Confidence {Math.round(lastCreated.ai.confidence * 100)}% · {lastCreated.ai.model_name}
+                  {lastCreated.ai.confidence != null && Number.isFinite(Number(lastCreated.ai.confidence))
+                    ? <>Confidence {Math.round(Number(lastCreated.ai.confidence) * 100)}% · </>
+                    : null}
+                  {lastCreated.ai.model_name}
                 </p>
                 <p className="mt-2 text-xs italic text-slate-500">
                   Assist only — never a diagnosis. The reporting doctor decides.

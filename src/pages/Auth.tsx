@@ -42,7 +42,9 @@ export function LoginPage({ ctx, onLogin }: { ctx: Ctx; onLogin: (user: any) => 
     const { data: row } = await supabase.from('users').select('*').eq('auth_id', data.user.id).single()
     if (!row || row.is_active === false) {
       await supabase.auth.signOut()
-      setError('This account has been deactivated by the admin. Please contact the department.')
+      // A deactivated account may have no visible users row at all under
+      // RLS, so this message has to cover both cases.
+      setError('This account is deactivated or has no patient/staff profile yet. Please contact the department.')
       return
     }
     setError('')
@@ -89,13 +91,45 @@ export function RegisterPage({ ctx, onLogin }: { ctx: Ctx; onLogin: (user: any) 
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value })
 
   const submit = async () => {
+    // Validate everything required BEFORE creating the Auth account, so a
+    // missing field can never leave a half-registered login behind.
+    if (!f.full_name.trim()) { setError('Full name is required.'); return }
+    if (!f.username.trim()) { setError('Username is required.'); return }
+    if (!f.email.trim()) { setError('Email is required.'); return }
+    if (!f.password) { setError('Password is required.'); return }
+    if (f.password.length < 6) { setError('Password must be at least 6 characters.'); return }
     if (f.password !== f.confirm) { setError('Password and confirmation do not match.'); return }
     if (!supabase) { setError('Supabase is not configured.'); return }
+    const email = f.email.trim()
     // 1) Auth account (password hashed by Supabase, never stored in our tables).
-    const { data, error } = await supabase.auth.signUp({ email: f.email.trim(), password: f.password })
-    if (error || !data.user) { setError(error?.message || 'Registration failed.'); return }
-    if (!data.session) { setError('Account created — please sign in.'); ctx.go('login'); return }
+    //    If a previous attempt already created it (e.g. register_patient then
+    //    failed on a taken username), sign in with the same email/password
+    //    instead of dead-ending on "already registered".
+    let authUserId: string | null = null
+    const { data, error } = await supabase.auth.signUp({ email, password: f.password })
+    const alreadyRegistered = !!error && /already|exists|registered/i.test(error.message)
+      // Supabase may also obfuscate an existing email as a user with no
+      // identities and no session instead of returning an error.
+      || (!!data?.user && !data.session && (data.user.identities?.length ?? 1) === 0)
+    if (alreadyRegistered) {
+      const { data: signedIn, error: signInError } =
+        await supabase.auth.signInWithPassword({ email, password: f.password })
+      if (signInError || !signedIn.user) {
+        setError('An account with this email already exists. Sign in instead, or check the password and try again.')
+        return
+      }
+      authUserId = signedIn.user.id
+    } else if (error || !data.user) {
+      setError(error?.message || 'Registration failed.')
+      return
+    } else if (!data.session) {
+      setError('Account created — confirm your email, then come back here and submit again with the same email and password to finish registration.')
+      return
+    } else {
+      authUserId = data.user.id
+    }
     // 2) Atomic users + patients rows via RPC (role fixed to patient in SQL).
+    //    register_patient is idempotent: a retry returns the existing rows.
     const { data: created, error: rpcError } = await supabase.rpc('register_patient', {
       p_username: f.username.trim(), p_full_name: f.full_name.trim(),
       p_date_of_birth: f.date_of_birth || null, p_gender: f.gender,
@@ -103,11 +137,28 @@ export function RegisterPage({ ctx, onLogin }: { ctx: Ctx; onLogin: (user: any) 
       p_address: f.address || null, p_allergies: f.allergies || 'None known',
       p_emergency_contact: f.emergency_contact || null,
     })
-    if (rpcError) { setError(rpcError.message); return }
+    if (rpcError) {
+      if (/username/i.test(rpcError.message) && /duplicate|unique|taken|exists/i.test(rpcError.message)) {
+        setError('That username is already taken — choose another username and submit again. Your email and password are already saved, so retrying with the same email and password will finish registration.')
+      } else if (/already registered|staff account/i.test(rpcError.message)) {
+        await supabase.auth.signOut()
+        setError('This account is deactivated or has no patient/staff profile yet. Please contact the department.')
+      } else {
+        setError(rpcError.message)
+      }
+      return
+    }
+    // register_patient returns an existing patient row as-is, including a
+    // deactivated one — never let a deactivated account in through retry.
+    if (!created?.user || created.user.is_active === false || created.user.role !== 'patient') {
+      await supabase.auth.signOut()
+      setError('This account is deactivated or has no patient/staff profile yet. Please contact the department.')
+      return
+    }
     setError('')
     await ctx.reload?.()
     ctx.flash(`Welcome, ${f.full_name.trim()} — your patient account is ready.`)
-    onLogin(created?.user ?? { auth_id: data.user.id, username: f.username.trim(), role: 'patient' })
+    onLogin(created.user ?? { auth_id: authUserId, username: f.username.trim(), role: 'patient' })
   }
 
   return (
@@ -164,7 +215,8 @@ export function RegisterPage({ ctx, onLogin }: { ctx: Ctx; onLogin: (user: any) 
 
 // ===========================================================================
 // PROFILE — editable own profile (fields per role, matching the core
-// updateProfile whitelist) + change password. Admin edits email only.
+// updateProfile whitelist) + change password. Email is read-only for every
+// role (it is the Supabase Auth sign-in identity).
 // ===========================================================================
 const ROLE_FIELDS: Record<string, { key: string; label: string; type?: string; options?: string[] }[]> = {
   patient: [
@@ -267,12 +319,12 @@ export function ProfilePage({ ctx }: { ctx: Ctx }) {
       </Card>
 
       {/* Editable profile fields (whitelist enforced again in core) */}
-      <Card title="Profile details" subtitle="Changes are saved to your profile row and account email.">
+      <Card title="Profile details" subtitle="Changes are saved to your profile row. Email is read-only.">
         <div className="space-y-4">
           <Err msg={error} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Email">
-              <input className={inputCls} type="email" value={form.email || ''} readOnly
+            <Field label="Email (read-only)" hint="Email is your sign-in identity and cannot be changed here.">
+              <input className={inputCls} type="email" value={form.email || ''} readOnly aria-readonly="true"
                 title="Email is your sign-in identity and cannot be changed here" />
             </Field>
             {fields.map((fd) => (
@@ -290,9 +342,11 @@ export function ProfilePage({ ctx }: { ctx: Ctx }) {
             ))}
           </div>
           {user.role === 'admin' && (
-            <p className="text-sm text-slate-500">Admin accounts have no patient/doctor/technician profile — only the email can be edited here.</p>
+            <p className="text-sm text-slate-500">Admin accounts have no patient/doctor/technician profile, and the email is read-only — there is nothing to edit here.</p>
           )}
-          <button type="button" className={btnCls} onClick={save}>Save changes</button>
+          {user.role !== 'admin' && (
+            <button type="button" className={btnCls} onClick={save}>Save changes</button>
+          )}
         </div>
       </Card>
 

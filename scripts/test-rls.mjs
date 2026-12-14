@@ -1,8 +1,13 @@
 // RadFlow — Supabase Auth + RLS integration test (scripts/test-rls.mjs)
 //
-// Verifies supabase/migrations/0003_supabase_auth_rls.sql against a real
-// Supabase project that has 0001 + 0002 + 0003 applied and the seeded demo
+// Verifies supabase/migrations/0003_supabase_auth_rls.sql (plus the 0004
+// auto-assignment, 0005 perform-study guard and 0006 study-status sync /
+// final-report lock checks in the full-flow section) against a real
+// Supabase project that has the migrations applied and the seeded demo
 // users linked to Supabase Auth accounts (see the header of 0003).
+// Sections for a migration that is not applied yet print SKIP instead of
+// failing (0004: missing RPC probe; 0006: study still 'performed' after
+// the final report) — a SKIP means that migration was NOT verified live.
 //
 // Environment:
 //   SUPABASE_URL            (or VITE_SUPABASE_URL)
@@ -248,11 +253,25 @@ console.log('Auto-assignment + equipment privacy (migration 0004):');
 // Regression for the 0004 guard bug fixed in 0005: perform_study() marks the
 // appointment completed inside a security-definer function; the guard
 // trigger must let that pass while direct patient edits stay blocked.
+// Also covers migration 0006: finalizing syncs studies.status to
+// 'reported' (technicians cannot read reports, so this is their only
+// signal) and locks the final report + its image rows + scan files
+// against doctor/technician edits, while admin keeps full rights.
+// Pre-0006 the study stays 'performed' after finalizing; that probe
+// prints SKIP for the 0006 checks instead of failing (same pattern as
+// the 0004 section above), so this file stays honest before 0006 is
+// applied live and becomes a hard check afterwards.
 console.log('Full flow (book -> perform -> final report -> patient):');
 {
   let appt = null;
   let studyId = null;
   let reportId = null;
+  let imageId = null;
+  let storagePath = null;
+  let tech = null;
+  let doc = null;
+  let admin = null;
+  let migration0006 = false;
   try {
     // Find a real available slot in the next 21 days for exam 1.
     let booked = null;
@@ -266,7 +285,7 @@ console.log('Full flow (book -> perform -> final report -> patient):');
         if (!time) continue;
         const rpc = await c1.rpc('book_appointment_auto', {
           p_exam_id: 1, p_date: date, p_time: time,
-          p_reason: 'RLS full-flow test (0005)',
+          p_reason: 'RLS full-flow test (0005/0006)',
         });
         if (!rpc.error) { booked = rpc.data; break; }
       }
@@ -285,7 +304,7 @@ console.log('Full flow (book -> perform -> final report -> patient):');
         !!hack.error || (hack.data?.length ?? 0) === 0,
         hack.error ? hack.error.message : 'machine changed!');
 
-      const tech = newClient();
+      tech = newClient();
       if (await login(tech, { email: 'karim@radiology.demo', password: 'tech123' },
           'technician (perform)')) {
         const perf = await tech.rpc('perform_study', {
@@ -298,28 +317,76 @@ console.log('Full flow (book -> perform -> final report -> patient):');
             perf.data?.appointment?.status === 'completed',
           perf.error ? perf.error.message
             : `study_id=${studyId} status=${perf.data?.appointment?.status}`);
-        await tech.auth.signOut();
+      }
+
+      if (studyId && tech) {
+        const st = await tech.from('studies')
+          .select('study_id, status').eq('study_id', studyId).maybeSingle();
+        check('new study is performed (awaiting report)',
+          !st.error && st.data?.status === 'performed',
+          st.error ? st.error.message : `status=${st.data?.status}`);
+
+        // Pre-final uploads must keep working: scan file, then image row.
+        storagePath = `studies/${studyId}/rls-0006-pre.txt`;
+        const up = await tech.storage.from('scans').upload(
+          storagePath, new Blob(['rls 0006 pre-final scan'], { type: 'text/plain' }),
+          { contentType: 'text/plain', upsert: false });
+        check('technician uploads scan file before final report',
+          !up.error, up.error ? up.error.message : storagePath);
+        const add = await tech.rpc('add_study_images', {
+          p_study_id: studyId,
+          p_uploads: [{ file_path: storagePath, file_format: 'TXT' }],
+        });
+        imageId = add.data?.images?.[0]?.image_id ?? null;
+        check('technician adds image row before final report',
+          !add.error && !!imageId,
+          add.error ? add.error.message : `image_id=${imageId}`);
       }
 
       if (studyId) {
-        // The assigned doctor finalizes the report (try demo doctors; only
-        // the assigned one passes RLS).
+        // The assigned doctor drafts the report (try demo doctors; only
+        // the assigned one passes RLS). Keep that session for the
+        // draft-edit / finalize / final-lock checks below.
         for (const email of ['sara@radiology.demo', 'omar@radiology.demo',
                              'laila@radiology.demo']) {
-          const doc = newClient();
-          const { error: loginError } = await doc.auth.signInWithPassword(
+          const candidate = newClient();
+          const { error: loginError } = await candidate.auth.signInWithPassword(
             { email, password: 'doctor123' });
           if (loginError) continue;
-          const ins = await doc.from('reports').insert({
+          const ins = await candidate.from('reports').insert({
             study_id: studyId, doctor_id: appt.doctor_id,
-            findings: 'RLS full-flow test findings.',
-            impression: 'RLS full-flow test impression.', status: 'final',
+            findings: 'RLS full-flow draft findings.',
+            impression: 'RLS full-flow draft impression.', status: 'draft',
           }).select('report_id, status').single();
-          await doc.auth.signOut();
-          if (!ins.error) { reportId = ins.data.report_id; break; }
+          if (!ins.error) { reportId = ins.data.report_id; doc = candidate; break; }
+          await candidate.auth.signOut();
         }
-        check('assigned doctor finalizes report', !!reportId,
+        check('assigned doctor creates draft report', !!reportId,
           reportId ? `report_id=${reportId}` : 'no doctor could insert');
+
+        if (reportId && doc) {
+          const stDraft = await tech.from('studies')
+            .select('status').eq('study_id', studyId).maybeSingle();
+          check('draft report keeps study performed',
+            !stDraft.error && stDraft.data?.status === 'performed',
+            stDraft.error ? stDraft.error.message : `status=${stDraft.data?.status}`);
+
+          const edit = await doc.from('reports')
+            .update({ findings: 'RLS full-flow test findings.' })
+            .eq('report_id', reportId)
+            .select('report_id, status');
+          check('doctor edits own draft report',
+            !edit.error && edit.data?.length === 1 && edit.data[0].status === 'draft',
+            edit.error ? edit.error.message : `rows=${edit.data?.length ?? 0}`);
+
+          const fin = await doc.from('reports')
+            .update({ status: 'final', impression: 'RLS full-flow test impression.' })
+            .eq('report_id', reportId)
+            .select('report_id, status');
+          check('assigned doctor finalizes report',
+            !fin.error && fin.data?.length === 1 && fin.data[0].status === 'final',
+            fin.error ? fin.error.message : `rows=${fin.data?.length ?? 0}`);
+        }
 
         const seen = await c1.from('reports')
           .select('report_id, status, impression')
@@ -328,17 +395,147 @@ console.log('Full flow (book -> perform -> final report -> patient):');
           !seen.error && seen.data?.length === 1 &&
             seen.data[0].status === 'final',
           seen.error ? seen.error.message : `rows=${seen.data?.length ?? 0}`);
+
+        // ---- migration 0006 probe + final-lock checks ----
+        // Technicians cannot read reports; studies.status is their only
+        // signal. 'reported' here proves the 0006 sync trigger is live.
+        const stFinal = await tech.from('studies')
+          .select('status').eq('study_id', studyId).maybeSingle();
+        migration0006 = !stFinal.error && stFinal.data?.status === 'reported';
+        if (!migration0006) {
+          console.log('  SKIP 0006 not applied yet (study still ' +
+            `'${stFinal.data?.status ?? 'unknown'}' after final report); ` +
+            'final-status sync + final-lock checks NOT tested live.');
+        } else {
+          check('0006: final report syncs study to reported (technician view)',
+            true, `status=${stFinal.data.status}`);
+
+          const docEdit = await doc.from('reports')
+            .update({ findings: 'tampered after final' })
+            .eq('report_id', reportId)
+            .select('report_id, findings');
+          const docAfter = await doc.from('reports')
+            .select('findings, status').eq('report_id', reportId).maybeSingle();
+          check('0006: doctor cannot edit final report',
+            (!!docEdit.error || (docEdit.data?.length ?? 0) === 0) &&
+              docAfter.data?.findings === 'RLS full-flow test findings.' &&
+              docAfter.data?.status === 'final',
+            docEdit.error ? docEdit.error.message
+              : `findings after=${docAfter.data?.findings}`);
+
+          const docDel = await doc.from('reports')
+            .delete().eq('report_id', reportId).select('report_id');
+          const docStill = await doc.from('reports')
+            .select('report_id').eq('report_id', reportId);
+          check('0006: doctor cannot delete final report',
+            (!!docDel.error || (docDel.data?.length ?? 0) === 0) &&
+              docStill.data?.length === 1,
+            docDel.error ? docDel.error.message : `rows left=${docStill.data?.length ?? 0}`);
+
+          const techAdd = await tech.rpc('add_study_images', {
+            p_study_id: studyId,
+            p_uploads: [{ file_path: `studies/${studyId}/rls-0006-late.txt`, file_format: 'TXT' }],
+          });
+          check('0006: technician add_study_images after final blocked',
+            !!techAdd.error,
+            techAdd.error ? techAdd.error.message : 'image added after final!');
+
+          const techIns = await tech.from('images').insert({
+            study_id: studyId, file_path: `studies/${studyId}/rls-0006-late.txt`,
+            file_format: 'TXT',
+          }).select('image_id');
+          check('0006: technician direct image insert after final blocked',
+            !!techIns.error || (techIns.data?.length ?? 0) === 0,
+            techIns.error ? techIns.error.message : 'image inserted after final!');
+
+          if (imageId) {
+            const techUpd = await tech.from('images')
+              .update({ file_path: `studies/${studyId}/rls-0006-moved.txt` })
+              .eq('image_id', imageId).select('image_id, file_path');
+            const techDel = await tech.from('images')
+              .delete().eq('image_id', imageId).select('image_id');
+            const imgAfter = await tech.from('images')
+              .select('image_id, file_path').eq('image_id', imageId).maybeSingle();
+            check('0006: technician cannot change/delete image row after final',
+              (!!techUpd.error || (techUpd.data?.length ?? 0) === 0) &&
+                (!!techDel.error || (techDel.data?.length ?? 0) === 0) &&
+                imgAfter.data?.file_path === storagePath,
+              `update: ${techUpd.error?.message ?? 'ok'}; ` +
+                `delete: ${techDel.error?.message ?? 'ok'}; ` +
+                `file_path after=${imgAfter.data?.file_path}`);
+          }
+
+          const lateUp = await tech.storage.from('scans').upload(
+            `studies/${studyId}/rls-0006-late.txt`,
+            new Blob(['late scan'], { type: 'text/plain' }),
+            { contentType: 'text/plain', upsert: false });
+          check('0006: technician scan upload after final blocked',
+            !!lateUp.error,
+            lateUp.error ? lateUp.error.message : 'file uploaded after final!');
+
+          const upsert = await tech.storage.from('scans').upload(
+            storagePath, new Blob(['overwritten'], { type: 'text/plain' }),
+            { contentType: 'text/plain', upsert: true });
+          check('0006: technician scan overwrite (upsert) after final blocked',
+            !!upsert.error,
+            upsert.error ? upsert.error.message : 'file overwritten after final!');
+
+          const techRemove = await tech.storage.from('scans').remove([storagePath]);
+          const listed = await tech.storage.from('scans').list(`studies/${studyId}`);
+          check('0006: technician cannot delete scan file after final',
+            (listed.data ?? []).some((f) => f.name === 'rls-0006-pre.txt'),
+            `remove error=${techRemove.error?.message ?? 'none'} ` +
+              `removed=${techRemove.data?.length ?? 0} ` +
+              `listed=${(listed.data ?? []).map((f) => f.name).join(',')}`);
+
+          // Admin keeps full rights over the final report (file delete
+          // is asserted in cleanup below).
+          admin = newClient();
+          const { error: adminLoginError } = await admin.auth.signInWithPassword(
+            { email: 'admin@radiology.demo', password: 'admin123' });
+          if (adminLoginError) {
+            check('0006: admin can edit final report', false, adminLoginError.message);
+            admin = null;
+          } else {
+            const adminEdit = await admin.from('reports')
+              .update({ findings: 'RLS full-flow test findings. (admin correction)' })
+              .eq('report_id', reportId)
+              .select('report_id, findings');
+            check('0006: admin can edit final report',
+              !adminEdit.error && adminEdit.data?.length === 1,
+              adminEdit.error ? adminEdit.error.message : 'admin edit blocked!');
+          }
+        }
       }
     }
   } catch (err) {
     check('full flow completes without exception', false, err.message);
   } finally {
-    // Cleanup as admin: report -> ai -> study -> appointment.
+    // Cleanup as admin: scan file -> report -> ai -> images -> study ->
+    // appointment. Admin storage delete after final is itself a 0006
+    // check (admin keeps rights); pre-0006 it is plain cleanup.
     if (appt) {
-      const admin = newClient();
-      const { error: adminError } = await admin.auth.signInWithPassword(
-        { email: 'admin@radiology.demo', password: 'admin123' });
-      if (!adminError) {
+      if (!admin) {
+        admin = newClient();
+        const { error: adminError } = await admin.auth.signInWithPassword(
+          { email: 'admin@radiology.demo', password: 'admin123' });
+        if (adminError) {
+          check('cleanup: full-flow test data removed', false, adminError.message);
+          admin = null;
+        }
+      }
+      if (admin) {
+        if (storagePath) {
+          const removed = await admin.storage.from('scans').remove([storagePath]);
+          const listed = await admin.storage.from('scans').list(`studies/${studyId}`);
+          check(migration0006
+              ? '0006: admin can delete scan file after final (cleanup)'
+              : 'cleanup: full-flow scan file removed',
+            !removed.error &&
+              !(listed.data ?? []).some((f) => f.name === 'rls-0006-pre.txt'),
+            removed.error ? removed.error.message
+              : `listed=${(listed.data ?? []).map((f) => f.name).join(',')}`);
+        }
         if (reportId) await admin.from('reports').delete().eq('report_id', reportId);
         if (studyId) {
           await admin.from('ai_analyses').delete().eq('study_id', studyId);
@@ -351,11 +548,11 @@ console.log('Full flow (book -> perform -> final report -> patient):');
         check('cleanup: full-flow test data removed',
           !del.error && (del.data?.length ?? 0) === 1,
           del.error ? del.error.message : `appointment_id=${appt.appointment_id}`);
-        await admin.auth.signOut();
-      } else {
-        check('cleanup: full-flow test data removed', false, adminError.message);
       }
     }
+    await Promise.allSettled([
+      tech?.auth.signOut(), doc?.auth.signOut(), admin?.auth.signOut(),
+    ].filter(Boolean));
   }
 }
 

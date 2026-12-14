@@ -918,7 +918,7 @@ export function assistantReply(text, db = null, user = null) {
   if (t.includes('fast') || t.includes('eat') || t.includes('prepar'))
     return 'Preparation depends on the exam: contrast CT and abdominal ultrasound usually need 6 hours of fasting; MRI needs all metal removed. Each exam in the catalog lists its exact preparation — ask me about a specific exam, e.g. "How do I prepare for MRI Brain?"'
   if (t.includes('book') || t.includes('appointment') || t.includes('slot'))
-    return 'To book: sign in as a patient, open Book Appointment, choose an exam, then a doctor and date — only free time slots inside the doctor working hours are shown. The price is shown before you confirm, and double bookings are rejected automatically.'
+    return 'To book: sign in as a patient, open Book Appointment, and choose an exam, a date and a free time slot. You do not choose a doctor — the system automatically assigns a free radiologist and machine. The price is shown before you confirm, and double bookings are rejected automatically.'
   if (t.includes('result') || t.includes('report'))
     return 'After the technician performs your study, an AI-assist record is created and the doctor writes the report. You will find final reports under My Reports in your patient account, with a print view.'
   if (t.includes('mri'))
