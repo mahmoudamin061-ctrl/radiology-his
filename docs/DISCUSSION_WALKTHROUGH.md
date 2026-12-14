@@ -505,3 +505,14 @@ Demo-only credentials for seeded sample data.
   `npm run test:rls` 30 passed / 0 failed, logged-in chat 200
   `source=gemini`, unauthenticated chat 401, auto-booking assigned a
   compatible machine + in-shift radiologist and was cancelled after.
+- Migration `0005_perform_study_guard.sql` fixes a critical bug found in
+  external review: after 0004 the appointment guard trigger blocked
+  `perform_study()` from marking the appointment `completed`, so a
+  technician could not record any study. The guard now lets trusted
+  security-definer updates (`current_user = 'postgres'`) pass; direct
+  technician edits stay machine-only-before-study and patients stay
+  cancel-only. `test:rls` now covers the full live flow (patient books →
+  technician performs → doctor finalizes report → patient sees it, with
+  cleanup). Reproduced live before 0005 (34 passed, 1 failed with exactly
+  that error); local embedded-Postgres check passes (5/5). Apply 0005 in
+  the SQL Editor (idempotent), then rerun `npm run test:rls`.

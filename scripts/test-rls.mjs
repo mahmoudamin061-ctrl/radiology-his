@@ -244,6 +244,121 @@ console.log('Auto-assignment + equipment privacy (migration 0004):');
   }
 }
 
+// ---------------- full flow: book -> perform -> report -> patient sees it --
+// Regression for the 0004 guard bug fixed in 0005: perform_study() marks the
+// appointment completed inside a security-definer function; the guard
+// trigger must let that pass while direct patient edits stay blocked.
+console.log('Full flow (book -> perform -> final report -> patient):');
+{
+  let appt = null;
+  let studyId = null;
+  let reportId = null;
+  try {
+    // Find a real available slot in the next 21 days for exam 1.
+    let booked = null;
+    for (let offset = 1; offset <= 21 && !booked; offset += 1) {
+      const date = fmtDate(addDays(new Date(), offset));
+      const { data: slots, error: slotsError } = await c1.rpc(
+        'available_booking_slots', { p_exam_id: 1, p_date: date });
+      if (slotsError) throw new Error(`available_booking_slots: ${slotsError.message}`);
+      for (const slot of slots ?? []) {
+        const time = typeof slot === 'string' ? slot : slot.appt_time ?? slot.slot_time;
+        if (!time) continue;
+        const rpc = await c1.rpc('book_appointment_auto', {
+          p_exam_id: 1, p_date: date, p_time: time,
+          p_reason: 'RLS full-flow test (0005)',
+        });
+        if (!rpc.error) { booked = rpc.data; break; }
+      }
+    }
+    appt = Array.isArray(booked) ? booked[0] : booked;
+    check('patient auto-books for full flow', !!appt?.appointment_id,
+      appt ? `appointment_id=${appt.appointment_id} doctor_id=${appt.doctor_id}` : 'no slot booked');
+
+    if (appt) {
+      // Patient still cannot change the machine directly.
+      const hack = await c1.from('appointments')
+        .update({ equipment_id: appt.equipment_id + 1000 })
+        .eq('appointment_id', appt.appointment_id)
+        .select('appointment_id, equipment_id');
+      check('patient cannot change machine directly',
+        !!hack.error || (hack.data?.length ?? 0) === 0,
+        hack.error ? hack.error.message : 'machine changed!');
+
+      const tech = newClient();
+      if (await login(tech, { email: 'karim@radiology.demo', password: 'tech123' },
+          'technician (perform)')) {
+        const perf = await tech.rpc('perform_study', {
+          p_appointment_id: appt.appointment_id,
+          p_body_part: '', p_uploads: [],
+        });
+        studyId = perf.data?.study?.study_id ?? null;
+        check('technician performs study (0005 guard fix)',
+          !perf.error && !!studyId &&
+            perf.data?.appointment?.status === 'completed',
+          perf.error ? perf.error.message
+            : `study_id=${studyId} status=${perf.data?.appointment?.status}`);
+        await tech.auth.signOut();
+      }
+
+      if (studyId) {
+        // The assigned doctor finalizes the report (try demo doctors; only
+        // the assigned one passes RLS).
+        for (const email of ['sara@radiology.demo', 'omar@radiology.demo',
+                             'laila@radiology.demo']) {
+          const doc = newClient();
+          const { error: loginError } = await doc.auth.signInWithPassword(
+            { email, password: 'doctor123' });
+          if (loginError) continue;
+          const ins = await doc.from('reports').insert({
+            study_id: studyId, doctor_id: appt.doctor_id,
+            findings: 'RLS full-flow test findings.',
+            impression: 'RLS full-flow test impression.', status: 'final',
+          }).select('report_id, status').single();
+          await doc.auth.signOut();
+          if (!ins.error) { reportId = ins.data.report_id; break; }
+        }
+        check('assigned doctor finalizes report', !!reportId,
+          reportId ? `report_id=${reportId}` : 'no doctor could insert');
+
+        const seen = await c1.from('reports')
+          .select('report_id, status, impression')
+          .eq('study_id', studyId);
+        check('patient sees own final report',
+          !seen.error && seen.data?.length === 1 &&
+            seen.data[0].status === 'final',
+          seen.error ? seen.error.message : `rows=${seen.data?.length ?? 0}`);
+      }
+    }
+  } catch (err) {
+    check('full flow completes without exception', false, err.message);
+  } finally {
+    // Cleanup as admin: report -> ai -> study -> appointment.
+    if (appt) {
+      const admin = newClient();
+      const { error: adminError } = await admin.auth.signInWithPassword(
+        { email: 'admin@radiology.demo', password: 'admin123' });
+      if (!adminError) {
+        if (reportId) await admin.from('reports').delete().eq('report_id', reportId);
+        if (studyId) {
+          await admin.from('ai_analyses').delete().eq('study_id', studyId);
+          await admin.from('images').delete().eq('study_id', studyId);
+          await admin.from('studies').delete().eq('study_id', studyId);
+        }
+        const del = await admin.from('appointments').delete()
+          .eq('appointment_id', appt.appointment_id)
+          .select('appointment_id');
+        check('cleanup: full-flow test data removed',
+          !del.error && (del.data?.length ?? 0) === 1,
+          del.error ? del.error.message : `appointment_id=${appt.appointment_id}`);
+        await admin.auth.signOut();
+      } else {
+        check('cleanup: full-flow test data removed', false, adminError.message);
+      }
+    }
+  }
+}
+
 // ------------------------------------------- concurrent overlapping booking --
 console.log('Concurrent overlapping bookings (two patient sessions):');
 const c2 = newClient();

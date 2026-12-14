@@ -346,7 +346,9 @@ for chat/admin actions.
 2. Apply migrations in order in the SQL Editor (or `supabase db push`):
    `0001_schema.sql`, `0002_seed.sql`, `0003_supabase_auth_rls.sql`,
    `0004_auto_assignment_booking.sql` (auto-assignment booking, equipment
-   privacy, past-booking rejection, service_role grants).
+   privacy, past-booking rejection, service_role grants),
+   `0005_perform_study_guard.sql` (lets trusted security-definer updates
+   such as perform_study() pass the appointment guard trigger; idempotent).
 3. Seed Auth demo accounts (idempotent; reads keys from env only):
    `SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… npm run seed:supabase`
 4. Vercel env vars (Production + Preview): `VITE_SUPABASE_URL`,
@@ -397,7 +399,8 @@ radiology-his-app/
 │       ├── 0001_schema.sql     # PostgreSQL/Supabase schema (16 tables)
 │       ├── 0002_seed.sql       # Seed rows + identity-sequence restart
 │       ├── 0003_supabase_auth_rls.sql  # Auth link, RLS, RPCs, Storage policies
-│       └── 0004_auto_assignment_booking.sql  # Auto-assignment, equipment privacy
+│       ├── 0004_auto_assignment_booking.sql  # Auto-assignment, equipment privacy
+│       └── 0005_perform_study_guard.sql  # perform_study guard fix (idempotent)
 ├── api/
 │   ├── chat.js                 # Serverless chatbot (login + server context)
 │   └── admin.js                # Admin actions (service_role, admin-verified)
@@ -481,6 +484,19 @@ relative to today, so the suite passes on any day.
   2026-12-16 09:30) was assigned a CT machine + a radiologist whose
   09:00-13:00 shift covers the 20-minute exam, then cancelled for cleanup.
   `npm test` **156 passed, 0 failed**; build clean.
+- **Migration 0005 (perform_study guard fix).** External review found that
+  after 0004, `perform_study()` failed with "Technicians may only change
+  the machine before the study" because the guard trigger blocked the
+  security-definer status change to `completed` — no study could be
+  recorded. Reproduced live 2026-12-15 by the new full-flow `test:rls`
+  coverage (34 passed, 1 failed: exactly that error; test booking cleaned
+  up). `0005_perform_study_guard.sql` lets trusted definer updates
+  (`current_user = 'postgres'`) pass while direct technician/patient edits
+  keep the 0004 rules; it is idempotent if applied by hand first.
+  Verified locally on embedded Postgres (PGlite): old guard blocks perform,
+  0005 applied twice, perform completes, direct technician status change
+  and patient machine change still blocked (5 passed, 0 failed). Live
+  full-flow pass is pending applying 0005 in the SQL Editor.
 - **Seeded sample data only.** Demo accounts/passwords are documented
   above for invented data; rotate/remove them before any real use.
 - **AI assist is a record, not a model.** No image is actually analysed;
