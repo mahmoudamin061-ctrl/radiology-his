@@ -334,9 +334,12 @@ for chat/admin actions.
 
 ## How to deploy
 
-> **Branch status:** this Supabase backend lives on branch
-> `supabase-backend`. It is **not merged and not deployed** until the team
-> approves; the live site still runs the previous build.
+> **Status:** merged to `main` (merge commit `0239b81`) and deployed to
+> production at https://radiology-his.vercel.app with the Supabase project
+> `radflow` (Frankfurt) as the only source of truth. Department/team JPG
+> photos are not in Git history (snapshot-push limitation), so production
+> deploys must include `public/images/` from the local folder; a Git-only
+> deploy returns 404 for those JPGs.
 
 1. Supabase project (already created: `radflow`, Frankfurt): Email auth on,
    *Confirm email* off, private Storage bucket `scans`.
@@ -350,7 +353,7 @@ for chat/admin actions.
    `VITE_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (Secret,
    server-only), plus optional `GEMINI_API_KEY` / `MODEL_API_KEY`.
 5. Verify with `npm run test:rls` (needs `SUPABASE_URL` +
-   `SUPABASE_ANON_KEY` env), then deploy only after approval.
+   `SUPABASE_ANON_KEY` env), then deploy including `public/images/` JPGs.
 
 ## Project structure
 
@@ -438,14 +441,23 @@ relative to today, so the suite passes on any day.
 
 ## Limitations and future work
 
-- **Live verification pending approval.** The Supabase backend is complete
-  on branch `supabase-backend` (migrations, RLS, RPCs, Storage, Auth,
-  serverless admin/chat, seed + RLS test scripts) and unit tests/build
-  pass, but migrations have **not yet been applied to the live Supabase
-  project** and nothing is merged/deployed until the team approves. The
-  cross-device, RLS-denial and concurrent-booking checks in
-  `scripts/test-rls.mjs` must be run against the live project after
-  applying migrations + seeding, and their output recorded here.
+- **Live verification done 2026-12-14/15.** Migrations 0001–0003 applied
+  to the live Supabase project (16 tables, RLS 16/16, 64 + 4 policies,
+  no password column, private `scans` bucket), 13 Auth demo accounts
+  linked, merged and deployed. `npm run test:rls` against live:
+  **18 passed, 0 failed** (anon catalog/doctors, anon denied patients,
+  patient own-only, role change blocked, busy slots without patient data,
+  exactly one of two simultaneous overlapping bookings succeeds, cleanup
+  cancelled). Separate-session check: patient booked appointment #17 and
+  the assigned doctor in a separate session saw it; visitor contact
+  insert works; admin login works; deactivated account sees no rows;
+  unauthenticated chat returns 401.
+- **Chat service-role grant gap (known, fix in next migration).**
+  Logged-in `/api/chat` currently returns 401 `lookup_error:42501`
+  because migration 0003 grants table privileges to `anon`/`authenticated`
+  but not to `service_role`, so the server-side user lookup is denied.
+  The fix is one grant block in the next migration; until it is applied,
+  do not claim live chatbot replies.
 - **Seeded sample data only.** Demo accounts/passwords are documented
   above for invented data; rotate/remove them before any real use.
 - **AI assist is a record, not a model.** No image is actually analysed;

@@ -267,13 +267,15 @@ async function verifyUser(req, clients) {
   const token = parseBearer(req)
   if (!token) return null
   const { data, error } = await clients.anon.auth.getUser(token)
-  if (error || !data?.user) return null
+  if (error || !data?.user) return { authError: 'token_invalid' }
   const { data: appUser, error: lookupError } = await clients.service
     .from('users')
     .select('user_id, username, email, role, is_active, auth_id')
     .eq('auth_id', data.user.id)
     .maybeSingle()
-  if (lookupError || !appUser || !appUser.is_active) return null
+  if (lookupError) return { authError: `lookup_error:${lookupError.code || lookupError.status || 'unknown'}` }
+  if (!appUser) return { authError: 'user_not_linked' }
+  if (!appUser.is_active) return { authError: 'user_inactive' }
   return appUser
 }
 
@@ -511,8 +513,11 @@ function createHandler(deps = {}) {
     } catch {
       appUser = null
     }
-    if (!appUser) {
-      res.status(401).json({ ok: false, source: 'local', reason: 'unauthenticated' })
+    if (!appUser || appUser.authError) {
+      res.status(401).json({
+        ok: false, source: 'local', reason: 'unauthenticated',
+        detail: appUser?.authError || 'token_invalid',
+      })
       return
     }
 
