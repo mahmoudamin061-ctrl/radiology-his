@@ -37,16 +37,16 @@ const MAX_UPLOAD_BYTES = 2 * 1024 * 1024 // demo DB lives in localStorage; keep 
 function readFiles(files: FileList | null): Promise<Upload[]> {
   if (!files?.length) return Promise.resolve([])
   const list = Array.from(files)
-  if (list.length > 8) return Promise.reject(new Error('Please upload at most 8 files at a time (demo storage limit).'))
+  if (list.length > 8) return Promise.reject(new Error('Please upload at most 8 files at a time (upload limit).'))
   const isDicom = (f: File) => /\.dcm$/i.test(f.name)
   const badType = list.find(f => !f.type.startsWith('image/') && !isDicom(f))
   if (badType) return Promise.reject(new Error(`"${badType.name}" is not an image or DICOM (.dcm) file.`))
   // DICOM files are registered by name only (no bytes stored), so the 2 MB
   // cap applies to inline images, not to DICOM registrations.
   const tooBig = list.find(f => !isDicom(f) && f.size > MAX_UPLOAD_BYTES)
-  if (tooBig) return Promise.reject(new Error(`"${tooBig.name}" is larger than 2 MB. In the demo, image uploads are stored in the browser — please use a smaller image (DICOM files are registered by name, any size).`))
+  if (tooBig) return Promise.reject(new Error(`"${tooBig.name}" is larger than 2 MB. Image uploads are stored in the browser — please use a smaller image (DICOM files are registered by name, any size).`))
   const totalInline = list.filter(f => !isDicom(f)).reduce((sum, f) => sum + f.size, 0)
-  if (totalInline > 6 * 1024 * 1024) return Promise.reject(new Error('Those images total more than 6 MB — please upload fewer/smaller images (demo storage limit).'))
+  if (totalInline > 6 * 1024 * 1024) return Promise.reject(new Error('Those images total more than 6 MB — please upload fewer/smaller images (upload limit).'))
   return Promise.all(Array.from(files).map(file => new Promise<Upload>(resolve => {
     const ext = (file.name.split('.').pop() ?? '').toUpperCase()
     const base: Upload = {
@@ -310,7 +310,7 @@ export function TechDash({ ctx }: { ctx: Ctx }) {
     // Zero images is allowed (e.g. DICOM pushed straight from the modality)
     // but the technician must confirm, because the doctor needs images.
     if (performAppt.appt_date !== today() &&
-        !window.confirm(`This appointment is booked for ${fmtDate(performAppt.appt_date)}, not today. Perform it now anyway (early/late demo workflow)?`)) {
+        !window.confirm(`This appointment is booked for ${fmtDate(performAppt.appt_date)}, not today. Perform it now anyway (perform it outside its booked day)?`)) {
       return
     }
     if (uploads.length === 0 &&
@@ -363,7 +363,7 @@ export function TechDash({ ctx }: { ctx: Ctx }) {
   if (!profile) {
     return (
       <Card title="Staff profile not found">
-        <p className="mb-4 text-sm text-slate-500">This dashboard needs a staff profile row. Ask the admin to check your account, or sign in with a demo staff account.</p>
+        <p className="mb-4 text-sm text-slate-500">This dashboard needs a staff profile row. Ask the admin to check your account, or contact the department admin.</p>
         <button type="button" className={btnCls} onClick={() => ctx.go('login')}>Sign in</button>
       </Card>
     )
@@ -384,7 +384,7 @@ export function TechDash({ ctx }: { ctx: Ctx }) {
       >
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <StatCard label="Waiting worklist" value={worklist.length} sub="booked, not yet performed" />
-          <StatCard label="Studies I performed" value={myStudies.length} sub="all time in this demo" />
+          <StatCard label="Studies I performed" value={myStudies.length} sub="all time" />
           <StatCard label="Images I uploaded" value={myImageCount} sub="across my studies" />
           <StatCard label="Machines active / down" value={`${activeMachines} / ${downMachines}`}
             sub={downMachines ? 'down machines cannot be booked' : 'whole fleet available'} />

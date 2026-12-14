@@ -24,25 +24,16 @@ function AuthShell({ title, text, children }: { title: string; text: string; chi
 }
 
 // ===========================================================================
-// LOGIN — username/password + one-click demo accounts for every role.
-// Demo passwords are the seeded ones documented in the README.
+// LOGIN — username-or-email + password. Seeded staff/patient accounts are
+// documented in the README only; nothing is listed on the public site.
 // ===========================================================================
-const DEMO_GROUPS: { role: string; password: string; accounts: [string, string][] }[] = [
-  { role: 'Admin', password: 'admin123', accounts: [['admin', 'Department admin']] },
-  { role: 'Doctors', password: 'doctor123', accounts: [
-    ['dr.sara', 'Dr. Sara Nabil'], ['dr.omar', 'Dr. Omar Fathy'], ['dr.laila', 'Dr. Laila Hassan']] },
-  { role: 'Technicians', password: 'tech123', accounts: [
-    ['tech.karim', 'Karim Adel'], ['tech.nour', 'Nour El Din']] },
-  { role: 'Patients', password: 'patient123', accounts: [
-    ['hana', 'Hana Adel'], ['youssef', 'Youssef Samy'], ['mariam', 'Mariam Khaled']] },
-]
 
 export function LoginPage({ ctx, onLogin }: { ctx: Ctx; onLogin: (user: any) => void }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
 
-  /** Shared by the form and the demo buttons: verify, then hand user to App. */
+  /** Verify credentials, then hand the user to App. */
   const attempt = (u: string, p: string) => {
     const r = loginUser(ctx.db, u, p)
     if (!r.ok) { setError(r.error || 'Sign-in failed.'); return }
@@ -51,12 +42,12 @@ export function LoginPage({ ctx, onLogin }: { ctx: Ctx; onLogin: (user: any) => 
   }
 
   return (
-    <AuthShell title="Sign in" text="Use your account, or pick a demo account below for the discussion.">
+    <AuthShell title="Sign in" text="Welcome back. Sign in with your username or email to open your dashboard.">
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); attempt(username, password) }}>
         <Err msg={error} />
-        <Field label="Username">
+        <Field label="Username or email">
           <input className={inputCls} value={username} autoComplete="username"
-            onChange={(e) => setUsername(e.target.value)} placeholder="e.g. hana" />
+            onChange={(e) => setUsername(e.target.value)} placeholder="Your username or email" />
         </Field>
         <Field label="Password">
           <input className={inputCls} type="password" value={password} autoComplete="current-password"
@@ -65,27 +56,6 @@ export function LoginPage({ ctx, onLogin }: { ctx: Ctx; onLogin: (user: any) => 
         <button type="submit" className={`${btnCls} w-full`}>Sign in</button>
       </form>
 
-      {/* One-click demo logins, grouped by role (seeded accounts). */}
-      <div className="mt-6 border-t border-slate-100 pt-4">
-        <p className="mb-3 text-sm font-bold text-[#0a1628]">Demo accounts — click to sign in</p>
-        <div className="space-y-3">
-          {DEMO_GROUPS.map((g) => (
-            <div key={g.role}>
-              <p className="mb-1.5 text-xs font-bold uppercase tracking-widest text-teal-600">
-                {g.role} <span className="font-medium normal-case tracking-normal text-slate-400">(password: {g.password})</span>
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {g.accounts.map(([u, label]) => (
-                  <button key={u} type="button" className={btnGhost}
-                    onClick={() => attempt(u, g.password)} title={`Sign in as ${u}`}>
-                    {label} <span className="text-xs text-slate-400">@{u}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
 
       <p className="mt-6 text-center text-sm text-slate-500">
         New patient?{' '}

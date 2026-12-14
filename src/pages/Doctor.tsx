@@ -384,7 +384,7 @@ export function DoctorDash({ ctx }: { ctx: Ctx }) {
   if (!profile) {
     return (
       <Card title="Staff profile not found">
-        <p className="mb-4 text-sm text-slate-500">This dashboard needs a staff profile row. Ask the admin to check your account, or sign in with a demo staff account.</p>
+        <p className="mb-4 text-sm text-slate-500">This dashboard needs a staff profile row. Ask the admin to check your account, or contact the department admin.</p>
         <button type="button" className={btnCls} onClick={() => ctx.go('login')}>Sign in</button>
       </Card>
     )

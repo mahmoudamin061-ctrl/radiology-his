@@ -237,9 +237,13 @@ export function pendingStudies(db, doctorId = null) {
 // ============================================================================
 // Auth + profiles
 // ============================================================================
-export function loginUser(db, username, password) {
-  const user = db.users.find(u => u.username.toLowerCase() === String(username).trim().toLowerCase() && u.password === password)
-  if (!user) return { ok: false, error: 'Wrong username or password.' }
+export function loginUser(db, usernameOrEmail, password) {
+  // Accept either the username or the email (case-insensitive), so the
+  // ready-made demo accounts work whichever identifier is typed.
+  const id = String(usernameOrEmail).trim().toLowerCase()
+  const user = db.users.find(u =>
+    (u.username.toLowerCase() === id || u.email.toLowerCase() === id) && u.password === password)
+  if (!user) return { ok: false, error: 'Wrong username/email or password.' }
   if (user.is_active === false) return { ok: false, error: 'This account has been deactivated by the admin. Please contact the department.' }
   return { ok: true, user }
 }
@@ -669,7 +673,7 @@ export function deleteUser(db, userId) {
   const user = db.users.find(u => u.user_id === userId)
   if (!user) return { ok: false, error: 'User not found.' }
   if (DEMO_USERNAMES.includes(user.username))
-    return { ok: false, error: 'Demo accounts cannot be deleted (the discussion needs them). Deactivate instead.' }
+    return { ok: false, error: 'Seeded accounts cannot be deleted. Deactivate instead.' }
   const profile = profileOf(db, user)
   if (user.role === 'patient' && profile && db.appointments.some(a => a.patient_id === profile.patient_id))
     return { ok: false, error: 'Cannot delete: this patient has appointments (foreign key). Deactivate instead.' }

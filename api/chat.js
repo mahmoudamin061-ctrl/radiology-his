@@ -27,7 +27,7 @@
 // Free-tier Flash-Lite default (Mahmoud's Default Gemini Project is clean
 // free tier); override with GEMINI_MODEL. A model-not-found/quota error
 // simply falls through to Meta, then to the local assistant.
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite'
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
 const META_ENDPOINT = 'https://api.meta.ai/v1/responses'
 // Fast/cheap Model API model; override with MODEL_API_MODEL. Never use a
 // Contributor variant — those train on data, wrong for a medical app.
@@ -63,7 +63,7 @@ function instructions(context) {
   return SYSTEM_PROMPT + (context ? `\n\nDepartment context:\n${context}` : '')
 }
 
-async function fetchJson(url, options, timeoutMs = 20000) {
+async function fetchJson(url, options, timeoutMs = 12000) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
@@ -78,33 +78,50 @@ async function fetchJson(url, options, timeoutMs = 20000) {
 }
 
 /** Provider 1 — Gemini generateContent. Returns reply text or ''. */
-async function tryGemini(message, context) {
+async function tryGemini(message, context, statuses) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY
   if (!apiKey) return ''
-  const model = encodeURIComponent(process.env.GEMINI_MODEL || GEMINI_MODEL)
-  const { ok, data } = await fetchJson(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: instructions(context) }] },
-        contents: [{ role: 'user', parts: [{ text: message }] }],
-        generationConfig: { maxOutputTokens: 600 },
-      }),
-    },
-  )
-  if (!ok) return ''
-  const parts = data?.candidates?.[0]?.content?.parts
-  if (!Array.isArray(parts)) return ''
-  return parts.map(p => (typeof p?.text === 'string' ? p.text : '')).join('').trim()
+  // Model availability varies by key/project tier, so walk a short list of
+  // stable Flash models; a model-not-found/quota error just moves on.
+  const models = [...new Set([
+    process.env.GEMINI_MODEL || GEMINI_MODEL,
+    'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite',
+    'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.8-flash',
+  ])]
+  for (const model of models) {
+    const { ok, status, data } = await fetchJson(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: instructions(context) }] },
+          contents: [{ role: 'user', parts: [{ text: message }] }],
+          generationConfig: { maxOutputTokens: 600 },
+        }),
+      },
+    )
+    if (!ok) {
+      // Status + model only in server logs (never the key or error body),
+      // so Vercel runtime logs show why a provider was skipped.
+      console.error(`[chat] gemini ${model} -> HTTP ${status}`)
+      statuses.push(`gemini/${model}:${status}`)
+      if (status !== 404) break // quota/billing/auth: other models fail the same way
+      continue
+    }
+    const parts = data?.candidates?.[0]?.content?.parts
+    if (!Array.isArray(parts)) continue
+    const text = parts.map(p => (typeof p?.text === 'string' ? p.text : '')).join('').trim()
+    if (text) return text
+  }
+  return ''
 }
 
 /** Provider 2 — Meta Model API Responses endpoint. Returns reply or ''. */
-async function tryMeta(message, context) {
+async function tryMeta(message, context, statuses) {
   const apiKey = process.env.MODEL_API_KEY || process.env.META_MODEL_API_KEY
   if (!apiKey) return ''
-  const { ok, data } = await fetchJson(META_ENDPOINT, {
+  const { ok, status, data } = await fetchJson(META_ENDPOINT, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
@@ -114,7 +131,7 @@ async function tryMeta(message, context) {
       max_output_tokens: 600,
     }),
   })
-  if (!ok) return ''
+  if (!ok) { console.error('[chat] meta -> HTTP', status); statuses.push(`meta:${status}`); return '' }
   // Responses API: output_text convenience field, or output[] message items
   // whose content[] parts carry { type: 'output_text', text }.
   if (typeof data?.output_text === 'string' && data.output_text.trim()) return data.output_text.trim()
@@ -147,10 +164,11 @@ export default async function handler(req, res) {
   }
   const context = cleanContext(body?.context)
 
-  const geminiReply = await tryGemini(message, context)
+  const statuses = [] // provider HTTP statuses only — no keys, no error bodies
+  const geminiReply = await tryGemini(message, context, statuses)
   if (geminiReply) { res.status(200).json({ ok: true, reply: geminiReply, source: 'gemini' }); return }
 
-  const metaReply = await tryMeta(message, context)
+  const metaReply = await tryMeta(message, context, statuses)
   if (metaReply) { res.status(200).json({ ok: true, reply: metaReply, source: 'meta' }); return }
 
   // No provider answered (no keys, no quota, billing blocked, network):
@@ -162,5 +180,6 @@ export default async function handler(req, res) {
   res.status(200).json({
     ok: false, fallback: true, source: 'local',
     reason: anyKey ? 'providers_unavailable' : 'no_key',
+    providerStatus: statuses,
   })
 }

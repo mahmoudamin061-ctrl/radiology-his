@@ -116,7 +116,7 @@ export default function App() {
     setDb(seed())
     setUserId(null)
     setView('home')
-    flash('Demo data has been reset to the original seed.')
+    flash('Sample data has been reset.')
   }
 
   const ctx: Ctx = { db, update, flash, go, user, profile, resetDemo, bookIntent, setBookIntent }
@@ -144,23 +144,23 @@ export default function App() {
             </span>
             <span>
               <span className="block text-lg font-extrabold leading-tight tracking-tight">Radiology HIS</span>
-              <span className="block text-teal-300 text-[11px] leading-tight">Hospital Information System — Radiology Department</span>
+              <span className="hidden text-[11px] leading-tight text-teal-300 min-[480px]:block max-lg:hidden xl:block">Hospital Information System — Radiology Department</span>
             </span>
           </button>
 
-          <nav className="ml-auto hidden lg:flex items-center gap-1 text-sm" aria-label="Main">
+          <nav className="ml-auto hidden items-center gap-0.5 text-[13px] lg:flex" aria-label="Main">
             {nav.map(([v, label]) => (
               <button key={v} onClick={() => go(v)} aria-current={view === v ? 'page' : undefined}
-                className={`min-h-[44px] rounded-full px-3.5 py-2 transition ${view === v ? 'bg-teal-500 font-bold text-white shadow-glow' : 'text-slate-100 hover:bg-white/10'}`}>
+                className={`min-h-[44px] whitespace-nowrap rounded-full px-3 py-2 transition ${view === v ? 'bg-teal-500 font-bold text-white shadow-glow' : 'text-slate-100 hover:bg-white/10'}`}>
                 {label}
               </button>
             ))}
             {user && (
               <>
-                <span className="whitespace-nowrap rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-teal-100 ring-1 ring-white/15">
+                <span className="hidden whitespace-nowrap rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-teal-100 ring-1 ring-white/15 min-[1500px]:block">
                   {profile?.full_name ?? user.username} · {user.role}
                 </span>
-                <button onClick={signOut} className="min-h-[44px] rounded-full bg-white/10 px-4 py-2 font-semibold ring-1 ring-white/20 transition hover:bg-white/20">Sign Out</button>
+                <button onClick={signOut} className="min-h-[44px] whitespace-nowrap rounded-full bg-white/10 px-4 py-2 font-semibold ring-1 ring-white/20 transition hover:bg-white/20">Sign Out</button>
               </>
             )}
           </nav>
@@ -239,7 +239,7 @@ export default function App() {
             <div className="font-bold text-white mb-1">Radiology HIS</div>
             <p className="text-slate-400">
               SBES150 Database Systems for Medical Data — Final Project, Phase 2.
-              Seeded demo data only; no real patient information. AI records assist
+              Sample department data; no real patient information. AI records assist
               the doctor and never diagnose.
             </p>
           </div>
@@ -256,9 +256,9 @@ export default function App() {
             <p>Mahmoud Yossef — 4250196<br />Omar Ehab — 4250185<br />Abdelrahman Nagy — 4250207</p>
             <p className="text-slate-400 mt-1">Biomedical &amp; Healthcare Data Engineering, Cairo University</p>
             <button className="underline text-teal-300 mt-3" onClick={() => {
-              if (window.confirm('Reset all demo data to the original seed?')) resetDemo()
+              if (window.confirm('Reset all sample data to its original state?')) resetDemo()
             }}>
-              Reset demo data
+              Reset sample data
             </button>
           </div>
         </div>

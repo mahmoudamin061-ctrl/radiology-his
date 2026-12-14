@@ -147,9 +147,9 @@ export function Home({ ctx }: { ctx: Ctx }) {
       <section className="relative overflow-hidden rounded-[2rem] bg-[#0a1628] text-white shadow-lift">
         <img src={heroCt} alt="CT scanner in the radiology department"
           className="absolute inset-0 h-full w-full object-cover opacity-45" />
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-[#060f1f]/95 via-[#0a1628]/80 to-transparent" />
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-[#060f1f]/95 via-[#0a1628]/85 to-[#0a1628]/55 sm:to-transparent" />
         <div className="relative max-w-2xl px-6 py-16 sm:px-12 sm:py-20">
-          <p className="inline-flex items-center gap-2 rounded-full bg-teal-500/15 px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-[.16em] text-teal-200 ring-1 ring-teal-400/40">
+          <p className="inline-flex items-center gap-2 rounded-full bg-teal-500/15 px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[.14em] text-teal-200 ring-1 ring-teal-400/40 sm:text-xs">
             <span aria-hidden className="h-2 w-2 rounded-full bg-teal-300" />
             Radiology Department · Hospital Information System
           </p>
@@ -490,7 +490,7 @@ export function ContactPage({ ctx }: { ctx: Ctx }) {
     ['Address', 'Radiology Department, Building B — Ground Floor', 'Rooms R-101 to R-107 (see Equipment page)'],
     ['Opening hours', 'Sunday – Thursday, 9:00 AM – 2:00 PM', 'Saturday 10:00 AM – 12:00 PM (CT clinic)'],
     ['Phone', '+20 2 3570 0000', 'Reception — booking help and report queries'],
-    ['Email', 'radiology@hospital.demo', 'Replies within one working day'],
+    ['Email', 'radiology@hospital.example.org', 'Replies within one working day'],
   ]
   return (
     <div className="space-y-10">

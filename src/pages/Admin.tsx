@@ -483,10 +483,10 @@ export function AdminDash({ ctx }: { ctx: Ctx }) {
 
   // ---- Database reset -----------------------------------------------------
   const resetDemo = () => {
-    if (!window.confirm('Reset ALL demo data back to the original seed? Every booking, study, report and edit made in this browser will be lost.')) return
+    if (!window.confirm('Reset ALL sample data back to its original state? Every booking, study, report and edit made in this browser will be lost.')) return
     if (ctx.resetDemo) {
       ctx.resetDemo()
-      ctx.flash('Demo data reset to the original seed.')
+      ctx.flash('Sample data reset.')
     } else {
       localStorage.removeItem('radhis-db-v2')
       location.reload()
@@ -940,7 +940,7 @@ export function AdminDash({ ctx }: { ctx: Ctx }) {
       {/* --------------------------------- Users ------------------------------- */}
       {tab === 'Users' && (
         <Card title="User accounts"
-          subtitle="Staff accounts (doctors, technicians, admin) are managed here; patients self-register. Deactivating blocks sign-in; demo accounts cannot be deleted.">
+          subtitle="Staff accounts (doctors, technicians, admin) are managed here; patients self-register. Deactivating blocks sign-in; seeded accounts cannot be deleted.">
           <div className="mb-5 rounded-xl border border-teal-200 bg-teal-50/50 p-4">
             <h3 className="mb-1 font-bold text-[#0a1628]">Create staff account</h3>
             <p className="mb-3 text-sm text-slate-600">Doctors and technicians do not self-register — the admin creates their account and 1:1 profile here. A new doctor then adds working hours from their own Schedule tab.</p>
@@ -983,7 +983,7 @@ export function AdminDash({ ctx }: { ctx: Ctx }) {
                 <span key="u" className="font-medium text-[#0e1f38]">
                   {u.username}
                   {DEMO_USERNAMES.includes(u.username) && (
-                    <span className="ml-2"><Badge tone="navy">demo</Badge></span>
+                    <span className="ml-2"><Badge tone="navy">seeded</Badge></span>
                   )}
                 </span>,
                 u.email,
@@ -1071,7 +1071,7 @@ export function AdminDash({ ctx }: { ctx: Ctx }) {
           <Card title="Database — 16 Phase 1 tables"
             subtitle="Click a table to preview its rows. The same schema and constraints exist as SQL for Postgres/Supabase."
             action={
-              <button className={btnDanger} onClick={resetDemo}>Reset demo data</button>
+              <button className={btnDanger} onClick={resetDemo}>Reset sample data</button>
             }>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {TABLES.map(table => (

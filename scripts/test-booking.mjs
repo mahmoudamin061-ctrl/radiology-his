@@ -199,7 +199,7 @@ group('Admin CRUD (exams, equipment, users, contact inbox)')
   r = setUserActive(d, 7, true)
   check('setUserActive reactivates a user', r.ok === true && loginUser(d, 'youssef', 'patient123').ok === true)
   r = deleteUser(d, 1) // admin is a protected demo account
-  check('deleteUser refuses a protected demo account (admin)', r.ok === false && /Demo accounts/.test(r.error), r.error)
+  check('deleteUser refuses a protected seeded account (admin)', r.ok === false && /Seeded accounts/.test(r.error), r.error)
   r = deleteUser(d, 6) // hana is also protected
   check('deleteUser refuses a protected demo patient (hana)', r.ok === false, r.error)
   const reg = registerPatient(d, { full_name: 'Disposable Patient', username: 'disposable', email: 'disposable@patient.demo', password: 'secret123' })
@@ -445,6 +445,35 @@ group('Final-report lock and study/schedule guards')
   const slots = availableSlots(d, 1, day, 1, 20, 1)
   check('availableSlots excludes rescheduled appointment itself',
     slots.find(x => x.time === '09:00')?.doctorBusy === false)
+}
+
+group('Ready-made demo accounts: username + email login')
+{
+  const d = seed()
+  const demo = [
+    ['admin', 'admin@radiology.demo', 'admin123', 'admin'],
+    ['dr.sara', 'sara@radiology.demo', 'doctor123', 'doctor'],
+    ['dr.omar', 'omar@radiology.demo', 'doctor123', 'doctor'],
+    ['dr.laila', 'laila@radiology.demo', 'doctor123', 'doctor'],
+    ['tech.karim', 'karim@radiology.demo', 'tech123', 'technician'],
+    ['tech.nour', 'nour@radiology.demo', 'tech123', 'technician'],
+    ['tech.mina', 'mina@radiology.demo', 'tech123', 'technician'],
+    ['hana', 'hana@patient.demo', 'patient123', 'patient'],
+    ['youssef', 'youssef@patient.demo', 'patient123', 'patient'],
+    ['mariam', 'mariam@patient.demo', 'patient123', 'patient'],
+    ['karim.patient', 'karim@patient.demo', 'patient123', 'patient'],
+    ['salma', 'salma@patient.demo', 'patient123', 'patient'],
+  ]
+  for (const [username, email, password, role] of demo) {
+    const byName = loginUser(d, username, password)
+    const byEmail = loginUser(d, email.toUpperCase(), password)
+    check(`demo ${username} logs in by username and email (${role})`,
+      byName.ok && byName.user.role === role && byEmail.ok && byEmail.user.username === username)
+  }
+  check('deactivated tarek refused by username and email',
+    !loginUser(d, 'tarek', 'patient123').ok && !loginUser(d, 'tarek@patient.demo', 'patient123').ok)
+  check('wrong password refused by email too',
+    !loginUser(d, 'hana@patient.demo', 'wrong').ok)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

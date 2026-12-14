@@ -29,6 +29,26 @@ is always upcoming — you never need to fix dates before a demo.
 
 ---
 
+## Ready-made demo accounts
+
+Sign-in accepts the username **or** the email. These accounts are not listed on the public site; type them at sign-in.
+
+| Role | Name | Username | Email | Password |
+|---|---|---|---|---|
+| Admin | Department admin | `admin` | `admin@radiology.demo` | `admin123` |
+| Doctor | Dr. Sara Nabil | `dr.sara` | `sara@radiology.demo` | `doctor123` |
+| Doctor | Dr. Omar Fathy | `dr.omar` | `omar@radiology.demo` | `doctor123` |
+| Doctor | Dr. Laila Hassan | `dr.laila` | `laila@radiology.demo` | `doctor123` |
+| Technician | Karim Adel | `tech.karim` | `karim@radiology.demo` | `tech123` |
+| Technician | Nour El Din | `tech.nour` | `nour@radiology.demo` | `tech123` |
+| Technician | Mina George | `tech.mina` | `mina@radiology.demo` | `tech123` |
+| Patient | Hana Adel | `hana` | `hana@patient.demo` | `patient123` |
+| Patient | Youssef Samy | `youssef` | `youssef@patient.demo` | `patient123` |
+| Patient | Mariam Khaled | `mariam` | `mariam@patient.demo` | `patient123` |
+| Patient | Karim Nasser | `karim.patient` | `karim@patient.demo` | `patient123` |
+| Patient | Salma Ibrahim | `salma` | `salma@patient.demo` | `patient123` |
+| Patient (deactivated) | Tarek Aziz | `tarek` | `tarek@patient.demo` | `patient123` — login refused on purpose |
+
 ## 1. The system in plain language
 
 Four kinds of signed-in users — **Admin, Doctor, Technician, Patient** —

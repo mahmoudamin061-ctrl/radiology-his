@@ -51,7 +51,7 @@ clearKeys()
   await handler({ method: 'POST', body: { message: 'Price?', context: ctx } }, res)
   global.fetch = realFetch; clearKeys()
   check('Gemini generateContent endpoint + default model',
-    seen?.url === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent')
+    seen?.url === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent')
   check('Gemini key sent via x-goog-api-key, not Bearer',
     seen?.opts?.headers?.['x-goog-api-key'] === 'fake-gemini-key-for-test' && !seen?.opts?.headers?.Authorization)
   const sent = JSON.parse(seen.opts.body)
@@ -78,10 +78,11 @@ clearKeys()
   const res = mockRes()
   await handler({ method: 'POST', body: { message: 'Price?', context: ctx } }, res)
   global.fetch = realFetch; clearKeys()
-  check('Gemini tried before Meta', calls.length === 2 &&
-    calls[0].url.includes('generativelanguage') && calls[1].url === 'https://api.meta.ai/v1/responses')
-  check('Meta Bearer auth from env', calls[1].opts.headers.Authorization === 'Bearer fake-meta-key-for-test')
-  const sent = JSON.parse(calls[1].opts.body)
+  const metaCall = calls[calls.length - 1]
+  check('Gemini models tried before Meta', calls.length >= 2 &&
+    calls[0].url.includes('gemini-3.5-flash-lite') && metaCall.url === 'https://api.meta.ai/v1/responses')
+  check('Meta Bearer auth from env', metaCall.opts.headers.Authorization === 'Bearer fake-meta-key-for-test')
+  const sent = JSON.parse(metaCall.opts.body)
   check('Meta model muse-ember-1.1 + instructions + input_text',
     sent.model === 'muse-ember-1.1' && /never diagnose/i.test(sent.instructions) &&
     sent.instructions.includes('MRI Brain') && sent.input[0].content[0].type === 'input_text')

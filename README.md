@@ -117,21 +117,24 @@ The screens below are the ones to capture for the submission/discussion
 
 Seeded sample accounts (demo-only credentials for invented data):
 
-| Role | Username | Password | Notes |
-|---|---|---|---|
-| Admin | `admin` | `admin123` | Full dashboard + CRUD |
-| Doctor | `dr.sara` | `doctor123` | Dr. Sara Nabil — Mon/Wed 09:00–13:00, Sat 10:00–12:00 |
-| Doctor | `dr.omar` | `doctor123` | Dr. Omar Fathy — Tue/Thu 10:00–14:00 |
-| Doctor | `dr.laila` | `doctor123` | Dr. Laila Hassan — Sun/Tue 09:00–12:00 (breast imaging) |
-| Technician | `tech.karim` | `tech123` | Morning shift, CT & X-Ray |
-| Technician | `tech.nour` | `tech123` | Evening shift, MRI safety |
-| Technician | `tech.mina` | `tech123` | Morning shift, Ultrasound & Mammography |
-| Patient | `hana` | `patient123` | Has a booked CT, a final report and a draft-report study |
-| Patient | `youssef` | `patient123` | Penicillin allergy on profile |
-| Patient | `mariam` | `patient123` | Booked chest X-ray; completed MRI Brain (critical AI priority) |
-| Patient | `karim.patient` | `patient123` | Contrast-dye allergy on profile |
-| Patient | `salma` | `patient123` | Mammography + CT bookings |
-| Patient | `tarek` | `patient123` | **Deactivated** (`is_active = false`) — login is refused; demonstrates admin deactivation |
+| Role | Name | Username | Email | Password | Notes |
+|---|---|---|---|---|---|
+| Admin | Department admin | `admin` | `admin@radiology.demo` | `admin123` | Full dashboard + CRUD |
+| Doctor | Dr. Sara Nabil | `dr.sara` | `sara@radiology.demo` | `doctor123` | Mon/Wed 09:00–13:00, Sat 10:00–12:00 |
+| Doctor | Dr. Omar Fathy | `dr.omar` | `omar@radiology.demo` | `doctor123` | Tue/Thu 10:00–14:00 |
+| Doctor | Dr. Laila Hassan | `dr.laila` | `laila@radiology.demo` | `doctor123` | Sun/Tue 09:00–12:00 (breast imaging) |
+| Technician | Karim Adel | `tech.karim` | `karim@radiology.demo` | `tech123` | Morning shift, CT & X-Ray |
+| Technician | Nour El Din | `tech.nour` | `nour@radiology.demo` | `tech123` | Evening shift, MRI safety |
+| Technician | Mina George | `tech.mina` | `mina@radiology.demo` | `tech123` | Morning shift, Ultrasound & Mammography |
+| Patient | Hana Adel | `hana` | `hana@patient.demo` | `patient123` | Has a booked CT, a final report and a draft-report study |
+| Patient | Youssef Samy | `youssef` | `youssef@patient.demo` | `patient123` | Penicillin allergy on profile |
+| Patient | Mariam Khaled | `mariam` | `mariam@patient.demo` | `patient123` | Booked chest X-ray; completed MRI Brain (critical AI priority) |
+| Patient | Karim Nasser | `karim.patient` | `karim@patient.demo` | `patient123` | Contrast-dye allergy on profile |
+| Patient | Salma Ibrahim | `salma` | `salma@patient.demo` | `patient123` | Mammography + CT bookings |
+| Patient | Tarek Aziz | `tarek` | `tarek@patient.demo` | `patient123` | **Deactivated** (`is_active = false`) — login is refused; demonstrates admin deactivation |
+
+Sign-in accepts **either the username or the email** with the password.
+These accounts are intentionally **not** listed on the public site.
 
 Use **Reset demo data** (footer / admin) to restore the original seed before
 a discussion. Seed dates are generated relative to today, so upcoming
@@ -237,7 +240,7 @@ deactivated accounts cannot log in.
 - **Chatbot** is a **provider chain** behind one serverless endpoint
   (`api/chat.js`, keys server-side only), grounded with live department
   context (exam catalog, doctor schedules, the signed-in user's summary):
-  1. **Gemini** (`GEMINI_API_KEY`, model `gemini-2.5-flash-lite` by default,
+  1. **Gemini** (`GEMINI_API_KEY`, model `gemini-3.5-flash-lite` by default,
      override with `GEMINI_MODEL`) — tried first.
   2. **Meta Model API** (`MODEL_API_KEY`, model `muse-ember-1.1` by
      default, override with `MODEL_API_MODEL`; never a Contributor variant,
