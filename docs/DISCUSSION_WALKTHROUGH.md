@@ -499,6 +499,9 @@ Demo-only credentials for seeded sample data.
 - No new tables; the 16-table relation diagram is unchanged — appointments
   still reference patient + doctor + equipment + exam, the assignment is
   just chosen by the function instead of the patient.
-- Apply migration `0004_auto_assignment_booking.sql` in the Supabase SQL
-  Editor (after 0001–0003), then `npm run test:rls`. It also grants
-  `service_role` table privileges, fixing logged-in chat lookup (42501).
+- Migration `0004_auto_assignment_booking.sql` is applied live
+  (2026-12-15, after 0001–0003). It grants `service_role` table
+  privileges, fixing logged-in chat lookup (42501): final verification
+  `npm run test:rls` 30 passed / 0 failed, logged-in chat 200
+  `source=gemini`, unauthenticated chat 401, auto-booking assigned a
+  compatible machine + in-shift radiologist and was cancelled after.

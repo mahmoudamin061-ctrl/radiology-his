@@ -257,61 +257,61 @@ try {
     check('both patient profiles available for booking race', false,
       'login/profile failed above');
   } else {
-    // Pick a real future slot from the live data: a doctor's working day,
-    // an active machine whose modality matches an exam, no blocking
-    // maintenance, and no busy interval overlapping the chosen start.
+    // Pick a real future slot with capacity exactly 1 (one free doctor
+    // whose shift covers the exam AND one free compatible machine), so
+    // two simultaneous auto-bookings cannot both be assigned. Equipment
+    // and maintenance are staff-only after 0004, so read them as the
+    // technician; schedules/exams/busy intervals as the patient.
+    const tech = newClient();
+    await login(tech, { email: 'karim@radiology.demo', password: 'tech123' },
+      'technician (slot search)');
     const [{ data: schedules }, { data: exams }, { data: machines },
            { data: maintenance }] = await Promise.all([
       c1.from('doctor_schedules').select('*'),
       c1.from('exam_catalog').select('*'),
-      c1.from('equipment').select('*').eq('status', 'active'),
-      c1.from('maintenance').select('*'),
+      tech.from('equipment').select('*').eq('status', 'active'),
+      tech.from('maintenance').select('*'),
     ]);
+    await tech.auth.signOut();
     const today = new Date();
     const { data: busy } = await c1.rpc('busy_slots_range', {
       p_from: fmtDate(addDays(today, 1)),
       p_to: fmtDate(addDays(today, 60)),
     });
+    const clash = (dateStr, start, duration, key, id) => (busy ?? []).some(
+      (b) => b.appt_date === dateStr && b[key] === id &&
+        start < toMinutes(b.appt_time) + b.duration_min &&
+        toMinutes(b.appt_time) < start + duration);
 
     let slot = null;
     for (let offset = 1; offset <= 60 && !slot; offset += 1) {
       const date = addDays(today, offset);
       const dateStr = fmtDate(date);
       const dow = date.getUTCDay();
-      for (const schedule of schedules ?? []) {
-        if (schedule.day_of_week !== dow || slot) continue;
-        for (const exam of exams ?? []) {
-          if (slot) break;
-          const duration = exam.duration_min ?? 30;
-          for (const machine of machines ?? []) {
-            if (machine.modality_type !== exam.modality_type) continue;
-            const blocked = (maintenance ?? []).some(
-              (m) => m.equipment_id === machine.equipment_id &&
-                (m.status === 'in_progress' ||
-                  (m.status === 'scheduled' && m.maintenance_date === dateStr))
-            );
-            if (blocked) continue;
-            const start0 = toMinutes(schedule.start_time);
-            const end0 = toMinutes(schedule.end_time);
-            for (let start = start0; start + duration <= end0 && !slot; start += 15) {
-              const clash = (busy ?? []).some(
-                (b) => b.appt_date === dateStr &&
-                  (b.doctor_id === schedule.doctor_id ||
-                    b.equipment_id === machine.equipment_id) &&
-                  start < toMinutes(b.appt_time) + b.duration_min &&
-                  toMinutes(b.appt_time) < start + duration
-              );
-              if (!clash) {
-                slot = {
-                  doctor_id: schedule.doctor_id,
-                  equipment_id: machine.equipment_id,
-                  exam_id: exam.exam_id,
-                  appt_date: dateStr,
-                  appt_time: fmtTime(start),
-                };
-              }
-            }
-            if (slot) break;
+      for (const exam of exams ?? []) {
+        if (slot) break;
+        const duration = exam.duration_min ?? 30;
+        for (let start = 0; start + duration <= 24 * 60 && !slot; start += 15) {
+          const freeDoctors = (schedules ?? []).filter((schedule) =>
+            schedule.day_of_week === dow &&
+            start >= toMinutes(schedule.start_time) &&
+            start + duration <= toMinutes(schedule.end_time) &&
+            !clash(dateStr, start, duration, 'doctor_id', schedule.doctor_id));
+          const freeMachines = (machines ?? []).filter((machine) =>
+            machine.modality_type === exam.modality_type &&
+            !(maintenance ?? []).some((m) =>
+              m.equipment_id === machine.equipment_id &&
+              (m.status === 'in_progress' ||
+                (m.status === 'scheduled' && m.maintenance_date === dateStr))) &&
+            !clash(dateStr, start, duration, 'equipment_id', machine.equipment_id));
+          if (freeDoctors.length === 1 && freeMachines.length === 1) {
+            slot = {
+              doctor_id: freeDoctors[0].doctor_id,
+              equipment_id: freeMachines[0].equipment_id,
+              exam_id: exam.exam_id,
+              appt_date: dateStr,
+              appt_time: fmtTime(start),
+            };
           }
         }
       }

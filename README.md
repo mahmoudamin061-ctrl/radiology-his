@@ -334,7 +334,7 @@ for chat/admin actions.
 
 ## How to deploy
 
-> **Status:** merged to `main` (merge commit `0239b81`) and deployed to
+> **Status:** merged to `main` (Supabase merge `0239b81`, auto-assignment merge `3c159a2`, images `de713b2`) and deployed to
 > production at https://radiology-his.vercel.app with the Supabase project
 > `radflow` (Frankfurt) as the only source of truth. Department/team JPG
 > photos are not in Git history (snapshot-push limitation), so production
@@ -457,7 +457,8 @@ relative to today, so the suite passes on any day.
   the assigned doctor in a separate session saw it; visitor contact
   insert works; admin login works; deactivated account sees no rows;
   unauthenticated chat returns 401.
-- **Branch `auto-assignment-booking` (not merged/deployed).** Patient
+- **Auto-assignment booking (merged + deployed, migration 0004 applied
+  live 2026-12-15).** Patient
   booking is exam + date + time + required reason only;
   `book_appointment_auto()` assigns a free active machine + radiologist
   (fewest bookings that day), direct patient inserts are blocked, past
@@ -470,10 +471,16 @@ relative to today, so the suite passes on any day.
   critical-first + today + weekly schedule; technician today worklist +
   machine status + studies awaiting upload; admin statistics + unread
   messages + maintenance alerts); the public home is visitors only.
-  Migration 0004 also adds the missing `service_role` grants that made
-  logged-in `/api/chat` return 401 `lookup_error:42501` (verified live
-  2026-12-15 with a demo patient JWT). Apply 0004 in the SQL Editor, then
-  re-run `npm run test:rls` and a logged-in chat check.
+  Migration 0004 also added the missing `service_role` grants that had
+  made logged-in `/api/chat` return 401 `lookup_error:42501`. Final live
+  verification 2026-12-15 after applying 0004: `npm run test:rls`
+  **30 passed, 0 failed** (no 0004 SKIP; concurrent auto-bookings exactly
+  one succeeded, winner cancelled), logged-in demo-patient chat returned
+  200 `source=gemini` with a grounded CT preparation reply while
+  unauthenticated chat stayed 401, and an auto-booking (CT Head,
+  2026-12-16 09:30) was assigned a CT machine + a radiologist whose
+  09:00-13:00 shift covers the 20-minute exam, then cancelled for cleanup.
+  `npm test` **156 passed, 0 failed**; build clean.
 - **Seeded sample data only.** Demo accounts/passwords are documented
   above for invented data; rotate/remove them before any real use.
 - **AI assist is a record, not a model.** No image is actually analysed;
