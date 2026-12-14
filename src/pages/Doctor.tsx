@@ -494,7 +494,6 @@ export function DoctorDash({ ctx }: { ctx: Ctx }) {
           <Card title="Department shortcuts" subtitle="Jump to the shared department pages">
             <div className="flex flex-wrap gap-2">
               <button className={btnGhost} onClick={() => ctx.go('exams')}>Exam catalog & prices</button>
-              <button className={btnGhost} onClick={() => ctx.go('equipment')}>Equipment status</button>
               <button className={btnGhost} onClick={() => ctx.go('doctors')}>Our doctors</button>
             </div>
           </Card>

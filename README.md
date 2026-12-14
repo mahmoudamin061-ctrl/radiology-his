@@ -344,9 +344,9 @@ for chat/admin actions.
 1. Supabase project (already created: `radflow`, Frankfurt): Email auth on,
    *Confirm email* off, private Storage bucket `scans`.
 2. Apply migrations in order in the SQL Editor (or `supabase db push`):
-   `0001_schema.sql`, `0002_seed.sql`, `0003_supabase_auth_rls.sql`
-   (Auth link + password column dropped, RLS on all 16 tables, RPCs,
-   Storage policies).
+   `0001_schema.sql`, `0002_seed.sql`, `0003_supabase_auth_rls.sql`,
+   `0004_auto_assignment_booking.sql` (auto-assignment booking, equipment
+   privacy, past-booking rejection, service_role grants).
 3. Seed Auth demo accounts (idempotent; reads keys from env only):
    `SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… npm run seed:supabase`
 4. Vercel env vars (Production + Preview): `VITE_SUPABASE_URL`,
@@ -392,7 +392,8 @@ radiology-his-app/
 │   └── migrations/
 │       ├── 0001_schema.sql     # PostgreSQL/Supabase schema (16 tables)
 │       ├── 0002_seed.sql       # Seed rows + identity-sequence restart
-│       └── 0003_supabase_auth_rls.sql  # Auth link, RLS, RPCs, Storage policies
+│       ├── 0003_supabase_auth_rls.sql  # Auth link, RLS, RPCs, Storage policies
+│       └── 0004_auto_assignment_booking.sql  # Auto-assignment, equipment privacy
 ├── api/
 │   ├── chat.js                 # Serverless chatbot (login + server context)
 │   └── admin.js                # Admin actions (service_role, admin-verified)
@@ -404,7 +405,7 @@ radiology-his-app/
 ## Testing
 
 `npm test` runs the suites against the real data layer and chat endpoint —
-**141 checks, all passing** (113 booking/core checks in
+**148 checks, all passing** (120 booking/core checks in
 `scripts/test-booking.mjs` + 28 chat checks in
 `scripts/test-chat-api.mjs`), plus live RLS checks in
 `scripts/test-rls.mjs` (`npm run test:rls`, needs Supabase env) — covering:
@@ -452,12 +453,16 @@ relative to today, so the suite passes on any day.
   the assigned doctor in a separate session saw it; visitor contact
   insert works; admin login works; deactivated account sees no rows;
   unauthenticated chat returns 401.
-- **Chat service-role grant gap (known, fix in next migration).**
-  Logged-in `/api/chat` currently returns 401 `lookup_error:42501`
-  because migration 0003 grants table privileges to `anon`/`authenticated`
-  but not to `service_role`, so the server-side user lookup is denied.
-  The fix is one grant block in the next migration; until it is applied,
-  do not claim live chatbot replies.
+- **Branch `auto-assignment-booking` (not merged/deployed).** Patient
+  booking is exam + date + time + required reason only;
+  `book_appointment_auto()` assigns a free active machine + radiologist
+  (fewest bookings that day), direct patient inserts are blocked, past
+  bookings are rejected (Africa/Cairo), technicians can change the machine
+  before the study, and machine status/maintenance are admin+technician
+  only (`public_equipment()` exposes names/types only). Migration 0004
+  also adds the missing `service_role` grants that made logged-in
+  `/api/chat` return 401 `lookup_error:42501`. Apply 0004 in the SQL
+  Editor, re-run `npm run test:rls`, then merge/deploy only after approval.
 - **Seeded sample data only.** Demo accounts/passwords are documented
   above for invented data; rotate/remove them before any real use.
 - **AI assist is a record, not a model.** No image is actually analysed;

@@ -20,6 +20,8 @@ import {
   createStaff,
   validateBooking,
   usageCount,
+  bookAppointmentAuto, rescheduleAppointmentAuto, availableAutoSlots,
+  changeAppointmentMachine, autoAssign,
 } from '../src/lib/core.js'
 
 let pass = 0, fail = 0
@@ -466,6 +468,33 @@ group('Ready-made demo accounts (Supabase Auth seeded separately)')
   const slots = availableSlots(d, 1, day, 1, 20, 1)
   check('busy_slots interval blocks the slot without patient data',
     slots.find(x => x.time === '09:00')?.doctorBusy === true)
+}
+
+group('Automatic assignment booking (migration 0004 mirror)')
+{
+  const d = seed()
+  const day = d.appointments[0].appt_date
+  let r = bookAppointmentAuto(d, { patient_id: 3, exam_id: 1, appt_date: day, appt_time: '11:00', reason: '' })
+  check('auto booking requires a reason', r.ok === false, r.error)
+  r = bookAppointmentAuto(d, { patient_id: 3, exam_id: 1, appt_date: '2020-01-06', appt_time: '11:00', reason: 'x' })
+  check('auto booking rejects past date', r.ok === false, r.error)
+  r = bookAppointmentAuto(d, { patient_id: 3, exam_id: 1, appt_date: day, appt_time: '11:00', reason: 'Headache' })
+  check('auto booking assigns doctor + machine', r.ok === true && !!r.appointment.doctor_id && !!r.appointment.equipment_id,
+    `doctor=${r.appointment?.doctor_id} machine=${r.appointment?.equipment_id}`)
+  const slots = availableAutoSlots(d, 1, day)
+  check('auto slots only where both free', Array.isArray(slots) && slots.every(t =>
+    autoAssign(d, { exam_id: 1, appt_date: day, appt_time: t }).ok), slots.join(','))
+  const appt = r.appointment
+  const otherMachine = d.equipment.find(e => e.modality_type === 'CT' && e.status === 'active' && e.equipment_id !== appt.equipment_id)
+  if (otherMachine) {
+    const c = changeAppointmentMachine(d, appt.appointment_id, otherMachine.equipment_id)
+    check('technician machine change to free compatible machine', c.ok === true, c.error)
+  }
+  const bad = changeAppointmentMachine(d, appt.appointment_id,
+    d.equipment.find(e => e.modality_type === 'MRI').equipment_id)
+  check('machine change rejects wrong modality', bad.ok === false, bad.error)
+  const rs = rescheduleAppointmentAuto(d, appt.appointment_id, { appt_date: day, appt_time: '12:00' })
+  check('auto reschedule reassigns', rs.ok === true, rs.error)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

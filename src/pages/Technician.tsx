@@ -475,8 +475,26 @@ export function TechDash({ ctx }: { ctx: Ctx }) {
                         Perform study
                       </button>
                     </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <label className="text-slate-600">Machine
+                        <select className={`${inputCls} ml-2 w-auto`} value={a.equipment_id}
+                          aria-label="Change machine before study"
+                          onChange={async (e) => {
+                            const { error } = await supabase!.rpc('change_appointment_machine', {
+                              p_appointment_id: a.appointment_id,
+                              p_equipment_id: Number(e.target.value),
+                            })
+                            if (error) { ctx.flash(error.message, 'error'); return }
+                            await ctx.reload?.(); ctx.flash('Machine changed.')
+                          }}>
+                          {db.equipment.filter((e: any) => e.modality_type === exam?.modality_type).map((e: any) => (
+                            <option key={e.equipment_id} value={e.equipment_id} disabled={e.status !== 'active'}>
+                              {e.name} · {e.status}
+                            </option>))}
+                        </select>
+                      </label>
+                    </div>
                     <p className="mt-2 text-slate-600">
-                      Machine: {nameOf(db, 'equipment', 'equipment_id', a.equipment_id)} ·
                       Doctor: {nameOf(db, 'doctors', 'doctor_id', a.doctor_id)} ·
                       Reason: {a.reason || '—'}
                       {exam?.preparation && <> · Preparation: {exam.preparation}</>}

@@ -475,3 +475,25 @@ Technicians `tech.karim`, `tech.nour`, `tech.mina` / `tech123` ·
 Patients `hana`, `youssef`, `mariam`, `karim.patient`, `salma` / `patient123` ·
 `tarek/patient123` is deactivated on purpose.
 Demo-only credentials for seeded sample data.
+
+
+## Update — automatic assignment booking (branch auto-assignment-booking)
+
+- Patient picks **exam, date, time and reason only**. The database function
+  `book_appointment_auto()` assigns a free active machine of the right
+  modality and a radiologist whose shift covers the whole exam (fewest
+  bookings that day). Only slots where both are free are shown
+  (`available_booking_slots()`), rescheduling re-assigns the same way, and
+  direct patient inserts/updates bypassing the function are blocked
+  (patients may only cancel).
+- Past date/time bookings are rejected in the database (Africa/Cairo).
+- Machine **status and maintenance are admin + technician only** (RLS);
+  visitors/patients/doctors see machine names/types via
+  `public_equipment()` only. Technicians can change the machine before
+  the study to a free compatible one (`change_appointment_machine()`).
+- No new tables; the 16-table relation diagram is unchanged — appointments
+  still reference patient + doctor + equipment + exam, the assignment is
+  just chosen by the function instead of the patient.
+- Apply migration `0004_auto_assignment_booking.sql` in the Supabase SQL
+  Editor (after 0001–0003), then `npm run test:rls`. It also grants
+  `service_role` table privileges, fixing logged-in chat lookup (42501).
