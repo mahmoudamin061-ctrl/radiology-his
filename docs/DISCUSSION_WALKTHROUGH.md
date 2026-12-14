@@ -1,96 +1,407 @@
 # Discussion Walkthrough — Radiology HIS (SBES150 Phase 2)
 
 Team: Mahmoud Yossef 4250196 · Omar Ehab 4250185 · Abdelrahman Nagy 4250207
-Biomedical and Healthcare Data Engineering Department
+Biomedical and Healthcare Data Engineering Department, Faculty of Engineering, Cairo University
 
-This document explains the system in plain language and gives a step-by-step demo
-script for the TA (online) and doctor (in college) discussions. Before the demo,
-press **Reset demo data** in the footer so the seed is clean.
+Live demo: https://radiology-his.vercel.app
 
-## 1. What the system is
+This document is the full demo script for the two Phase 2 discussions —
+online with the TA (Sunday) and in college with the doctor (Wednesday) —
+plus short answers to the questions they are likely to ask. It is written so
+any team member can present any part.
 
-A Hospital Information System for one department — **Radiology** — built on the
-16-entity design from Phase 1. Four kinds of users: **Admin, Doctor, Technician,
-Patient**, plus visitors who can browse exams, prices and doctors and send a contact
-message without an account.
+**Before you start (2 minutes, do this before the call):**
 
-## 2. The 16 entities and how they connect
+1. Open the live demo and click **Reset demo data** in the footer, so the
+   seed is clean and every number below matches.
+2. Keep this file and the README open in another tab.
+3. Have one scan image ready on the desktop to upload as the technician
+   (any PNG/JPG; a screenshot is fine — it is demo data).
+4. Know the one-sentence summary: *"A Hospital Information System for the
+   Radiology department, implementing our 16-entity Phase 1 design:
+   visitors browse exams and prices, patients book inside doctor working
+   hours with double-booking prevented, technicians perform studies and
+   upload scans, an AI assist record prioritises the doctor's queue, doctors
+   write reports, and the admin sees live statistics."*
 
-- **users** — one login table for everybody; `role` says admin/doctor/technician/patient.
-- **patients / doctors / technicians** — profile tables, each 1:1 with users
-  (`user_id` is unique). Admin has no profile table; admin is just a role.
-- **exam_catalog** — every exam we offer with its **price**, modality and duration.
-- **equipment** — the machines (CT, MRI, X-Ray, Ultrasound). `usage_count` is a
-  **derived attribute**: we count the studies done on each machine instead of storing it.
-- **doctor_schedules** — each doctor's working days and hours.
-- **appointments** — the center of the system: one patient + one doctor + one machine
-  + one exam + date + time. The price comes from the exam catalog through `exam_id`.
-- **studies** — the actual scan, performed by a technician. **1:1 with appointments**
-  (`appointment_id` unique). There is deliberately **no patient_id in studies** — the
-  patient is reached through the appointment, exactly as in our ER diagram.
-- **images** — uploaded scan files belonging to a study (many per study).
-- **reports** — the doctor's written report, **1:1 with studies** (`study_id` unique).
-- **ai_analyses** — an AI assist record per study: classification, priority,
-  key_findings, confidence. It only assists; it is **not a diagnosis**.
-- **maintenance** — service history per machine, with cost and next due date.
-- **chat_sessions / chat_messages** — the assistant chatbot history per user.
-- **contact_messages** — messages from the public contact form.
+Seed dates are generated relative to today, so "Dr. Sara's next working day"
+is always upcoming — you never need to fix dates before a demo.
 
-## 3. The constraints we enforce (the important part)
+---
 
-1. **Doctor working hours** — a booking outside `doctor_schedules` is rejected.
-   In SQL this is a trigger; in the app the same check runs before saving.
+## 1. The system in plain language
+
+Four kinds of signed-in users — **Admin, Doctor, Technician, Patient** —
+plus **visitors** who browse without an account. One patient journey runs
+through all of them:
+
+**Visitor** sees exam + price → **Patient** books a free slot inside the
+doctor's hours → **Technician** performs the study and uploads images → an
+**AI assist record** flags a priority → **Doctor** reports critical-first →
+**Patient** reads/prints the final report → **Admin** sees the statistics
+move.
+
+## 2. The 16 entities and how they connect (say this if asked about the design)
+
+- **users** — one login table for everybody; `role` = admin / doctor /
+  technician / patient; `is_active` lets the admin deactivate an account
+  without deleting its history.
+- **patients / doctors / technicians** — profile tables, each **1:1** with
+  users (`user_id` unique). Admin has no profile table; admin is just a role.
+- **exam_catalog** — the 11 exams we offer, each with **price**, modality,
+  body part, duration, description and patient **preparation**.
+- **equipment** — 7 machines (2× CT, MRI, X-Ray, 2× Ultrasound,
+  Mammography). `usage_count` is a **derived attribute**: we count the
+  studies done on each machine instead of storing it.
+- **doctor_schedules** — each doctor's weekly working days and hours.
+- **appointments** — the centre: one patient + one doctor + one machine +
+  one exam + date + time + status (booked / completed / cancelled). The
+  price is reached through `exam_id`, never stored on the appointment.
+- **studies** — the actual performed scan, by a technician. **1:1 with
+  appointments** (`appointment_id` unique). Deliberately **no `patient_id`**
+  — the patient is reached through the appointment, as in our ER diagram.
+- **images** — uploaded scan files, many per study.
+- **reports** — the doctor's report, **1:1 with studies** (`study_id`
+  unique), draft first then final.
+- **ai_analyses** — AI assist record per study: classification, priority
+  (normal / abnormal / critical), key_findings, confidence. Assist only —
+  **never a diagnosis**.
+- **maintenance** — service history per machine (type, cost, next due date,
+  status scheduled / in_progress / done); it also *blocks bookings*.
+- **chat_sessions / chat_messages** — assistant chatbot history per user.
+- **contact_messages** — public contact form, admin inbox
+  (unread / read / resolved).
+
+## 3. The constraints we enforce (the strong part — emphasise these)
+
+1. **Doctor working hours** — a booking outside `doctor_schedules` is
+   rejected. SQL: a trigger. App: the same check before saving, and the UI
+   only offers generated 30-minute slots inside the hours.
 2. **No doctor double-booking** — `UNIQUE(doctor_id, appt_date, appt_time)`.
 3. **No equipment double-booking** — `UNIQUE(equipment_id, appt_date, appt_time)`.
-4. **1:1 study per appointment** and **1:1 report per study** — unique foreign keys.
-5. **Foreign keys everywhere** — you cannot book a doctor, machine or exam that
-   does not exist; a machine under maintenance cannot be booked; the machine
-   modality must match the exam (a CT exam needs a CT machine).
+4. **Cancelling frees the slot** — in SQL these are *partial* unique indexes
+   (`WHERE status <> 'cancelled'`), so a cancelled row stays as history but
+   no longer blocks the slot.
+5. **1:1 study per appointment** and **1:1 report per study** — unique FKs.
+6. **Machine rules** — only `active` machines can be booked; the machine
+   modality must match the exam (CT exam → CT machine); in-progress
+   maintenance blocks all bookings, scheduled maintenance blocks its date.
+7. **Foreign keys everywhere** — you cannot book a doctor/machine/exam that
+   does not exist, and the admin cannot delete an exam, machine or patient
+   that already has history (the delete is FK-blocked with a clear message).
 
-## 4. Demo script (about 5 minutes)
+`npm test` proves all of this: **98 automated checks** against the data
+layer, all passing.
 
-1. **Home page (visitor):** show the exam catalog with prices, doctors with working
-   hours, machines with usage counts. Send a contact message.
-2. **Patient `hana` / `patient123`:** book a CT Head with Dr. Sara on a Monday or
-   Wednesday between 09:00 and 13:00 — booking succeeds and shows **1,800 EGP**.
-3. **Show the rejections (this is the strong part):**
-   - Same doctor, same date, same time again → rejected (doctor double-booking).
-   - Same machine, same date, same time with the other doctor → rejected
-     (equipment double-booking).
-   - A Friday, or 15:00 → rejected (outside doctor working hours).
-4. **Technician `tech.karim` / `tech123`:** perform the study for that appointment,
-   upload a scan image. An AI assist record is created automatically.
-5. **Doctor `dr.sara` / `doctor123`:** see the study waiting, write findings and
-   impression, save the report.
-6. **Patient again:** the report is now visible under My Reports.
-7. **Admin `admin` / `admin123`:** statistics dashboard — patients, appointments,
-   revenue from exam prices, appointments by modality, rows per table (all 16),
-   equipment maintenance (add a record), AI analysis records, contact messages.
-8. **Assistant chat:** ask "How much is an MRI?" — answer is stored in
-   chat_sessions/chat_messages.
+---
 
-## 5. Questions they may ask, and short answers
+## 4. Full demo script (≈10–12 minutes)
 
-- *Why is there no patient_id in studies?* Because a study belongs to exactly one
-  appointment, and the appointment already knows the patient. Storing it twice would
-  create redundancy and update anomalies.
-- *How do you prevent double booking?* Two unique constraints — one on
-  (doctor, date, time), one on (equipment, date, time) — plus the working-hours check.
-- *Where does the price come from?* `exam_catalog.price`, reached through
-  `appointments.exam_id`. Change the catalog price and future bookings use it.
-- *Is usage_count stored?* No, it is derived: `COUNT(studies)` per equipment
-  (a view in SQL), so it can never disagree with the studies table.
-- *What does the AI do?* It stores an assist record (classification, priority,
-  confidence) to help the doctor prioritize. It never replaces the doctor's report.
-- *How are users and profiles related?* users is the supertype; patients, doctors and
-  technicians are 1:1 subtype profiles. Admin is only a role value.
-- *What database is it?* The schema is PostgreSQL (Supabase-ready, in
-  `supabase/migrations/`). The demo build carries the same schema and rules in a
-  seeded demo database so it runs anywhere; all data is sample data.
+Timings are cumulative. If time is short, do the starred ★ steps only
+(≈5 minutes): visitor catalog → patient booking + one rejection →
+technician perform → doctor report → admin dashboard.
 
-## 6. Demo accounts
+### Step 0 — Reset (0:00)
 
-Admin `admin/admin123` · Doctor `dr.sara/doctor123`, `dr.omar/doctor123` ·
-Technician `tech.karim/tech123`, `tech.nour/tech123` ·
-Patient `hana/patient123`, `youssef/patient123`, `mariam/patient123`.
-Demo-only credentials for seeded data.
+Click **Reset demo data** in the footer. Say: *"The demo ships with a seeded
+sample database — invented patients only — so it runs anywhere. Reset
+restores the original seed."*
+
+### Step 1 — Visitor: home, catalog search/filter, contact (0:30–2:00) ★
+
+1. On the **home page**, point at: hero photo (static file from
+   `public/images/`), the three radiologists with specializations and
+   working hours (Dr. Sara Mon/Wed 09:00–13:00 + Sat 10:00–12:00;
+   Dr. Omar Tue/Thu 10:00–14:00; Dr. Laila Sun/Tue 09:00–12:00), and the
+   machines with status — note **Ultrasound 1 is under maintenance** and
+   each machine shows its derived usage count.
+2. Open the **exam catalog**. Type `MRI` in search → MRI Brain 4,500 EGP,
+   MRI Lumbar Spine 4,200, MRI Knee 3,800. Clear it, filter modality =
+   **Mammography** → Screening Mammography 1,200 EGP. Open one exam and
+   read its **preparation** (e.g. CT Abdomen: *"Fast 6 hours. Tell staff
+   about contrast allergy…"*). Say: *"Prices and preparation live once, in
+   `exam_catalog`."*
+3. Scroll to the **contact form** and send a message:
+   name `Demo Visitor`, email `visitor@example.com`, subject
+   `MRI appointment question`, message `Do you have MRI slots on Thursdays?`
+   → success message. Say: *"This lands in `contact_messages`; the admin
+   will see it as unread in Step 6."*
+
+### Step 2 — Patient hana: book a slot, cancel, reschedule (2:00–4:30) ★
+
+1. **Sign in** as `hana` / `patient123`. Show her dashboard: a booked
+   **CT Head with Dr. Sara** on her next Mon/Wed at 09:00, completed visits,
+   and reports waiting.
+2. Open **Book Appointment**. Choose exam **CT Head without contrast**
+   (1,800 EGP), doctor **Dr. Sara Nabil**, machine **CT Scanner 1**, and
+   pick her next Monday/Wednesday. Point at the generated slots:
+   **09:00, 10:00 and 10:30 are disabled** (already booked, including the
+   40-minute MRI that overlaps 10:30 — overlap is by exam duration, not
+   just exact start time), the other slots are free. Say: *"Slots are generated
+   from `doctor_schedules`; booked doctor/machine slots are marked
+   unavailable, so a double booking cannot even be selected — and the data
+   layer and SQL reject it anyway if attempted."*
+3. Book **11:00**, reason `Follow-up headache`. Confirm the success message
+   shows the **1,800 EGP** price from the catalog.
+4. **Show the rejections:** the busy slots above cannot even be selected,
+   and picking a **Friday** shows "Dr. Sara does not work on Fridays" with
+   her working days. Say: *"The UI prevents it, and the data layer + SQL
+   reject it anyway — `npm test` proves the rejection messages for double
+   booking, outside hours, past dates and modality mismatch."* State
+   constraints 1–3 from §3 here.
+5. In **My Appointments**, **reschedule** the new 11:00 booking to **11:30**
+   → succeeds (all rules re-checked). Then **cancel** it → status becomes
+   cancelled. Say: *"Cancelling frees the doctor and machine slot
+   immediately — in SQL that is exactly why the unique indexes are partial,
+   `WHERE status <> 'cancelled'`."* (Optionally re-book 11:30 to prove it.)
+6. Open **My Reports**: one **final** chest X-ray report (normal) is ready;
+   her pelvic ultrasound study still shows as waiting (its report is a
+   draft). Open the final report and click **Print** to show the clean
+   print view (header/footer/buttons hidden). Close the print dialog.
+7. Optional, 20 seconds: open her **profile** — allergies, emergency
+   contact, blood type are editable; password change asks for the current
+   password first.
+
+### Step 3 — Patient chat (4:30–5:00)
+
+Open the **Assistant** and ask, one at a time:
+
+- `How much is MRI Brain?` → *"MRI Brain costs 4,500 EGP…"* (read live from
+  `exam_catalog`).
+- `When does Dr. Sara work?` → Monday/Wednesday/Saturday hours (from
+  `doctor_schedules`).
+- `Is my report ready?` → 1 final report ready, 1 study still waiting
+  (from her own `studies`/`reports`).
+
+Say: *"Rule-based, but answers come from the live tables, and both sides of
+the conversation are stored in `chat_sessions`/`chat_messages`. It gives
+information only — never a diagnosis."*
+
+### Step 4 — Technician: perform + multi-upload (5:00–6:30) ★
+
+1. Sign out, sign in as `tech.karim` / `tech123`.
+2. Show the **worklist** of booked appointments. Pick **Hana's CT Head**
+   (Dr. Sara, 09:00 on her working day) and click **Perform study**.
+   (For the demo we perform the booked appointment now; in production the
+   technician performs it when the patient arrives.)
+3. **Upload two images** (the prepared PNG/JPG, twice or two files) →
+   the study is created, the appointment flips to **completed**, the images
+   are stored under the study, and an **AI assist record** appears with a
+   priority badge. Say: *"One study per appointment is enforced — trying to
+   perform it again is rejected. The AI record only prioritises; the doctor
+   decides."*
+4. Point at a performed study's image thumbnails to show uploads preview.
+
+### Step 5 — Doctor: critical-first queue, write + finalize, schedule (6:30–8:30) ★
+
+1. Sign out, sign in as `dr.sara` / `doctor123`.
+2. Show **her assigned reporting queue** (only studies from her own
+   appointments — other doctors cannot report them), ordered
+   **critical-first**: the seeded **MRI Brain (Mariam, critical)** is at
+   the top, then the study just performed in Step 4. Point at the AI priority
+   badge, classification and confidence on each card. Say: *"This ordering
+   is `ai_analyses.priority`; it helps the doctor triage, it does not
+   diagnose."*
+3. Open the study you just performed (or the critical MRI Brain), view the
+   uploaded image(s), and write the report:
+   findings `Brain parenchyma appears normal. No focal lesion. Ventricles
+   normal in size.` impression `No acute intracranial finding.`
+   Save as **draft** first, show it stays in the queue, then **finalize** →
+   it leaves the queue and the study becomes `reported`. Say: *"One report
+   per study — a second report is rejected; you edit the existing one.
+   Draft → final is the `reports.status` workflow; patients only see final."*
+4. Show **My Schedule**: Mon/Wed 09:00–13:00, Sat 10:00–12:00. Add
+   **Friday 09:00–12:00** → succeeds; try adding Friday again → rejected
+   (*already scheduled* — `UNIQUE(doctor_id, day_of_week)`). Remove the
+   Friday row again so the seed stays clean.
+
+### Step 6 — Admin: charts, CRUD, users, inbox, database (8:30–11:00) ★
+
+1. Sign out, sign in as `admin` / `admin123`.
+2. **Dashboard:** walk the cards/charts — patients/doctors/technicians,
+   appointments, studies, final vs pending reports, **revenue** (sum of
+   catalog prices over non-cancelled appointments) and completed revenue,
+   appointments **by modality** and **by status**, revenue by modality,
+   **AI priority mix**, **equipment usage** (derived counts), **bookings
+   trend**, maintenance cost, unread contacts. Say: *"Everything is
+   computed live from the tables — book or cancel something and these
+   numbers move. Nothing is hard-coded."*
+3. **Exam catalog CRUD:** add a new exam (e.g. `CT Sinus`, CT, Sinus,
+   1,500 EGP, 15 min) → it appears in the visitor catalog and the chatbot
+   can quote it. Edit its price to 1,600. Then try to **delete CT Head**
+   → FK-blocked (*appointments already use this exam*). Delete your new
+   CT Sinus → succeeds (unused).
+4. **Equipment + maintenance:** show Ultrasound 1 in `maintenance` status
+   with its in-progress corrective record. Add a **scheduled** maintenance
+   record for CT Scanner 1 on a near date and note bookings that day would
+   be blocked; or mark the Ultrasound 1 work **done** and watch the machine
+   flip back to `active` (then reset data afterwards). Try deleting
+   CT Scanner 1 → FK-blocked.
+5. **Users:** show the account list with roles and active flags. Note
+   **tarek is deactivated** — he cannot log in. Deactivate and reactivate a
+   sample patient; try deleting `admin` or `hana` → refused (*demo accounts
+   cannot be deleted — deactivate instead*).
+6. **Contact inbox:** the message you sent as a visitor in Step 1 is there
+   as **unread**; mark it **read**, then **resolved**.
+7. **Database view:** all **16 tables** with live row counts — walk the list
+   against the Phase 1 ER diagram (users 13, patients 6, doctors 3,
+   technicians 3, equipment 7, appointments 14+, studies 7+, images 9+,
+   reports 5+, contact_messages 4+, ai_analyses 7+, chat_sessions 2+,
+   chat_messages 2+, maintenance 5+, exam_catalog 11, doctor_schedules 7 —
+   counts grow as you demo). Say: *"This is the Phase 1 design, running."*
+8. Finish with **Reset demo data** so the next discussion starts clean.
+
+### Closing line (11:00–12:00)
+
+*"Phase 1 designed 16 entities; Phase 2 implements all of them with the
+constraints enforced in the data layer and expressed identically in
+PostgreSQL (`supabase/migrations/0001_schema.sql`), 98 automated rule
+checks, role-based screens, uploads, statistics and a data-driven
+assistant. The demo database is seeded sample data in the browser so it
+runs anywhere; the SQL file is the production schema."*
+
+---
+
+## 5. Likely questions and short answers
+
+**Why is there no `patient_id` in `studies`?**
+Because a study belongs to exactly one appointment, and the appointment
+already knows the patient. Storing the patient again in studies would be
+redundancy: two places could disagree (update anomaly). We reach the patient
+by joining `studies → appointments → patients`, exactly as drawn in Phase 1.
+
+**How do you prevent double booking?**
+Two unique constraints — `(doctor_id, appt_date, appt_time)` and
+`(equipment_id, appt_date, appt_time)` — plus the working-hours check. The
+UI also only offers free generated slots, but the rule does not depend on
+the UI: the data layer rejects it, and in PostgreSQL the indexes reject it.
+
+**Why partial unique indexes instead of plain `UNIQUE`?**
+Because cancelling must free the slot. A plain unique constraint would keep
+blocking that doctor/machine/time forever, even though the appointment is
+cancelled. `WHERE status <> 'cancelled'` ignores cancelled history rows, so
+the slot can be rebooked while the cancelled row remains for records.
+
+**Is `usage_count` stored?**
+No — it is the derived attribute from our ER diagram (dashed oval). It is
+`COUNT(studies)` per machine: a view (`equipment_usage`) in SQL, a computed
+function in the app. Derived values are never stored, so they can never
+disagree with the studies table.
+
+**How does maintenance blocking work?**
+Three layers: a machine whose `status` is not `active` cannot be booked;
+`in_progress` maintenance blocks all bookings on that machine (and flips it
+to `maintenance` status); `scheduled` maintenance blocks bookings on that
+exact date only. Marking the work `done` reactivates the machine. In SQL
+this is the `trg_equipment_bookable` trigger; in the app it is the same
+check in `validateBooking`.
+
+**What does the AI do? Is it a real model?**
+Honestly: in this demo the AI analysis is an *assist record* generated
+deterministically when a study is performed — no real model reads the
+images, and we label it `DemoAssist v1 (record only)`. The design point is
+the schema and workflow: classification, priority, key findings and
+confidence stored per study, doctor queue ordered critical-first, doctor
+confirms or dismisses. It never diagnoses; the report is the decision.
+The chatbot is likewise rule-based, but its answers (prices, schedules,
+report readiness) are read from the live tables.
+
+**What database is it — is this really PostgreSQL/Supabase?**
+The schema is PostgreSQL, in `supabase/migrations/0001_schema.sql`, ready to
+run in the Supabase SQL editor: 16 tables, partial unique indexes, two
+booking triggers, the usage view. The deployed demo build carries the
+*identical* schema and rules in a seeded browser demo database
+(`localStorage`) so it can be demonstrated anywhere with sample data and no
+setup — we state this openly in the README rather than pretend a live
+backend is connected. Table names, column names and rules match one-to-one,
+so moving to live Supabase is wiring, not redesign.
+
+**How are users and profiles related? Why not one table per role?**
+`users` is the supertype (login, role, is_active); `patients`, `doctors`,
+`technicians` are 1:1 subtype profiles with their own attributes (allergies
+vs license number vs shift). One login mechanism, no duplicated credential
+columns, and admin needs no profile — it is only a role value. This is the
+Phase 1 ER design.
+
+**Where does the price come from? What if prices change?**
+`exam_catalog.price`, reached through `appointments.exam_id`. The booking
+screen, revenue statistics and chatbot all read the same row, so an admin
+price edit is a single-row update and everything stays consistent. We never
+store the price on the appointment (that would be redundancy) — the
+trade-off is that historical revenue reflects current catalog prices, which
+is acceptable for this scope; a billing system would snapshot the charged
+price on an invoice table.
+
+**Is the schema normalized?**
+Yes — designed to 3NF: every non-key attribute depends on the whole key of
+its table. Exam facts live in `exam_catalog`, not repeated per appointment;
+patient facts live in `patients`, reached via appointments; doctor hours
+live in `doctor_schedules`, not repeated per booking; `usage_count` is
+derived, not stored. The one deliberate repetition is none — even the
+chatbot reads prices from the catalog instead of copying them.
+
+**Why Tailwind and not Bootstrap?**
+The spec says "a framework *like* Bootstrap". Tailwind CSS is the equivalent
+responsive utility framework — breakpoints, grid/flex, mobile-first classes
+— and it is what the team knows best. Every screen is responsive on phone
+and desktop.
+
+**How do uploads work? Where are the files?**
+Technicians upload scan images in the browser; in the demo they are stored
+as data URLs in `images.data_url` and previewed immediately, with
+`file_path`/`file_format` recorded. Static department photos are served
+from `public/images/`. In production the files would go to object storage
+(Supabase Storage) referenced by `file_path`, and `data_url` would stay
+NULL — the column exists precisely to mark that demo/production boundary.
+
+**What stops a patient from seeing another patient's reports?**
+Screens only ever query the signed-in patient's own appointments/studies/
+reports (patient identity comes from the session profile, not from a typed
+ID). Honestly, in the demo this is application-level filtering over sample
+data; production enforcement would be Supabase Auth + Row Level Security
+policies per role, which the schema is shaped for.
+
+**What happens if two patients book the same slot at the same moment?**
+In the demo there is one browser database, so requests are sequential and
+the second is rejected. In PostgreSQL the partial unique indexes make the
+database itself the arbiter: one insert succeeds, the other gets a unique
+violation — no race condition can create a double booking.
+
+**Why 30-minute slots when exams have different durations?**
+Slots are generated uniformly from doctor hours for simplicity and
+predictability; `duration_min` is stored and shown to the patient. Making
+slot length exam-dependent is listed as future work in the README.
+
+**Can the admin delete anything?**
+Only rows with no history: an unused exam/machine, or a new patient with no
+appointments. Anything referenced by appointments/studies is FK-blocked
+with an explanatory message — edit it or deactivate it instead. Core demo
+accounts are additionally protected so a discussion cannot break itself.
+
+**How did you test it?**
+`npm test` — 98 automated checks against the data layer covering booking
+rules, slots, cancel/reschedule, auth/profile, admin CRUD with FK blocks,
+chatbot live answers, maintenance blocking, uploads, report finalization,
+schedules, statistics and queue ordering. Each group starts from a fresh
+seed, and seed dates are relative to today, so it passes any day.
+
+## 6. Troubleshooting during the demo
+
+| Problem | Fix |
+|---|---|
+| Numbers/accounts don't match this script | Click **Reset demo data** in the footer — someone (maybe you, rehearsing) changed the seed. |
+| A booking you expect to succeed is rejected | Check the day: Dr. Sara Mon/Wed/Sat, Dr. Omar Tue/Thu, Dr. Laila Sun/Tue; times must be inside their hours; the machine must match the exam modality and be `active` (Ultrasound 1 is under maintenance in the seed — use Ultrasound 2). |
+| Login fails for a demo account | Reset demo data (a password may have been changed or the account deactivated while rehearsing). `tarek` failing is *correct* — he is the deactivated example. |
+| Report not visible to the patient | It is probably still a **draft** — finalize it as the doctor; patients only see final reports. |
+| Study cannot be performed | That appointment already has a study (1:1), or it is cancelled. Pick a different booked appointment. |
+| Page looks stale after a change | Hard-refresh (Ctrl/Cmd+Shift+R). Demo data persists per browser; a different browser/incognito window starts from a fresh seed. |
+| No internet in the room | Run locally: `npm install && npm run dev`, then open the printed URL. Everything, including the demo database, works offline. |
+
+## 7. Demo accounts (quick reference)
+
+Admin `admin/admin123` ·
+Doctors `dr.sara`, `dr.omar`, `dr.laila` / `doctor123` ·
+Technicians `tech.karim`, `tech.nour`, `tech.mina` / `tech123` ·
+Patients `hana`, `youssef`, `mariam`, `karim.patient`, `salma` / `patient123` ·
+`tarek/patient123` is deactivated on purpose.
+Demo-only credentials for seeded sample data.

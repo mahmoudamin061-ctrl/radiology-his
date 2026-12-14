@@ -1,0 +1,1167 @@
+// ============================================================================
+// Admin dashboard — SBES150 Radiology HIS (Phase 2)
+// ----------------------------------------------------------------------------
+// Department management in eight tabs: Overview (live statistics + SVG/CSS
+// charts), Appointments, Studies & Reports, Exams CRUD, Equipment &
+// Maintenance CRUD, Users, Contact Inbox, and a Database browser over the 16
+// Phase 1 tables with schema summaries and a demo reset. Every number is
+// computed live from the tables via computeStats(db); every mutation goes
+// through core.js inside ctx.update(...) so foreign-key and demo-account
+// protections are enforced and their errors are shown, never swallowed.
+// ============================================================================
+import { useMemo, useState } from 'react'
+import {
+  TABLES, MODALITIES, today, computeStats, usageCount, aiOfStudy, reportOfStudy,
+  patientOfAppointment, examOf, profileOf, cancelAppointment, saveExam, deleteExam,
+  saveEquipment, deleteEquipment, setUserActive, deleteUser, addMaintenance,
+  setMaintenanceStatus, setContactStatus, DEMO_USERNAMES, createStaff,
+} from '../lib/core'
+import {
+  Card, Field, inputCls, btnCls, btnGhost, btnDanger, Empty, Badge, StatCard,
+  Table, money, fmtDate, nameOf, ApptTable, PriorityBadge, StatusBadge, Modal,
+} from '../components/ui'
+
+type Ctx = {
+  db: any
+  update: (fn: (draft: any) => any) => any
+  flash: (msg: string, kind?: 'success' | 'error') => void
+  go: (view: string) => void
+  user: any
+  profile: any
+  resetDemo?: () => void
+}
+
+const apptOfStudy = (db: any, study: any) =>
+  db.appointments.find((a: any) => a.appointment_id === study?.appointment_id)
+
+// ---------------------------------------------------------------------------
+// Charts — plain CSS bars and one SVG trend, all fed by live table data
+// ---------------------------------------------------------------------------
+
+/** Vertical bar chart from [label, value] pairs (values may be money). */
+function BarChart({ data, format = (v: number) => String(v), color = 'bg-teal-500' }: {
+  data: [string, number][]
+  format?: (v: number) => string
+  color?: string
+}) {
+  const max = Math.max(1, ...data.map(([, v]) => v))
+  if (!data.length) return <p className="text-sm text-slate-500">No data yet.</p>
+  return (
+    <div className="flex h-44 items-end gap-3 pt-2">
+      {data.map(([label, value]) => (
+        <div key={label} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+          <span className="text-xs font-semibold text-[#0e1f38]">{format(value)}</span>
+          <div className={`w-full max-w-14 rounded-t ${color}`}
+            style={{ height: `${Math.max(4, Math.round((value / max) * 120))}px` }}
+            title={`${label}: ${format(value)}`} />
+          <span className="w-full truncate text-center text-xs text-slate-500" title={label}>
+            {label}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Horizontal bars — better for long labels such as machine names. */
+function HBarChart({ data, color = 'bg-[#14304f]' }: { data: [string, number][]; color?: string }) {
+  const max = Math.max(1, ...data.map(([, v]) => v))
+  if (!data.length) return <p className="text-sm text-slate-500">No data yet.</p>
+  return (
+    <div className="space-y-2">
+      {data.map(([label, value]) => (
+        <div key={label} className="flex items-center gap-3 text-sm">
+          <span className="w-36 shrink-0 truncate text-slate-600" title={label}>{label}</span>
+          <div className="h-4 flex-1 overflow-hidden rounded bg-slate-100">
+            <div className={`h-full rounded ${color}`}
+              style={{ width: `${Math.round((value / max) * 100)}%` }} />
+          </div>
+          <span className="w-8 shrink-0 text-right font-semibold text-[#0e1f38]">{value}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** AI priority distribution with the normal/abnormal/critical colour code. */
+function AiPriorityChart({ counts }: { counts: Record<string, number> }) {
+  const rows: [string, string][] = [
+    ['normal', 'bg-teal-500'], ['abnormal', 'bg-amber-500'], ['critical', 'bg-red-500'],
+  ]
+  const max = Math.max(1, ...rows.map(([k]) => counts[k] ?? 0))
+  return (
+    <div className="flex h-44 items-end gap-3 pt-2">
+      {rows.map(([label, color]) => {
+        const value = counts[label] ?? 0
+        return (
+          <div key={label} className="flex flex-1 flex-col items-center gap-1">
+            <span className="text-xs font-semibold text-[#0e1f38]">{value}</span>
+            <div className={`w-full max-w-14 rounded-t ${color}`}
+              style={{ height: `${Math.max(4, Math.round((value / max) * 120))}px` }}
+              title={`${label}: ${value}`} />
+            <span className="text-xs capitalize text-slate-500">{label}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Bookings-per-date trend as an SVG bar chart with date labels. */
+function TrendChart({ trend }: { trend: { date: string; count: number }[] }) {
+  if (!trend.length) return <p className="text-sm text-slate-500">No appointments yet.</p>
+  const width = 640
+  const height = 180
+  const pad = 28
+  const max = Math.max(1, ...trend.map(p => p.count))
+  const step = (width - pad * 2) / trend.length
+  const barW = Math.min(36, step * 0.65)
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img"
+      aria-label="Appointments per date">
+      <line x1={pad} y1={height - 34} x2={width - pad} y2={height - 34} stroke="#cbd5e1" />
+      {trend.map((p, i) => {
+        const h = Math.max(3, ((height - 70) * p.count) / max)
+        const x = pad + i * step + (step - barW) / 2
+        const y = height - 34 - h
+        return (
+          <g key={p.date}>
+            <rect x={x} y={y} width={barW} height={h} rx={3} fill="#0d9488">
+              <title>{`${fmtDate(p.date)}: ${p.count} appointment(s)`}</title>
+            </rect>
+            <text x={x + barW / 2} y={y - 5} textAnchor="middle" fontSize="11"
+              fontWeight="600" fill="#0e1f38">{p.count}</text>
+            <text x={x + barW / 2} y={height - 18} textAnchor="middle" fontSize="10" fill="#64748b">
+              {p.date.slice(5)}
+            </text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Phase 1 schema summaries for the Database tab (PK / FK / UNIQUE / derived)
+// ---------------------------------------------------------------------------
+const SCHEMA: Record<string, string> = {
+  users: 'PK user_id · UNIQUE username, email · role CHECK (admin/doctor/technician/patient) · is_active flag',
+  patients: 'PK patient_id · FK user_id → users (1:1 profile) · demographics, blood type, allergies, emergency contact',
+  doctors: 'PK doctor_id · FK user_id → users (1:1 profile) · specialization, licence number, bio',
+  technicians: 'PK technician_id · FK user_id → users (1:1 profile) · shift, certification',
+  equipment: 'PK equipment_id · modality, manufacturer/model, room, status (active/maintenance/retired) · usage_count is DERIVED = COUNT(studies)',
+  appointments: 'PK appointment_id · FK patient_id, doctor_id, equipment_id, exam_id · UNIQUE(doctor_id, appt_date, appt_time) · UNIQUE(equipment_id, appt_date, appt_time) · must fall inside doctor_schedules hours',
+  studies: 'PK study_id · FK appointment_id UNIQUE (1:1 with appointment) · FK equipment_id, technician_id · body part, date, status',
+  images: 'PK image_id · FK study_id (many images per study) · file path/format, uploaded_at',
+  reports: 'PK report_id · FK study_id UNIQUE (1:1 with study) · FK doctor_id · findings, impression, status draft/final',
+  contact_messages: 'PK message_id · sender name/email, subject, message · status unread/read/resolved',
+  ai_analyses: 'PK analysis_id · FK study_id (1:1 assist record) · classification, priority normal/abnormal/critical, key findings, confidence',
+  chat_sessions: 'PK session_id · FK user_id · topic, started_at (one user, many sessions)',
+  chat_messages: 'PK message_id · FK session_id · sender user/assistant, message text, sent_at',
+  maintenance: 'PK maintenance_id · FK equipment_id · type, cost, next due date, status scheduled/in_progress/done (in-progress blocks booking)',
+  exam_catalog: 'PK exam_id · exam name, modality, body part, price, duration, description, preparation',
+  doctor_schedules: 'PK schedule_id · FK doctor_id · UNIQUE(doctor_id, day_of_week) · start/end working hours',
+}
+
+/** Columns never shown in the generic table preview. */
+const HIDDEN_COLUMNS = ['password', 'data_url']
+
+/** Next-step buttons for a maintenance record (scheduled → in progress → done). */
+function MaintenanceActions({ ctx, row }: { ctx: Ctx; row: any }) {
+  const set = (status: string, label: string) => {
+    const res = ctx.update((draft: any) => setMaintenanceStatus(draft, row.maintenance_id, status))
+    if (!res?.ok) ctx.flash(res?.error ?? 'Could not update maintenance.', 'error')
+    else ctx.flash(`Maintenance #${row.maintenance_id} ${label}.`)
+  }
+  return (
+    <span className="flex flex-wrap gap-1">
+      {row.status === 'scheduled' && (
+        <button className={btnGhost} onClick={() => set('in_progress', 'started — machine blocks booking')}>
+          Start work
+        </button>
+      )}
+      {row.status === 'in_progress' && (
+        <button className={btnCls} onClick={() => set('done', 'finished — machine active again')}>
+          Mark done
+        </button>
+      )}
+      {row.status === 'done' && <span className="text-sm text-slate-400">closed</span>}
+    </span>
+  )
+}
+
+/** Add-maintenance form (same rules as the technician screen). */
+function MaintenanceForm({ ctx }: { ctx: Ctx }) {
+  const { db } = ctx
+  const [equipmentId, setEquipmentId] = useState(String(db.equipment[0]?.equipment_id ?? ''))
+  const [type, setType] = useState('Preventive')
+  const [date, setDate] = useState(today())
+  const [nextDue, setNextDue] = useState('')
+  const [cost, setCost] = useState('')
+  const [description, setDescription] = useState('')
+  const [status, setStatus] = useState('scheduled')
+  const [error, setError] = useState('')
+
+  const submit = () => {
+    if (!equipmentId) { setError('Choose a machine.'); return }
+    if (!description.trim()) { setError('Describe the maintenance work.'); return }
+    if (cost && Number(cost) < 0) { setError('Cost cannot be negative.'); return }
+    const res = ctx.update((draft: any) => addMaintenance(draft, {
+      equipment_id: Number(equipmentId), type, maintenance_date: date || today(),
+      next_due_date: nextDue, cost: Number(cost) || 0,
+      description: description.trim(), status,
+    }))
+    if (!res?.ok) {
+      setError(res?.error ?? 'Could not add the maintenance record.')
+      ctx.flash(res?.error ?? 'Could not add the maintenance record.', 'error')
+      return
+    }
+    setError('')
+    setDescription('')
+    setCost('')
+    ctx.flash(status === 'in_progress'
+      ? 'Maintenance logged and started — the machine is now blocked for booking.'
+      : 'Maintenance record added.')
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Machine">
+          <select className={inputCls} value={equipmentId} onChange={e => setEquipmentId(e.target.value)}>
+            {db.equipment.map((e: any) => (
+              <option key={e.equipment_id} value={e.equipment_id}>
+                {e.name} ({e.modality_type}, {e.room_no})
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Type">
+          <select className={inputCls} value={type} onChange={e => setType(e.target.value)}>
+            <option>Preventive</option>
+            <option>Corrective</option>
+            <option>Calibration</option>
+            <option>Safety check</option>
+          </select>
+        </Field>
+        <Field label="Maintenance date">
+          <input type="date" className={inputCls} value={date} onChange={e => setDate(e.target.value)} />
+        </Field>
+        <Field label="Next due date">
+          <input type="date" className={inputCls} value={nextDue} onChange={e => setNextDue(e.target.value)} />
+        </Field>
+        <Field label="Cost (EGP)">
+          <input type="number" min="0" className={inputCls} value={cost}
+            onChange={e => setCost(e.target.value)} placeholder="0" />
+        </Field>
+        <Field label="Status" hint="In-progress work blocks booking on that machine">
+          <select className={inputCls} value={status} onChange={e => setStatus(e.target.value)}>
+            <option value="scheduled">Scheduled</option>
+            <option value="in_progress">In progress (blocks booking)</option>
+            <option value="done">Done</option>
+          </select>
+        </Field>
+      </div>
+      <Field label="Description">
+        <textarea className={inputCls} rows={2} value={description}
+          onChange={e => setDescription(e.target.value)}
+          placeholder="What work is being done on the machine?" />
+      </Field>
+      {error && <p className="text-sm font-medium text-red-600">{error}</p>}
+      <button className={btnCls} onClick={submit}>Add maintenance record</button>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Main admin dashboard
+// ---------------------------------------------------------------------------
+const TABS = [
+  'Overview', 'Appointments', 'Studies & Reports', 'Exams',
+  'Equipment & Maintenance', 'Users', 'Contact Inbox', 'Database',
+] as const
+
+const blankExam = {
+  exam_id: null as number | null, exam_name: '', modality_type: 'CT', body_part: '',
+  price: '', duration_min: '20', description: '', preparation: '',
+}
+const blankEquipment = {
+  equipment_id: null as number | null, name: '', modality_type: 'CT', manufacturer: '',
+  model: '', room_no: '', status: 'active', installed_year: String(new Date().getFullYear()),
+}
+
+export function AdminDash({ ctx }: { ctx: Ctx }) {
+  const { db } = ctx
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Overview')
+  // Appointments tab
+  const [apptSearch, setApptSearch] = useState('')
+  const [apptStatus, setApptStatus] = useState('all')
+  const [apptModality, setApptModality] = useState('all')
+  // Studies & reports tab
+  const [studySearch, setStudySearch] = useState('')
+  const [viewReportId, setViewReportId] = useState<number | null>(null)
+  // Exams tab
+  const [examForm, setExamForm] = useState({ ...blankExam })
+  const [examSearch, setExamSearch] = useState('')
+  const [examError, setExamError] = useState('')
+  // Equipment tab
+  const [eqForm, setEqForm] = useState({ ...blankEquipment })
+  const [eqError, setEqError] = useState('')
+  // Users tab
+  const [roleFilter, setRoleFilter] = useState('all')
+  const [userSearch, setUserSearch] = useState('')
+  const [staffForm, setStaffForm] = useState({ role: 'doctor', full_name: '', username: '', email: '', password: '', specialization: '', shift: 'Morning', phone: '', license_no: '' })
+  const [staffError, setStaffError] = useState('')
+  const submitStaff = () => {
+    const res = ctx.update((draft: any) => createStaff(draft, staffForm))
+    if (!res?.ok) { setStaffError(res?.error ?? 'Could not create the staff account.'); return }
+    setStaffError('')
+    setStaffForm({ role: 'doctor', full_name: '', username: '', email: '', password: '', specialization: '', shift: 'Morning', phone: '', license_no: '' })
+    ctx.flash(`Staff account created: ${res.user.username} (${res.user.role}). They can sign in now.`)
+  }
+  // Inbox tab
+  const [inboxFilter, setInboxFilter] = useState('all')
+  // Database tab
+  const [previewTable, setPreviewTable] = useState<string | null>(null)
+
+  const stats = useMemo(() => computeStats(db), [db])
+  const sortedAppts = useMemo(
+    () => [...db.appointments]
+      .sort((a: any, b: any) => (b.appt_date + b.appt_time).localeCompare(a.appt_date + a.appt_time)),
+    [db],
+  )
+  const pendingList = useMemo(
+    () => db.studies.filter((s: any) => {
+      const r = reportOfStudy(db, s.study_id)
+      return !r || r.status !== 'final'
+    }),
+    [db],
+  )
+  const unread = db.contact_messages.filter((m: any) => m.status === 'unread')
+
+  const filteredAppts = sortedAppts.filter((a: any) => {
+    if (apptStatus !== 'all' && a.status !== apptStatus) return false
+    if (apptModality !== 'all' && examOf(db, a)?.modality_type !== apptModality) return false
+    const q = apptSearch.trim().toLowerCase()
+    if (!q) return true
+    const hay = [
+      patientOfAppointment(db, a)?.full_name ?? '',
+      nameOf(db, 'doctors', 'doctor_id', a.doctor_id),
+      examOf(db, a)?.exam_name ?? '',
+    ].join(' ').toLowerCase()
+    return hay.includes(q)
+  })
+
+  const cancelAppt = (appt: any) => {
+    const patient = patientOfAppointment(db, appt)?.full_name ?? 'the patient'
+    if (!window.confirm(`Cancel the ${fmtDate(appt.appt_date)} ${appt.appt_time} appointment for ${patient}? The doctor and machine slot will be freed.`)) return
+    const res = ctx.update((draft: any) => cancelAppointment(draft, appt.appointment_id))
+    if (!res?.ok) ctx.flash(res?.error ?? 'Could not cancel the appointment.', 'error')
+    else ctx.flash(`Appointment #${appt.appointment_id} cancelled — slot freed.`)
+  }
+
+  const filteredStudies = db.studies
+    .filter((s: any) => {
+      const q = studySearch.trim().toLowerCase()
+      if (!q) return true
+      const a = apptOfStudy(db, s)
+      const hay = [
+        a ? patientOfAppointment(db, a)?.full_name ?? '' : '',
+        a ? examOf(db, a)?.exam_name ?? '' : '',
+        s.body_part, s.status,
+      ].join(' ').toLowerCase()
+      return hay.includes(q)
+    })
+    .sort((a: any, b: any) => b.study_date.localeCompare(a.study_date))
+  const filteredReports = db.reports
+    .filter((r: any) => {
+      const q = studySearch.trim().toLowerCase()
+      if (!q) return true
+      const study = db.studies.find((s: any) => s.study_id === r.study_id)
+      const a = study ? apptOfStudy(db, study) : undefined
+      const hay = [
+        a ? patientOfAppointment(db, a)?.full_name ?? '' : '',
+        nameOf(db, 'doctors', 'doctor_id', r.doctor_id),
+        r.status, r.impression,
+      ].join(' ').toLowerCase()
+      return hay.includes(q)
+    })
+    .sort((a: any, b: any) => b.report_date.localeCompare(a.report_date))
+  const viewReport = db.reports.find((r: any) => r.report_id === viewReportId)
+
+  // ---- Exams CRUD ---------------------------------------------------------
+  const submitExam = () => {
+    if (!examForm.exam_name.trim()) { setExamError('Exam name is required.'); return }
+    if (examForm.price === '' || Number(examForm.price) < 0) {
+      setExamError('Price must be 0 EGP or more.')
+      return
+    }
+    const res = ctx.update((draft: any) => saveExam(draft, {
+      ...examForm, price: Number(examForm.price),
+      duration_min: Number(examForm.duration_min) || 15,
+    }))
+    if (!res?.ok) {
+      setExamError(res?.error ?? 'Could not save the exam.')
+      ctx.flash(res?.error ?? 'Could not save the exam.', 'error')
+      return
+    }
+    setExamError('')
+    setExamForm({ ...blankExam })
+    ctx.flash(examForm.exam_id
+      ? `Exam "${res.exam.exam_name}" updated — patients now see the new details and price.`
+      : `Exam "${res.exam.exam_name}" added to the catalog.`)
+  }
+  const removeExam = (exam: any) => {
+    if (!window.confirm(`Delete "${exam.exam_name}" from the exam catalog?`)) return
+    const res = ctx.update((draft: any) => deleteExam(draft, exam.exam_id))
+    if (!res?.ok) ctx.flash(res?.error ?? 'Could not delete the exam.', 'error')
+    else ctx.flash(`Exam "${exam.exam_name}" deleted.`)
+  }
+  const shownExams = db.exam_catalog.filter((x: any) => {
+    const q = examSearch.trim().toLowerCase()
+    return !q || x.exam_name.toLowerCase().includes(q) ||
+      x.modality_type.toLowerCase().includes(q) || x.body_part.toLowerCase().includes(q)
+  })
+
+  // ---- Equipment CRUD -----------------------------------------------------
+  const submitEquipment = () => {
+    if (!eqForm.name.trim()) { setEqError('Machine name is required.'); return }
+    const res = ctx.update((draft: any) => saveEquipment(draft, {
+      ...eqForm, installed_year: Number(eqForm.installed_year) || new Date().getFullYear(),
+    }))
+    if (!res?.ok) {
+      setEqError(res?.error ?? 'Could not save the equipment.')
+      ctx.flash(res?.error ?? 'Could not save the equipment.', 'error')
+      return
+    }
+    setEqError('')
+    setEqForm({ ...blankEquipment })
+    ctx.flash(eqForm.equipment_id
+      ? `${res.equipment.name} updated.`
+      : `${res.equipment.name} added to the fleet.`)
+  }
+  const removeEquipment = (eq: any) => {
+    if (!window.confirm(`Delete ${eq.name} from the equipment list?`)) return
+    const res = ctx.update((draft: any) => deleteEquipment(draft, eq.equipment_id))
+    if (!res?.ok) ctx.flash(res?.error ?? 'Could not delete the equipment.', 'error')
+    else ctx.flash(`${eq.name} deleted.`)
+  }
+
+  // ---- Users --------------------------------------------------------------
+  const shownUsers = db.users.filter((u: any) => {
+    if (roleFilter !== 'all' && u.role !== roleFilter) return false
+    const q = userSearch.trim().toLowerCase()
+    if (!q) return true
+    const profileName = profileOf(db, u)?.full_name ?? ''
+    return u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) ||
+      profileName.toLowerCase().includes(q)
+  })
+  const toggleUser = (u: any) => {
+    const next = u.is_active === false
+    const res = ctx.update((draft: any) => setUserActive(draft, u.user_id, next))
+    if (!res?.ok) ctx.flash(res?.error ?? 'Could not change the account state.', 'error')
+    else ctx.flash(next
+      ? `Account ${u.username} reactivated — they can sign in again.`
+      : `Account ${u.username} deactivated — sign-in is now blocked.`)
+  }
+  const removeUser = (u: any) => {
+    if (!window.confirm(`Delete account ${u.username} (${u.role})? This cannot be undone.`)) return
+    const res = ctx.update((draft: any) => deleteUser(draft, u.user_id))
+    if (!res?.ok) ctx.flash(res?.error ?? 'Could not delete the account.', 'error')
+    else ctx.flash(`Account ${u.username} deleted.`)
+  }
+
+  // ---- Contact inbox ------------------------------------------------------
+  const shownMessages = [...db.contact_messages]
+    .filter((m: any) => inboxFilter === 'all' || m.status === inboxFilter)
+    .sort((a: any, b: any) => b.sent_at.localeCompare(a.sent_at))
+  const setMessage = (m: any, status: string, label: string) => {
+    const res = ctx.update((draft: any) => setContactStatus(draft, m.message_id, status))
+    if (!res?.ok) ctx.flash(res?.error ?? 'Could not update the message.', 'error')
+    else ctx.flash(`Message from ${m.sender_name} marked ${label}.`)
+  }
+
+  // ---- Database reset -----------------------------------------------------
+  const resetDemo = () => {
+    if (!window.confirm('Reset ALL demo data back to the original seed? Every booking, study, report and edit made in this browser will be lost.')) return
+    if (ctx.resetDemo) {
+      ctx.resetDemo()
+      ctx.flash('Demo data reset to the original seed.')
+    } else {
+      localStorage.removeItem('radhis-db-v2')
+      location.reload()
+    }
+  }
+
+  const tabBadges: Record<string, number> = {
+    'Studies & Reports': stats.pendingReports,
+    'Contact Inbox': stats.unreadContacts,
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card title="Department administration"
+        subtitle="Live numbers from the 16 Phase 1 tables — nothing here is hard-coded"
+        action={
+          <div className="flex gap-2">
+            <button className={btnGhost} onClick={() => ctx.go('exams')}>Public exam catalog</button>
+            <button className={btnGhost} onClick={() => ctx.go('equipment')}>Public equipment page</button>
+          </div>
+        }>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <StatCard label="Revenue (booked + completed)" value={money(stats.revenue)}
+            sub="cancelled appointments excluded" />
+          <StatCard label="Completed revenue" value={money(stats.completedRevenue)}
+            sub="performed visits only" />
+          <StatCard label="Pending reports" value={stats.pendingReports}
+            sub="studies awaiting a final report" />
+          <StatCard label="Unread contact messages" value={stats.unreadContacts}
+            sub="waiting in the inbox" />
+        </div>
+      </Card>
+
+      {/* Tab bar */}
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Admin sections">
+        {TABS.map(name => (
+          <button key={name} role="tab" aria-selected={tab === name}
+            onClick={() => setTab(name)}
+            className={tab === name
+              ? 'rounded-full bg-[#0e1f38] px-4 py-2 text-sm font-semibold text-white'
+              : 'rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-teal-500 hover:text-teal-700'}>
+            {name}
+            {!!tabBadges[name] && (
+              <span className="ml-2 rounded-full bg-red-500 px-2 py-0.5 text-xs font-bold text-white">
+                {tabBadges[name]}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* ------------------------------- Overview ------------------------------ */}
+      {tab === 'Overview' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <StatCard label="Patients" value={stats.patients} />
+            <StatCard label="Doctors" value={stats.doctors} />
+            <StatCard label="Technicians" value={stats.technicians} />
+            <StatCard label="Appointments" value={stats.appointments} />
+            <StatCard label="Studies" value={stats.studies} />
+            <StatCard label="Final reports" value={stats.finalReports}
+              sub={`of ${stats.reports} reports written`} />
+            <StatCard label="Open maintenance" value={stats.openMaintenance}
+              sub="scheduled or in progress" />
+            <StatCard label="Maintenance cost" value={money(stats.maintenanceCost)}
+              sub="all records, all machines" />
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card title="Appointments by status" subtitle="Booked, completed and cancelled visits">
+              <BarChart data={Object.entries(stats.byStatus) as [string, number][]} />
+            </Card>
+            <Card title="Appointments by modality" subtitle="Demand per imaging modality">
+              <BarChart data={Object.entries(stats.byModality) as [string, number][]}
+                color="bg-[#14304f]" />
+            </Card>
+            <Card title="Revenue by modality" subtitle="Booked + completed appointments, catalog prices">
+              <BarChart data={Object.entries(stats.revenueByModality) as [string, number][]}
+                format={v => money(v)} color="bg-emerald-500" />
+            </Card>
+            <Card title="AI priority distribution"
+              subtitle="Assist records only — normal, abnormal and critical flags">
+              <AiPriorityChart counts={stats.aiPriority} />
+            </Card>
+            <Card title="Equipment usage" subtitle="Derived usage_count: studies performed per machine">
+              <HBarChart data={stats.equipmentUsage.map((e: any) =>
+                [`${e.name} (${e.status})`, e.usage] as [string, number])} />
+            </Card>
+            <Card title="Bookings trend" subtitle="Appointments per date (month-day)">
+              <TrendChart trend={stats.bookingsTrend} />
+            </Card>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-3">
+            <Card title="Recent appointments" subtitle="Latest dates first"
+              action={<button className={btnGhost} onClick={() => setTab('Appointments')}>Manage</button>}>
+              {sortedAppts.length === 0
+                ? <Empty title="No appointments" text="Bookings will appear here." />
+                : <ApptTable db={db} appts={sortedAppts.slice(0, 5)} />}
+            </Card>
+            <Card title="Pending reports" subtitle="Studies without a final report"
+              action={<button className={btnGhost} onClick={() => setTab('Studies & Reports')}>View studies</button>}>
+              {pendingList.length === 0 ? (
+                <Empty title="All reported" text="Every study has a final report." />
+              ) : (
+                <div className="space-y-2 text-sm">
+                  {pendingList.slice(0, 5).map((s: any) => {
+                    const a = apptOfStudy(db, s)
+                    const ai = aiOfStudy(db, s.study_id)
+                    return (
+                      <div key={s.study_id} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 p-2">
+                        {ai && <PriorityBadge priority={ai.priority} />}
+                        <span className="font-medium text-[#0e1f38]">
+                          {a ? patientOfAppointment(db, a)?.full_name : 'Patient'}
+                        </span>
+                        <span className="text-slate-500">
+                          {a ? examOf(db, a)?.exam_name : ''} · {fmtDate(s.study_date)}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </Card>
+            <Card title="Unread contact messages" subtitle="From the public contact form"
+              action={<button className={btnGhost} onClick={() => setTab('Contact Inbox')}>Open inbox</button>}>
+              {unread.length === 0 ? (
+                <Empty title="Inbox zero" text="No unread messages right now." />
+              ) : (
+                <div className="space-y-2 text-sm">
+                  {unread.slice(0, 5).map((m: any) => (
+                    <div key={m.message_id} className="rounded-lg border border-slate-200 p-2">
+                      <p className="font-medium text-[#0e1f38]">{m.subject}</p>
+                      <p className="text-slate-500">{m.sender_name} · {fmtDate(m.sent_at)}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {/* ----------------------------- Appointments ---------------------------- */}
+      {tab === 'Appointments' && (
+        <Card title="All appointments" subtitle="Search patient, doctor or exam; cancel frees the slot">
+          <div className="mb-4 flex flex-wrap gap-3">
+            <input className={`${inputCls} max-w-xs`} value={apptSearch}
+              onChange={e => setApptSearch(e.target.value)}
+              placeholder="Search patient, doctor or exam…" aria-label="Search appointments" />
+            <select className={`${inputCls} max-w-[180px]`} value={apptStatus}
+              onChange={e => setApptStatus(e.target.value)} aria-label="Filter by status">
+              <option value="all">All statuses</option>
+              <option value="booked">Booked</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+            <select className={`${inputCls} max-w-[180px]`} value={apptModality}
+              onChange={e => setApptModality(e.target.value)} aria-label="Filter by modality">
+              <option value="all">All modalities</option>
+              {MODALITIES.map(m => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </div>
+          {filteredAppts.length === 0 ? (
+            <Empty title="No appointments match"
+              text="Try another search or filter."
+              action={<button className={btnGhost}
+                onClick={() => { setApptSearch(''); setApptStatus('all'); setApptModality('all') }}>
+                Reset filters</button>} />
+          ) : (
+            <ApptTable db={db} appts={filteredAppts}
+              actions={(appt: any) => appt.status === 'booked'
+                ? <button className={btnDanger} onClick={() => cancelAppt(appt)}>Cancel</button>
+                : <span className="text-sm text-slate-400">—</span>} />
+          )}
+        </Card>
+      )}
+
+      {/* --------------------------- Studies & reports ------------------------- */}
+      {tab === 'Studies & Reports' && (
+        <div className="space-y-6">
+          <Card title="Studies & reports"
+            subtitle="One search covers both tables — patient, exam, doctor or impression">
+            <input className={`${inputCls} max-w-md`} value={studySearch}
+              onChange={e => setStudySearch(e.target.value)}
+              placeholder="Search studies and reports…" aria-label="Search studies and reports" />
+          </Card>
+          <Card title={`Studies (${filteredStudies.length})`}
+            subtitle="Performed imaging, with AI priority and report state">
+            {filteredStudies.length === 0 ? (
+              <Empty title="No studies match" text="Try another search." />
+            ) : (
+              <Table
+                head={['Study', 'Patient', 'Exam', 'Machine', 'Technician', 'Date', 'Status', 'AI priority', 'Report']}
+                rows={filteredStudies.map((s: any) => {
+                  const a = apptOfStudy(db, s)
+                  const ai = aiOfStudy(db, s.study_id)
+                  const report = reportOfStudy(db, s.study_id)
+                  return [
+                    `#${s.study_id}`,
+                    a ? patientOfAppointment(db, a)?.full_name ?? '—' : '—',
+                    a ? examOf(db, a)?.exam_name ?? '—' : '—',
+                    nameOf(db, 'equipment', 'equipment_id', s.equipment_id),
+                    nameOf(db, 'technicians', 'technician_id', s.technician_id),
+                    fmtDate(s.study_date),
+                    <StatusBadge key="st" status={s.status} />,
+                    ai ? <PriorityBadge key="ai" priority={ai.priority} /> : '—',
+                    report ? report.status : 'awaiting',
+                  ]
+                })}
+              />
+            )}
+          </Card>
+          <Card title={`Reports (${filteredReports.length})`}
+            subtitle="Doctor reports — open one to read findings and impression">
+            {filteredReports.length === 0 ? (
+              <Empty title="No reports match" text="Try another search." />
+            ) : (
+              <Table
+                head={['Report', 'Patient', 'Doctor', 'Status', 'Date', '']}
+                rows={filteredReports.map((r: any) => {
+                  const study = db.studies.find((s: any) => s.study_id === r.study_id)
+                  const a = study ? apptOfStudy(db, study) : undefined
+                  return [
+                    `#${r.report_id}`,
+                    a ? patientOfAppointment(db, a)?.full_name ?? '—' : '—',
+                    nameOf(db, 'doctors', 'doctor_id', r.doctor_id),
+                    <Badge key="st" tone={r.status === 'final' ? 'green' : 'amber'}>{r.status}</Badge>,
+                    fmtDate(r.report_date),
+                    <button key="view" className={btnGhost} onClick={() => setViewReportId(r.report_id)}>
+                      View findings
+                    </button>,
+                  ]
+                })}
+              />
+            )}
+          </Card>
+        </div>
+      )}
+
+      {/* --------------------------------- Exams ------------------------------- */}
+      {tab === 'Exams' && (
+        <div className="space-y-6">
+          <Card title={examForm.exam_id ? `Edit exam #${examForm.exam_id}` : 'Add exam to catalog'}
+            subtitle="Patients book from this catalog — price and preparation show before they confirm">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="Exam name">
+                <input className={inputCls} value={examForm.exam_name}
+                  onChange={e => setExamForm({ ...examForm, exam_name: e.target.value })}
+                  placeholder="e.g. CT Head without contrast" />
+              </Field>
+              <Field label="Modality">
+                <select className={inputCls} value={examForm.modality_type}
+                  onChange={e => setExamForm({ ...examForm, modality_type: e.target.value })}>
+                  {MODALITIES.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </Field>
+              <Field label="Body part">
+                <input className={inputCls} value={examForm.body_part}
+                  onChange={e => setExamForm({ ...examForm, body_part: e.target.value })}
+                  placeholder="e.g. Head" />
+              </Field>
+              <Field label="Price (EGP)">
+                <input type="number" min="0" className={inputCls} value={examForm.price}
+                  onChange={e => setExamForm({ ...examForm, price: e.target.value })} placeholder="0" />
+              </Field>
+              <Field label="Duration (minutes)">
+                <input type="number" min="1" className={inputCls} value={examForm.duration_min}
+                  onChange={e => setExamForm({ ...examForm, duration_min: e.target.value })} />
+              </Field>
+              <Field label="Description">
+                <input className={inputCls} value={examForm.description}
+                  onChange={e => setExamForm({ ...examForm, description: e.target.value })}
+                  placeholder="What this exam assesses" />
+              </Field>
+            </div>
+            <div className="mt-3">
+              <Field label="Preparation instructions">
+                <textarea className={inputCls} rows={2} value={examForm.preparation}
+                  onChange={e => setExamForm({ ...examForm, preparation: e.target.value })}
+                  placeholder="Fasting, metal removal, bladder filling…" />
+              </Field>
+            </div>
+            {examError && <p className="mt-3 text-sm font-medium text-red-600">{examError}</p>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button className={btnCls} onClick={submitExam}>
+                {examForm.exam_id ? 'Save exam changes' : 'Add exam'}
+              </button>
+              {examForm.exam_id && (
+                <button className={btnGhost}
+                  onClick={() => { setExamForm({ ...blankExam }); setExamError('') }}>
+                  Cancel editing
+                </button>
+              )}
+            </div>
+          </Card>
+
+          <Card title={`Exam catalog (${shownExams.length})`}
+            subtitle="Deleting an exam that appointments already use is rejected by the foreign key">
+            <input className={`${inputCls} mb-4 max-w-xs`} value={examSearch}
+              onChange={e => setExamSearch(e.target.value)}
+              placeholder="Search exams…" aria-label="Search exams" />
+            {shownExams.length === 0 ? (
+              <Empty title="No exams match" text="Try another search, or add a new exam above." />
+            ) : (
+              <Table
+                head={['Exam', 'Modality', 'Body part', 'Price', 'Duration', 'Preparation', '']}
+                rows={shownExams.map((x: any) => [
+                  x.exam_name, x.modality_type, x.body_part, money(x.price),
+                  `${x.duration_min} min`, x.preparation,
+                  <span key="act" className="flex gap-1">
+                    <button className={btnGhost} onClick={() => {
+                      setExamForm({
+                        exam_id: x.exam_id, exam_name: x.exam_name,
+                        modality_type: x.modality_type, body_part: x.body_part,
+                        price: String(x.price), duration_min: String(x.duration_min),
+                        description: x.description, preparation: x.preparation,
+                      })
+                      setExamError('')
+                    }}>Edit</button>
+                    <button className={btnDanger} onClick={() => removeExam(x)}>Delete</button>
+                  </span>,
+                ])}
+              />
+            )}
+          </Card>
+        </div>
+      )}
+
+      {/* ------------------------- Equipment & maintenance --------------------- */}
+      {tab === 'Equipment & Maintenance' && (
+        <div className="space-y-6">
+          <Card title={eqForm.equipment_id ? `Edit machine #${eqForm.equipment_id}` : 'Add machine'}
+            subtitle="Only active machines whose modality matches the exam can be booked">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="Machine name">
+                <input className={inputCls} value={eqForm.name}
+                  onChange={e => setEqForm({ ...eqForm, name: e.target.value })}
+                  placeholder="e.g. CT Scanner 3" />
+              </Field>
+              <Field label="Modality">
+                <select className={inputCls} value={eqForm.modality_type}
+                  onChange={e => setEqForm({ ...eqForm, modality_type: e.target.value })}>
+                  {MODALITIES.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </Field>
+              <Field label="Status">
+                <select className={inputCls} value={eqForm.status}
+                  onChange={e => setEqForm({ ...eqForm, status: e.target.value })}>
+                  <option value="active">Active</option>
+                  <option value="maintenance">Maintenance (not bookable)</option>
+                  <option value="retired">Retired (not bookable)</option>
+                </select>
+              </Field>
+              <Field label="Manufacturer">
+                <input className={inputCls} value={eqForm.manufacturer}
+                  onChange={e => setEqForm({ ...eqForm, manufacturer: e.target.value })}
+                  placeholder="e.g. Siemens" />
+              </Field>
+              <Field label="Model">
+                <input className={inputCls} value={eqForm.model}
+                  onChange={e => setEqForm({ ...eqForm, model: e.target.value })}
+                  placeholder="e.g. SOMATOM go.Now" />
+              </Field>
+              <Field label="Room">
+                <input className={inputCls} value={eqForm.room_no}
+                  onChange={e => setEqForm({ ...eqForm, room_no: e.target.value })}
+                  placeholder="e.g. R-108" />
+              </Field>
+              <Field label="Installed year">
+                <input type="number" className={inputCls} value={eqForm.installed_year}
+                  onChange={e => setEqForm({ ...eqForm, installed_year: e.target.value })} />
+              </Field>
+            </div>
+            {eqError && <p className="mt-3 text-sm font-medium text-red-600">{eqError}</p>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button className={btnCls} onClick={submitEquipment}>
+                {eqForm.equipment_id ? 'Save machine changes' : 'Add machine'}
+              </button>
+              {eqForm.equipment_id && (
+                <button className={btnGhost}
+                  onClick={() => { setEqForm({ ...blankEquipment }); setEqError('') }}>
+                  Cancel editing
+                </button>
+              )}
+            </div>
+          </Card>
+
+          <Card title="Equipment fleet"
+            subtitle="Usage is the derived count of studies; machines in use cannot be deleted">
+            <Table
+              head={['Machine', 'Modality', 'Manufacturer / model', 'Room', 'Installed', 'Status', 'Studies (usage)', '']}
+              rows={db.equipment.map((e: any) => [
+                e.name, e.modality_type, `${e.manufacturer} ${e.model}`.trim(), e.room_no,
+                e.installed_year,
+                <StatusBadge key="st" status={e.status} />,
+                usageCount(db, e.equipment_id),
+                <span key="act" className="flex gap-1">
+                  <button className={btnGhost} onClick={() => {
+                    setEqForm({
+                      equipment_id: e.equipment_id, name: e.name,
+                      modality_type: e.modality_type, manufacturer: e.manufacturer,
+                      model: e.model, room_no: e.room_no, status: e.status,
+                      installed_year: String(e.installed_year),
+                    })
+                    setEqError('')
+                  }}>Edit</button>
+                  <button className={btnDanger} onClick={() => removeEquipment(e)}>Delete</button>
+                </span>,
+              ])}
+            />
+          </Card>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card title="Log maintenance"
+              subtitle="Starting work blocks booking on that machine until it is marked done">
+              <MaintenanceForm ctx={ctx} />
+            </Card>
+            <Card title="Maintenance records" subtitle="Scheduled → in progress → done">
+              {db.maintenance.length === 0 ? (
+                <Empty title="No maintenance records" text="Log the first record with the form." />
+              ) : (
+                <div className="space-y-3">
+                  {[...db.maintenance]
+                    .sort((a: any, b: any) => b.maintenance_date.localeCompare(a.maintenance_date))
+                    .map((m: any) => (
+                      <div key={m.maintenance_id} className="rounded-xl border border-slate-200 p-3 text-sm">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-[#0e1f38]">
+                            {nameOf(db, 'equipment', 'equipment_id', m.equipment_id)}
+                          </span>
+                          <Badge tone="navy">{m.type}</Badge>
+                          <StatusBadge status={m.status} />
+                        </div>
+                        <p className="mt-1 text-slate-600">{m.description}</p>
+                        <p className="mt-1 text-slate-500">
+                          {fmtDate(m.maintenance_date)}
+                          {m.next_due_date && <> · next due {fmtDate(m.next_due_date)}</>}
+                          {m.cost > 0 && <> · cost {money(m.cost)}</>}
+                        </p>
+                        <div className="mt-2"><MaintenanceActions ctx={ctx} row={m} /></div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {/* --------------------------------- Users ------------------------------- */}
+      {tab === 'Users' && (
+        <Card title="User accounts"
+          subtitle="Staff accounts (doctors, technicians, admin) are managed here; patients self-register. Deactivating blocks sign-in; demo accounts cannot be deleted.">
+          <div className="mb-5 rounded-xl border border-teal-200 bg-teal-50/50 p-4">
+            <h3 className="mb-1 font-bold text-[#0a1628]">Create staff account</h3>
+            <p className="mb-3 text-sm text-slate-600">Doctors and technicians do not self-register — the admin creates their account and 1:1 profile here. A new doctor then adds working hours from their own Schedule tab.</p>
+            {staffError && <p className="mb-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">{staffError}</p>}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Role"><select className={inputCls} value={staffForm.role} onChange={e => setStaffForm({ ...staffForm, role: e.target.value })}><option value="doctor">Doctor</option><option value="technician">Technician</option></select></Field>
+              <Field label="Full name"><input className={inputCls} value={staffForm.full_name} onChange={e => setStaffForm({ ...staffForm, full_name: e.target.value })} placeholder="Dr. … / name" /></Field>
+              <Field label="Username"><input className={inputCls} value={staffForm.username} onChange={e => setStaffForm({ ...staffForm, username: e.target.value })} placeholder="dr.name" /></Field>
+              <Field label="Email"><input className={inputCls} type="email" value={staffForm.email} onChange={e => setStaffForm({ ...staffForm, email: e.target.value })} /></Field>
+              <Field label="Temporary password"><input className={inputCls} type="password" value={staffForm.password} onChange={e => setStaffForm({ ...staffForm, password: e.target.value })} /></Field>
+              {staffForm.role === 'doctor' ? (<>
+                <Field label="Specialization"><input className={inputCls} value={staffForm.specialization} onChange={e => setStaffForm({ ...staffForm, specialization: e.target.value })} placeholder="Diagnostic Radiology" /></Field>
+                <Field label="Licence no. (optional)"><input className={inputCls} value={staffForm.license_no} onChange={e => setStaffForm({ ...staffForm, license_no: e.target.value })} placeholder="Auto-generated if empty" /></Field>
+              </>) : (
+                <Field label="Shift"><select className={inputCls} value={staffForm.shift} onChange={e => setStaffForm({ ...staffForm, shift: e.target.value })}><option>Morning</option><option>Evening</option><option>Night</option></select></Field>
+              )}
+              <Field label="Phone"><input className={inputCls} value={staffForm.phone} onChange={e => setStaffForm({ ...staffForm, phone: e.target.value })} /></Field>
+            </div>
+            <button className={`${btnCls} mt-3`} onClick={submitStaff}>Create staff account</button>
+          </div>
+          <div className="mb-4 flex flex-wrap gap-3">
+            <input className={`${inputCls} max-w-xs`} value={userSearch}
+              onChange={e => setUserSearch(e.target.value)}
+              placeholder="Search username, email or name…" aria-label="Search users" />
+            <select className={`${inputCls} max-w-[180px]`} value={roleFilter}
+              onChange={e => setRoleFilter(e.target.value)} aria-label="Filter by role">
+              <option value="all">All roles</option>
+              <option value="admin">Admin</option>
+              <option value="doctor">Doctors</option>
+              <option value="technician">Technicians</option>
+              <option value="patient">Patients</option>
+            </select>
+          </div>
+          {shownUsers.length === 0 ? (
+            <Empty title="No users match" text="Try another search or role filter." />
+          ) : (
+            <Table
+              head={['Username', 'Email', 'Role', 'Profile name', 'Created', 'State', '']}
+              rows={shownUsers.map((u: any) => [
+                <span key="u" className="font-medium text-[#0e1f38]">
+                  {u.username}
+                  {DEMO_USERNAMES.includes(u.username) && (
+                    <span className="ml-2"><Badge tone="navy">demo</Badge></span>
+                  )}
+                </span>,
+                u.email,
+                <Badge key="r" tone="teal">{u.role}</Badge>,
+                profileOf(db, u)?.full_name ?? '—',
+                fmtDate(u.created_at),
+                <Badge key="s" tone={u.is_active === false ? 'rose' : 'green'}>
+                  {u.is_active === false ? 'deactivated' : 'active'}
+                </Badge>,
+                <span key="act" className="flex gap-1">
+                  <button className={btnGhost} onClick={() => toggleUser(u)}>
+                    {u.is_active === false ? 'Activate' : 'Deactivate'}
+                  </button>
+                  <button className={btnDanger} onClick={() => removeUser(u)}>Delete</button>
+                </span>,
+              ])}
+            />
+          )}
+        </Card>
+      )}
+
+      {/* ----------------------------- Contact inbox --------------------------- */}
+      {tab === 'Contact Inbox' && (
+        <Card title="Contact inbox" subtitle="Messages from the public contact form">
+          <div className="mb-4 flex flex-wrap gap-2">
+            {[['all', 'All'], ['unread', 'Unread'], ['read', 'Read'], ['resolved', 'Resolved']]
+              .map(([value, label]) => (
+                <button key={value} onClick={() => setInboxFilter(value)}
+                  className={inboxFilter === value
+                    ? 'rounded-full bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white'
+                    : 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:border-teal-500'}>
+                  {label}
+                  {value === 'unread' && stats.unreadContacts > 0 && ` (${stats.unreadContacts})`}
+                </button>
+              ))}
+          </div>
+          {shownMessages.length === 0 ? (
+            <Empty title="No messages here"
+              text={inboxFilter === 'all'
+                ? 'Nobody has used the contact form yet.'
+                : `No ${inboxFilter} messages right now.`} />
+          ) : (
+            <div className="space-y-3">
+              {shownMessages.map((m: any) => (
+                <div key={m.message_id} className="rounded-xl border border-slate-200 p-4 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-[#0e1f38]">{m.subject}</span>
+                    <StatusBadge status={m.status} />
+                    <span className="text-slate-500">
+                      {m.sender_name} · {m.sender_email} · {fmtDate(m.sent_at)}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-slate-700">{m.message}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <a className={btnGhost}
+                      href={`mailto:${m.sender_email}?subject=${encodeURIComponent('Re: ' + m.subject)}`}>
+                      Reply by email
+                    </a>
+                    {m.status === 'unread' && (
+                      <button className={btnGhost} onClick={() => setMessage(m, 'read', 'read')}>
+                        Mark read
+                      </button>
+                    )}
+                    {m.status !== 'resolved' && (
+                      <button className={btnCls} onClick={() => setMessage(m, 'resolved', 'resolved')}>
+                        Resolve
+                      </button>
+                    )}
+                    {m.status === 'resolved' && (
+                      <button className={btnGhost} onClick={() => setMessage(m, 'read', 'reopened')}>
+                        Reopen
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* ------------------------------- Database ------------------------------ */}
+      {tab === 'Database' && (
+        <div className="space-y-6">
+          <Card title="Database — 16 Phase 1 tables"
+            subtitle="Click a table to preview its rows. The same schema and constraints exist as SQL for Postgres/Supabase."
+            action={
+              <button className={btnDanger} onClick={resetDemo}>Reset demo data</button>
+            }>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {TABLES.map(table => (
+                <button key={table} onClick={() => setPreviewTable(table)}
+                  className={`rounded-xl border p-3 text-left ${
+                    previewTable === table
+                      ? 'border-teal-500 bg-teal-50'
+                      : 'border-slate-200 bg-white hover:border-teal-400'}`}>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-sm font-semibold text-[#0e1f38]">{table}</span>
+                    <Badge tone="navy">{db[table].length} rows</Badge>
+                  </span>
+                  <span className="mt-1 block text-xs leading-relaxed text-slate-500">
+                    {SCHEMA[table]}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </Card>
+
+          {previewTable && (() => {
+            const rows = db[previewTable] as any[]
+            const columns = rows.length
+              ? Object.keys(rows[0]).filter(c => !HIDDEN_COLUMNS.includes(c))
+              : []
+            const cell = (value: any) => {
+              if (value === null || value === undefined || value === '') return '—'
+              const text = String(value)
+              return text.length > 60 ? text.slice(0, 60) + '…' : text
+            }
+            return (
+              <Card title={`${previewTable} — first ${Math.min(rows.length, 10)} of ${rows.length} rows`}
+                subtitle={`${SCHEMA[previewTable]} · passwords and image data are never shown`}
+                action={<button className={btnGhost} onClick={() => setPreviewTable(null)}>Close preview</button>}>
+                {rows.length === 0 ? (
+                  <Empty title="Table is empty" text={`No rows in ${previewTable} yet.`} />
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table
+                      head={columns}
+                      rows={rows.slice(0, 10).map(row => columns.map(c => cell(row[c])))}
+                    />
+                  </div>
+                )}
+              </Card>
+            )
+          })()}
+        </div>
+      )}
+
+      {/* --------------------------- Report view modal ------------------------- */}
+      {viewReport && (() => {
+        const study = db.studies.find((s: any) => s.study_id === viewReport.study_id)
+        const a = study ? apptOfStudy(db, study) : undefined
+        const patient = a ? patientOfAppointment(db, a) : undefined
+        const ai = study ? aiOfStudy(db, study.study_id) : undefined
+        return (
+          <Modal title={`Report #${viewReport.report_id} — ${patient?.full_name ?? 'Patient'}`}
+            onClose={() => setViewReportId(null)}>
+            <div className="space-y-3 text-sm text-slate-700">
+              <p>
+                {a ? examOf(db, a)?.exam_name : 'Study'} · study #{viewReport.study_id} ·{' '}
+                doctor {nameOf(db, 'doctors', 'doctor_id', viewReport.doctor_id)} ·{' '}
+                {fmtDate(viewReport.report_date)}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Badge tone={viewReport.status === 'final' ? 'green' : 'amber'}>
+                  {viewReport.status}
+                </Badge>
+                {ai && <PriorityBadge priority={ai.priority} />}
+              </div>
+              <div>
+                <p className="font-semibold text-[#0e1f38]">Findings</p>
+                <p>{viewReport.findings}</p>
+              </div>
+              <div>
+                <p className="font-semibold text-[#0e1f38]">Impression</p>
+                <p>{viewReport.impression}</p>
+              </div>
+              {ai && (
+                <p className="rounded-lg border border-teal-100 bg-teal-50/60 px-3 py-2">
+                  AI assist: {ai.classification} — {ai.key_findings} (
+                  {Math.round(ai.confidence * 100)}% confidence; assist only, not a diagnosis)
+                </p>
+              )}
+              <button className={btnGhost} onClick={() => setViewReportId(null)}>Close</button>
+            </div>
+          </Modal>
+        )
+      })()}
+    </div>
+  )
+}
