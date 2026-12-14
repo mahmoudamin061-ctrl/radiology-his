@@ -338,8 +338,8 @@ for chat/admin actions.
 > production at https://radiology-his.vercel.app with the Supabase project
 > `radflow` (Frankfurt) as the only source of truth. Department/team JPG
 > photos are not in Git history (snapshot-push limitation), so production
-> deploys must include `public/images/` from the local folder; a Git-only
-> deploy returns 404 for those JPGs.
+> deploys include `public/images/` via base64 text in Git + prebuild decode
+> (a plain Git deploy previously returned 404 for those JPGs).
 
 1. Supabase project (already created: `radflow`, Frankfurt): Email auth on,
    *Confirm email* off, private Storage bucket `scans`.
@@ -354,10 +354,10 @@ for chat/admin actions.
    server-only), plus optional `GEMINI_API_KEY` / `MODEL_API_KEY`.
 5. Verify with `npm run test:rls` (needs `SUPABASE_URL` +
    `SUPABASE_ANON_KEY` env).
-6. Deploy from the LOCAL folder including `public/images/` JPGs (they are
-   not in Git): run `npm run deploy:prod` first — it checks all 8 JPGs in
-   `public/` and `dist/` and fails if any is missing — then deploy that
-   folder/build to Vercel. Never deploy Git alone.
+6. Deploy: JPGs are stored in Git as base64 text (`*.jpg.b64`) and the
+   `prebuild` step (`scripts/decode-images.mjs`) restores the real `.jpg`
+   files, so Git deploys keep the images. `npm run deploy:prod` also checks
+   all 8 JPGs in `public/` and `dist/` and fails if any is missing.
 
 ## Project structure
 

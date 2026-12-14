@@ -11,7 +11,8 @@
     "test:rls": "node scripts/test-rls.mjs",
     "seed:supabase": "node scripts/seed-supabase.mjs",
     "check:images": "node scripts/check-images.mjs && node scripts/check-images.mjs dist",
-    "deploy:prod": "node scripts/check-images.mjs && npm run build && node scripts/check-images.mjs dist"
+    "deploy:prod": "node scripts/check-images.mjs && npm run build && node scripts/check-images.mjs dist",
+    "prebuild": "node scripts/decode-images.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
