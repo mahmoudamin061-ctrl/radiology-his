@@ -1,5 +1,5 @@
 // ============================================================================
-// Radiology HIS — core data layer (SBES150 Phase 2)
+// RadFlow — core data layer (SBES150 Phase 2)
 // ----------------------------------------------------------------------------
 // Implements the 16-entity Phase 1 design. The same schema and constraints
 // exist as SQL in supabase/migrations/0001_schema.sql for a real

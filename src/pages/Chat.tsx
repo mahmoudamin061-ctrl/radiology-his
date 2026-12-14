@@ -104,7 +104,7 @@ export function ChatPage({ ctx }: { ctx: Ctx }) {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <SectionTitle kicker="Assistant chat" title="Ask the department assistant"
+      <SectionTitle kicker="RadFlow assistant" title="Ask the RadFlow assistant"
         text="Prices, preparation, doctor schedules, booking help and your report status — answered from live department data." />
       {mode && (
         <p className="mb-4 text-xs font-semibold text-slate-500" aria-live="polite">
@@ -136,7 +136,7 @@ export function ChatPage({ ctx }: { ctx: Ctx }) {
                   : 'rounded-bl-lg border border-slate-200 bg-slate-50 text-slate-800'}`}>
                 <p className={`mb-0.5 text-[11px] font-bold uppercase tracking-wide ${
                   m.sender === 'user' ? 'text-teal-100' : 'text-teal-700'}`}>
-                  {m.sender === 'user' ? 'You' : 'Assistant'} · {m.sent_at}
+                  {m.sender === 'user' ? 'You' : 'RadFlow assistant'} · {m.sent_at}
                 </p>
                 {m.message_text}
               </div>

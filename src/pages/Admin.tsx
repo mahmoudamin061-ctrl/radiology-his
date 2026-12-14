@@ -1,5 +1,5 @@
 // ============================================================================
-// Admin dashboard — SBES150 Radiology HIS (Phase 2)
+// Admin dashboard — SBES150 RadFlow (Phase 2)
 // ----------------------------------------------------------------------------
 // Department management in eight tabs: Overview (live statistics + SVG/CSS
 // charts), Appointments, Studies & Reports, Exams CRUD, Equipment &

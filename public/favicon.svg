@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="RadFlow">
+<rect width="256" height="256" rx="58" fill="#0B2A4A"/>
+<g transform="translate(28 28)">
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M29.53 71.53 A76 76 0 0 1 170.47 71.53" stroke="#FFFFFF" stroke-width="18"/>
+  <path d="M170.47 128.47 A76 76 0 0 1 29.53 128.47" stroke="#FFFFFF" stroke-width="18"/>
+  <path d="M77 82 L110 60 M93 134 L124 114" stroke="#2CC4C0" stroke-width="3.5"/>
+  <path d="M14 100 H64 L77 82 L93 134 L110 60 L124 114 L134 100 H186" stroke="#2CC4C0" stroke-width="9"/>
+</g>
+<g fill="#2CC4C0">
+  <circle cx="14" cy="100" r="9"/><circle cx="77" cy="82" r="9"/><circle cx="93" cy="134" r="9"/>
+  <circle cx="110" cy="60" r="9"/><circle cx="124" cy="114" r="9"/><circle cx="186" cy="100" r="9"/>
+</g>
+</g>
+</svg>

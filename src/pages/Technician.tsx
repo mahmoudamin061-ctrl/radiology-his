@@ -1,5 +1,5 @@
 // ============================================================================
-// Technician dashboard — SBES150 Radiology HIS (Phase 2)
+// Technician dashboard — SBES150 RadFlow (Phase 2)
 // ----------------------------------------------------------------------------
 // The radiographer's workspace: the waiting worklist (booked appointments with
 // no study yet), performing a study with multiple image uploads (creating the

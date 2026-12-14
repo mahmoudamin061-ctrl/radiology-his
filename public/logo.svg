@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 200" role="img" aria-label="RadFlow - Radiology Hospital Information System">
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M29.53 71.53 A76 76 0 0 1 170.47 71.53" stroke="#0B2A4A" stroke-width="18"/>
+  <path d="M170.47 128.47 A76 76 0 0 1 29.53 128.47" stroke="#0B2A4A" stroke-width="18"/>
+  <path d="M77 82 L110 60 M93 134 L124 114" stroke="#0A8F8F" stroke-width="3.5"/>
+  <path d="M14 100 H64 L77 82 L93 134 L110 60 L124 114 L134 100 H186" stroke="#0A8F8F" stroke-width="9"/>
+</g>
+<g fill="#0A8F8F">
+  <circle cx="14" cy="100" r="9"/><circle cx="77" cy="82" r="9"/><circle cx="93" cy="134" r="9"/>
+  <circle cx="110" cy="60" r="9"/><circle cx="124" cy="114" r="9"/><circle cx="186" cy="100" r="9"/>
+</g>
+<text x="225" y="108" font-family="Manrope, Arial, Helvetica, sans-serif" font-size="76" font-weight="800" letter-spacing="-2"><tspan fill="#0B2A4A">Rad</tspan><tspan fill="#0A8F8F">Flow</tspan></text>
+<text x="228" y="148" font-family="Manrope, Arial, Helvetica, sans-serif" font-size="21" font-weight="600" fill="#5B7186">Radiology Hospital Information System</text>
+</svg>

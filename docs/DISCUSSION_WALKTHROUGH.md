@@ -1,4 +1,4 @@
-# Discussion Walkthrough — Radiology HIS (SBES150 Phase 2)
+# Discussion Walkthrough — RadFlow (SBES150 Phase 2)
 
 Team: Mahmoud Yossef 4250196 · Omar Ehab 4250185 · Abdelrahman Nagy 4250207
 Biomedical and Healthcare Data Engineering Department, Faculty of Engineering, Cairo University

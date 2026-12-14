@@ -1,5 +1,5 @@
 // ============================================================================
-// Doctor dashboard — SBES150 Radiology HIS (Phase 2)
+// Doctor dashboard — SBES150 RadFlow (Phase 2)
 // ----------------------------------------------------------------------------
 // The reporting radiologist's workspace: own appointments, the pending-studies
 // queue (critical AI priority first), report writing (one report per study —

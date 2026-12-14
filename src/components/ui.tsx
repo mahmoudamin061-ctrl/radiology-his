@@ -1,5 +1,5 @@
 // ============================================================================
-// Shared UI kit for the Radiology HIS (SBES150 Phase 2).
+// Shared UI kit for RadFlow — Radiology Hospital Information System (SBES150 Phase 2).
 // Every page (visitor / auth / patient / staff) builds on these primitives so
 // the navy (#0a1628) + teal look stays consistent. Rows from core.js are
 // loose records, so `any` is used deliberately for database rows.
@@ -283,4 +283,35 @@ export function ApptTable({ db, appts, actions }: {
     return cells
   })
   return <Table head={head} rows={rows} />
+}
+
+/** RadFlow logo mark — CT scanner ring arcs + pulse line (from RadFlow_Logo.html).
+ *  `dark` renders the white-ring / bright-teal variant for navy backgrounds. */
+export function LogoMark({ className = 'h-10 w-10', dark = false }: { className?: string; dark?: boolean }) {
+  const ring = dark ? '#FFFFFF' : '#0B2A4A'
+  const pulse = dark ? '#2CC4C0' : '#0A8F8F'
+  return (
+    <svg viewBox="0 0 200 200" className={className} role="img" aria-label="RadFlow logo">
+      <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M29.53 71.53 A76 76 0 0 1 170.47 71.53" stroke={ring} strokeWidth="18" />
+        <path d="M170.47 128.47 A76 76 0 0 1 29.53 128.47" stroke={ring} strokeWidth="18" />
+        <path d="M77 82 L110 60 M93 134 L124 114" stroke={pulse} strokeWidth="3.5" />
+        <path d="M14 100 H64 L77 82 L93 134 L110 60 L124 114 L134 100 H186" stroke={pulse} strokeWidth="9" />
+      </g>
+      <g fill={pulse}>
+        <circle cx="14" cy="100" r="9" /><circle cx="77" cy="82" r="9" /><circle cx="93" cy="134" r="9" />
+        <circle cx="110" cy="60" r="9" /><circle cx="124" cy="114" r="9" /><circle cx="186" cy="100" r="9" />
+      </g>
+    </svg>
+  )
+}
+
+/** RadFlow wordmark: "Rad" navy/white + "Flow" teal, Manrope 800. */
+export function Wordmark({ dark = false, className = 'text-lg' }: { dark?: boolean; className?: string }) {
+  return (
+    <span className={`font-extrabold leading-tight tracking-tight ${className}`}>
+      <span className={dark ? 'text-white' : 'text-[#0B2A4A]'}>Rad</span>
+      <span className={dark ? 'text-[#2CC4C0]' : 'text-[#0A8F8F]'}>Flow</span>
+    </span>
+  )
 }

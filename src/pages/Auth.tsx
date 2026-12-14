@@ -17,7 +17,7 @@ const BLOOD_TYPES = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-']
 function AuthShell({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
   return (
     <div className="mx-auto max-w-md">
-      <SectionTitle kicker="Radiology HIS" title={title} text={text} />
+      <SectionTitle kicker="RadFlow" title={title} text={text} />
       <Card>{children}</Card>
     </div>
   )

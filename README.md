@@ -1,15 +1,19 @@
-# Radiology HIS — Hospital Information System (Radiology Department)
+<p align="center">
+  <img src="public/logo.svg" alt="RadFlow — Radiology Hospital Information System" width="420" />
+</p>
+
+# RadFlow — Radiology Hospital Information System
 
 **SBES150 Database Systems for Medical Data — Final Project, Phase 2**
 Biomedical and Healthcare Data Engineering (BDE), Faculty of Engineering, Cairo University
 
-| Team member | Student ID |
-|---|---|
-| Mahmoud Yossef | 4250196 |
-| Omar Ehab | 4250185 |
-| Abdelrahman Nagy | 4250207 |
+**Live site:** https://radiology-his.vercel.app
 
-**Live demo:** https://radiology-his.vercel.app
+| Team member | Student ID | Role | LinkedIn |
+|---|---|---|---|
+| Mahmoud Yossef | 4250196 | Team Leader | [mahmoud-yusif](https://www.linkedin.com/in/mahmoud-yusif-623677329/) |
+| Omar Ehab | 4250185 | Team member | [omar-ehab](https://www.linkedin.com/in/omar-ehab-54545637b/) |
+| Abdelrahman Nagy | 4250207 | Team member | [aelnagdy](https://www.linkedin.com/in/aelnagdy/) |
 
 > **Seeded demo data only — no real patient information.** Every name, account
 > and medical record in this system is invented sample data. The AI analysis
@@ -20,7 +24,7 @@ Biomedical and Healthcare Data Engineering (BDE), Faculty of Engineering, Cairo 
 
 ## Overview
 
-Radiology HIS is a working web application for one hospital department —
+RadFlow is a working web application for one hospital department —
 **Radiology** — implementing the 16-entity database design from Phase 1
 (ER diagram + relation diagram). It follows one patient journey end to end:
 
@@ -52,24 +56,31 @@ Radiology HIS is a working web application for one hospital department —
    are read from the live data, and the conversation is stored in
    `chat_sessions` / `chat_messages`.
 
-## Screens (what each role sees)
+## Screenshots
 
-The screens below are the ones to capture for the submission/discussion
-(the app itself uses the department photos in `public/images/` —
-`hero-ct.jpg`, `mri-room.jpg`, `xray-room.jpg`, `ultrasound.jpg`,
-`doctor-reading.jpg` — served as static files):
+Captured from the current build (seeded sample data only). The same images
+live in `docs/screenshots/` and are served by the live site under
+`/screenshots/`, which is what the embeds below use.
 
-| # | Screen | What to capture |
-|---|---|---|
-| 1 | **Visitor home** | Hero photo, department overview, doctors with working hours, machines with status and derived usage counts. |
-| 2 | **Exam catalog** | Search + modality filter over the 11 exams; each card shows price (EGP), duration, body part and preparation. |
-| 3 | **Patient booking** | Exam → doctor → date → generated 30-minute slots; booked slots disabled, price shown before confirming. |
-| 4 | **Patient appointments & reports** | Booked/completed/cancelled list with cancel + reschedule, and a final report open in print view. |
-| 5 | **Technician worklist** | Booked appointments to perform, multi-image upload, performed studies with their images. |
-| 6 | **Doctor queue** | Pending studies critical-first with AI priority badges; report editor (findings/impression, draft → final). |
-| 7 | **Admin dashboard** | Statistic cards and charts: revenue, by-modality, by-status, AI priorities, equipment usage, booking trend. |
-| 8 | **Admin database view** | All 16 tables with live row counts — the Phase 1 design, running. |
-| 9 | **Assistant chat** | A price question answered from the catalog (e.g. "How much is MRI Brain?" → 4,500 EGP). |
+| Visitor home | Exam catalog |
+|---|---|
+| ![Visitor home](https://radiology-his.vercel.app/screenshots/01-home.jpg) | ![Exam catalog](https://radiology-his.vercel.app/screenshots/02-catalog.jpg) |
+
+| Sign in | Patient dashboard |
+|---|---|
+| ![Sign in](https://radiology-his.vercel.app/screenshots/03-login.jpg) | ![Patient dashboard](https://radiology-his.vercel.app/screenshots/04-patient.jpg) |
+
+| Doctor dashboard | Technician worklist |
+|---|---|
+| ![Doctor dashboard](https://radiology-his.vercel.app/screenshots/05-doctor.jpg) | ![Technician worklist](https://radiology-his.vercel.app/screenshots/06-technician.jpg) |
+
+| Admin statistics | RadFlow assistant (Gemini) |
+|---|---|
+| ![Admin statistics dashboard](https://radiology-his.vercel.app/screenshots/07-admin.jpg) | ![Assistant chat answered by Gemini](https://radiology-his.vercel.app/screenshots/08-chat.jpg) |
+
+| Mobile home | Project team |
+|---|---|
+| ![Mobile home](https://radiology-his.vercel.app/screenshots/09-mobile.jpg) | ![Project team page](https://radiology-his.vercel.app/screenshots/10-team.jpg) |
 
 ## Features mapped to the project specification
 
@@ -332,9 +343,11 @@ it — redeploy the folder after changes.
 
 ```
 radiology-his-app/
-├── index.html                  # Title, meta description, inline SVG favicon
+├── index.html                  # Title, meta description, favicon
 ├── public/
-│   └── images/                 # Static department photos (hero, MRI, X-ray, …)
+│   ├── logo.svg / logo-mark.svg / favicon.svg   # RadFlow brand assets
+│   ├── images/                 # Department photos + team/ member photos
+│   └── screenshots/            # README screenshots, served by the live site
 ├── src/
 │   ├── main.tsx                # React entry point
 │   ├── App.tsx                 # App shell: routing between role screens, session
@@ -342,7 +355,7 @@ radiology-his-app/
 │   ├── components/
 │   │   └── ui.tsx              # Shared UI components (cards, badges, charts, …)
 │   ├── pages/
-│   │   ├── Visitor.tsx         # Home, exam catalog, doctors, contact form
+│   │   ├── Visitor.tsx         # Home, catalog, doctors, contact, project team
 │   │   ├── Auth.tsx            # Login / patient registration / profile
 │   │   ├── Patient.tsx         # Booking slots, my appointments, my reports
 │   │   ├── Doctor.tsx          # Critical-first queue, report editor, schedule
@@ -358,14 +371,19 @@ radiology-his-app/
 │   └── migrations/
 │       ├── 0001_schema.sql     # PostgreSQL/Supabase schema (16 tables)
 │       └── 0002_seed.sql       # Seed rows + identity-sequence restart
+├── api/
+│   └── chat.js                 # Serverless chatbot: Gemini -> Meta -> local
 └── docs/
-    └── DISCUSSION_WALKTHROUGH.md  # Demo script + likely discussion questions
+    ├── DISCUSSION_WALKTHROUGH.md  # Demo script + likely discussion questions
+    └── screenshots/            # Screenshot JPGs embedded above
 ```
 
 ## Testing
 
-`npm test` runs `scripts/test-booking.mjs` against the real data layer —
-**98 checks, all passing** — covering:
+`npm test` runs the suites against the real data layer and chat endpoint —
+**132 checks, all passing** (120 booking/core checks in
+`scripts/test-booking.mjs` + 12 chat-provider checks in
+`scripts/test-chat-api.mjs`) — covering:
 
 - the original booking rules (valid booking + catalog price, doctor clash,
   equipment clash, outside hours, non-working day, maintenance machine,
@@ -390,7 +408,7 @@ relative to today, so the suite passes on any day.
 
 ## Resetting the demo data
 
-Click **Reset demo data** in the footer (or in the admin area). This clears
+Click **Reset sample data** in the footer (or in the admin area). This clears
 the browser's seeded demo database and re-seeds the original sample data —
 do this before a discussion so bookings, reports and statistics match this
 README. (Clearing the site's `localStorage` in the browser does the same.)

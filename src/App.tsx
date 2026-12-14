@@ -1,5 +1,5 @@
 // ============================================================================
-// Radiology HIS — application shell (SBES150 Phase 2)
+// RadFlow — Radiology Hospital Information System, application shell (SBES150 Phase 2)
 // ----------------------------------------------------------------------------
 // Owns: the demo database state (seeded, persisted to localStorage), the
 // signed-in session (persisted), view routing, toasts, header/footer and
@@ -9,7 +9,7 @@
 // ============================================================================
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { seed, TABLES, profileOf, type DB, type Row } from './lib/core'
-import type { Ctx } from './components/ui'
+import { LogoMark, Wordmark, type Ctx } from './components/ui'
 // Route-level code splitting: each role dashboard (and the photo bundle)
 // loads only when its screen is opened.
 const Home = lazy(() => import('./pages/Visitor').then(m => ({ default: m.Home })))
@@ -17,6 +17,7 @@ const ExamsPage = lazy(() => import('./pages/Visitor').then(m => ({ default: m.E
 const DoctorsPage = lazy(() => import('./pages/Visitor').then(m => ({ default: m.DoctorsPage })))
 const EquipmentPage = lazy(() => import('./pages/Visitor').then(m => ({ default: m.EquipmentPage })))
 const ContactPage = lazy(() => import('./pages/Visitor').then(m => ({ default: m.ContactPage })))
+const TeamPage = lazy(() => import('./pages/Visitor').then(m => ({ default: m.TeamPage })))
 const LoginPage = lazy(() => import('./pages/Auth').then(m => ({ default: m.LoginPage })))
 const RegisterPage = lazy(() => import('./pages/Auth').then(m => ({ default: m.RegisterPage })))
 const ProfilePage = lazy(() => import('./pages/Auth').then(m => ({ default: m.ProfilePage })))
@@ -43,7 +44,7 @@ const loadDb = (): DB => {
 
 type Toast = { id: number; msg: string; kind: 'success' | 'error' }
 
-const PUBLIC_VIEWS = ['home', 'exams', 'doctors', 'equipment', 'contact', 'login', 'register']
+const PUBLIC_VIEWS = ['home', 'exams', 'doctors', 'equipment', 'contact', 'login', 'register', 'team']
 
 export default function App() {
   const [db, setDb] = useState<DB>(loadDb)
@@ -134,17 +135,11 @@ export default function App() {
       {/* ---------- Header ---------- */}
       <header className="sticky top-0 z-30 bg-gradient-to-r from-navy-950 via-navy-900 to-navy-700 text-white shadow-lift print:hidden">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
-          <button onClick={() => go('home')} className="flex items-center gap-3 text-left shrink-0" aria-label="Radiology HIS home">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-400 to-teal-700 shadow-glow ring-1 ring-white/25" aria-hidden>
-              {/* scan-ring logo mark */}
-              <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="white" strokeWidth="2.4">
-                <circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="2.6" fill="white" stroke="none" />
-                <path d="M12 2v4M12 18v4M2 12h4M18 12h4" strokeLinecap="round" />
-              </svg>
-            </span>
+          <button onClick={() => go('home')} className="flex items-center gap-3 text-left shrink-0" aria-label="RadFlow home">
+            <LogoMark dark className="h-11 w-11 shrink-0" />
             <span>
-              <span className="block text-lg font-extrabold leading-tight tracking-tight">Radiology HIS</span>
-              <span className="hidden text-[11px] leading-tight text-teal-300 min-[480px]:block max-lg:hidden xl:block">Hospital Information System — Radiology Department</span>
+              <Wordmark dark className="block text-xl" />
+              <span className="hidden text-[11px] leading-tight text-teal-300 min-[480px]:block max-lg:hidden xl:block">Radiology Hospital Information System</span>
             </span>
           </button>
 
@@ -217,6 +212,7 @@ export default function App() {
         {view === 'doctors' && <DoctorsPage ctx={ctx} />}
         {view === 'equipment' && <EquipmentPage ctx={ctx} />}
         {view === 'contact' && <ContactPage ctx={ctx} />}
+        {view === 'team' && <TeamPage ctx={ctx} />}
         {view === 'login' && <LoginPage ctx={ctx} onLogin={onLogin} />}
         {view === 'register' && <RegisterPage ctx={ctx} onLogin={onLogin} />}
         {view === 'profile' && user && <ProfilePage ctx={ctx} />}
@@ -236,7 +232,10 @@ export default function App() {
       <footer className="mt-14 bg-gradient-to-b from-navy-900 to-navy-950 text-sm text-slate-300 print:hidden">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-3">
           <div>
-            <div className="font-bold text-white mb-1">Radiology HIS</div>
+            <div className="mb-2 flex items-center gap-2.5">
+              <LogoMark dark className="h-9 w-9" />
+              <Wordmark dark className="text-lg" />
+            </div>
             <p className="text-slate-400">
               SBES150 Database Systems for Medical Data — Final Project, Phase 2.
               Sample department data; no real patient information. AI records assist
@@ -255,6 +254,9 @@ export default function App() {
             <div className="font-semibold text-white mb-2">Team</div>
             <p>Mahmoud Yossef — 4250196<br />Omar Ehab — 4250185<br />Abdelrahman Nagy — 4250207</p>
             <p className="text-slate-400 mt-1">Biomedical &amp; Healthcare Data Engineering, Cairo University</p>
+            <button className="mt-2 block text-slate-400 underline-offset-2 transition hover:text-teal-300 hover:underline" onClick={() => go('team')}>
+              Project team
+            </button>
             <button className="underline text-teal-300 mt-3" onClick={() => {
               if (window.confirm('Reset all sample data to its original state?')) resetDemo()
             }}>

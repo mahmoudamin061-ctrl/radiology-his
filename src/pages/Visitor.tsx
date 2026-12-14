@@ -151,7 +151,7 @@ export function Home({ ctx }: { ctx: Ctx }) {
         <div className="relative max-w-2xl px-6 py-16 sm:px-12 sm:py-20">
           <p className="inline-flex items-center gap-2 rounded-full bg-teal-500/15 px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[.14em] text-teal-200 ring-1 ring-teal-400/40 sm:text-xs">
             <span aria-hidden className="h-2 w-2 rounded-full bg-teal-300" />
-            Radiology Department · Hospital Information System
+            RadFlow · Radiology Department
           </p>
           <h1 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl">
             Book your scan, follow your study, read your doctor’s report — in one place.
@@ -517,6 +517,61 @@ export function ContactPage({ ctx }: { ctx: Ctx }) {
           <Faq />
         </div>
       </div>
+    </div>
+  )
+}
+
+// ============================================================================
+// PROJECT TEAM — discreet credits page, linked only from the footer.
+// Photos: drop files into public/images/team/ and set `photo` below
+// (e.g. '/images/team/mahmoud.jpg'); until then clean initials avatars show.
+// ============================================================================
+const TEAM: { name: string; id: string; initials: string; photo?: string; role?: string; linkedin: string }[] = [
+  { name: 'Mahmoud Yossef', id: '4250196', initials: 'MY', role: 'Team Leader',
+    photo: '/images/team/mahmoud.jpg', linkedin: 'https://www.linkedin.com/in/mahmoud-yusif-623677329/' },
+  { name: 'Omar Ehab', id: '4250185', initials: 'OE',
+    photo: '/images/team/omar.jpg', linkedin: 'https://www.linkedin.com/in/omar-ehab-54545637b/' },
+  { name: 'Abdelrahman Nagy', id: '4250207', initials: 'AN',
+    photo: '/images/team/abdelrahman.jpg', linkedin: 'https://www.linkedin.com/in/aelnagdy/' },
+]
+
+export function TeamPage({ ctx: _ctx }: { ctx: Ctx }) {
+  return (
+    <div className="mx-auto max-w-3xl">
+      <SectionTitle kicker="RadFlow" title="Project team"
+        text="SBES150 Database Systems for Medical Data — Final Project, Phase 2. Biomedical & Healthcare Data Engineering, Faculty of Engineering, Cairo University." />
+      <div className="grid gap-4 sm:grid-cols-3">
+        {TEAM.map((m) => (
+          <Card key={m.id}>
+            <div className="flex flex-col items-center py-2 text-center">
+              {m.photo ? (
+                <img src={m.photo} alt={m.name}
+                  className="h-16 w-16 rounded-full object-cover ring-2 ring-teal-200" />
+              ) : (
+                <span aria-hidden
+                  className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#0B2A4A] to-[#0A8F8F] text-xl font-extrabold tracking-wide text-white ring-2 ring-teal-200">
+                  {m.initials}
+                </span>
+              )}
+              <p className="mt-3 font-bold text-[#0a1628]">{m.name}</p>
+              {m.role && <p className="mt-0.5 text-xs font-bold uppercase tracking-widest text-teal-600">{m.role}</p>}
+              <p className="mt-0.5 text-sm text-slate-500">Student ID {m.id}</p>
+              <a href={m.linkedin} target="_blank" rel="noreferrer"
+                aria-label={`${m.name} on LinkedIn`}
+                className="mt-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-xs font-bold text-[#0B2A4A] transition hover:border-teal-400 hover:text-teal-700">
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
+                  <path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.47-.9 1.63-1.85 3.36-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45z" />
+                </svg>
+                LinkedIn
+              </a>
+            </div>
+          </Card>
+        ))}
+      </div>
+      <p className="mt-6 text-center text-sm text-slate-500">
+        RadFlow — Radiology Hospital Information System, built on the 16-entity
+        database design from Phase 1.
+      </p>
     </div>
   )
 }
