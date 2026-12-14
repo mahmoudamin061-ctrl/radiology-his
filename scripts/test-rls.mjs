@@ -503,7 +503,7 @@ console.log('Full flow (book -> perform -> final report -> patient):');
               .select('report_id, findings');
             check('0006: admin can edit final report',
               !adminEdit.error && adminEdit.data?.length === 1,
-              adminEdit.error ? adminEdit.error.message : 'admin edit blocked!');
+              adminEdit.error ? adminEdit.error.message : 'admin edit ok');
           }
         }
       }

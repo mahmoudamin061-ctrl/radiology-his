@@ -518,3 +518,17 @@ Demo-only credentials for seeded sample data.
   was applied live in the SQL Editor, and final live verification
   2026-12-15: `npm run test:rls` **37 passed, 0 failed** including the
   full flow with cleanup; `npm test` 156 passed, build clean.
+- Migration `0006_final_report_lock_and_study_status.sql` (reliability
+  fixes, merged to `main` and deployed): technician Equipment &
+  Maintenance is read-only; a security-definer trigger on reports syncs
+  `studies.status` (final report → `reported`, with idempotent backfill)
+  so technician screens read report state from the study; final reports
+  and their images/scan files are locked against doctor/technician
+  edits in the database (caller identified by `auth.uid()`/`is_admin()`,
+  admin and SQL Editor keep their rights); registration retry finishes
+  an interrupted sign-up without letting deactivated accounts in; DICOM
+  uploads show as file chips; null AI confidence, patient-facing
+  technician numbers and visitor booking counts are hidden. Applied live
+  2026-12-15; live verification `npm run test:rls` **54 passed, 0
+  failed** including final-report/image/scan locks and the full flow;
+  `npm test` **157 passed, 0 failed**; build clean with all 8 JPGs.

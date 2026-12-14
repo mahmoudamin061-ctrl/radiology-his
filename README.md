@@ -350,7 +350,7 @@ for chat/admin actions.
    `0005_perform_study_guard.sql` (lets trusted security-definer updates
    such as perform_study() pass the appointment guard trigger; idempotent),
    `0006_final_report_lock_and_study_status.sql` (final-report lock +
-   study status sync; on `reliability-fixes`, not yet applied live).
+   study status sync; applied live 2026-12-15).
 3. Seed Auth demo accounts (idempotent; reads keys from env only):
    `SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… npm run seed:supabase`
 4. Vercel env vars (Production + Preview): `VITE_SUPABASE_URL`,
@@ -507,16 +507,19 @@ relative to today, so the suite passes on any day.
   the report, patient sees the final report, test data cleaned up — plus
   concurrent overlapping auto-bookings exactly one succeeding (winner
   cancelled). `npm test` **156 passed, 0 failed**; build clean.
-- **Reliability fixes (`reliability-fixes` branch, not merged/deployed,
-  migration 0006 not applied live).** Technician Equipment & Maintenance is
+- **Reliability fixes (merged to `main` and deployed; migration 0006
+  applied live 2026-12-15).** Technician Equipment & Maintenance is
   read-only (admin writes); registration retry finishes an interrupted
   sign-up and deactivated accounts stay out; DICOM uploads show as file
   chips; null AI confidence is hidden; visitor/patient screens no longer
   imply choosing a doctor or show machine/technician details. Migration
   0006 syncs `studies.status` from reports (trigger + backfill) and locks
   final reports/images/scan files against doctor/technician edits (admin
-  and SQL Editor keep their rights). Apply 0006 in the SQL Editor first,
-  run `npm run test:rls`, then deploy.
+  and SQL Editor keep their rights). Live verification after applying
+  0006: `npm run test:rls` **54 passed, 0 failed**, including the full
+  book → perform → final report flow, study status sync to `reported`,
+  and final-report/image/scan locks; `npm test` **157 passed, 0 failed**
+  (129 + 28); build clean, all 8 production JPGs present in `dist/`.
 - **Seeded sample data only.** Demo accounts/passwords are documented
   above for invented data; rotate/remove them before any real use.
 - **AI assist is a record, not a model.** No image is actually analysed;
