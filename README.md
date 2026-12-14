@@ -90,9 +90,9 @@ live in `docs/screenshots/` and are served by the live site under
 |---|---|
 | Home page for visitors | Visitor home: department overview, doctors + working hours, machines, exam catalog, contact form — no login required. |
 | Different user categories, each can do different things | Four roles — **admin, doctor, technician, patient** — each with its own screens and permissions (see roles table below); visitors get the public pages. |
-| User registration and login for secure access | Patient self-registration (unique username/email enforced, minimum password length); role-based login; deactivated accounts (`is_active = false`) are refused at login. |
+| User registration and login for secure access | Supabase Auth email login (passwords hashed server-side, never in our tables); patient self-registration via atomic `register_patient` RPC; deactivated accounts are refused and banned. |
 | Each user has his own profile | 1:1 profile tables (`patients`, `doctors`, `technicians`) with an editable profile page per role, including allergies/emergency contact (patient), bio/specialization (doctor), shift/certification (technician), plus change-password with current-password check. |
-| Static file serving and file uploads (e.g. patient scans) | Department photos served from `public/images/`; technicians upload one or more scan images per study (stored as data URLs in the demo, previewed in the doctor/patient views; production path is Supabase Storage via `images.file_path`). |
+| Static file serving and file uploads (e.g. patient scans) | Department photos served from `public/images/`; technicians upload one or more scan images per study to the private Supabase Storage bucket `scans`, previewed in doctor/patient views via signed URLs. |
 | Appointments model between doctors and patients | `appointments` links patient + doctor + equipment + exam + date + time, with generated slots, cancel/reschedule, and the booking rules listed below. |
 | Responsive design using a framework like Bootstrap | **Tailwind CSS** is used instead of Bootstrap — the equivalent utility framework: responsive breakpoints, grid/flex layouts and mobile-first classes throughout, so every screen works on phone and desktop. |
 | Contact forms for user inquiries and requests | Public contact form → `contact_messages`; admin inbox with unread → read → resolved workflow. |
@@ -122,7 +122,7 @@ live in `docs/screenshots/` and are served by the live site under
 | **Patient** | Register/login; edit profile; book/cancel/reschedule appointments in free slots inside doctor hours; view own appointments and final reports (print view); ask the assistant. |
 | **Technician** | View booked appointments; perform a study (1:1 per appointment); upload/add scan images; view performed studies. |
 | **Doctor** | Critical-first reporting queue; view images + AI assist record; write/edit/finalize the one report per study; manage own weekly schedule. |
-| **Admin** | Statistics dashboard + charts; CRUD exam catalog and equipment (foreign-key-safe deletes); maintenance records and status; activate/deactivate/delete users (demo accounts protected); contact inbox; database view of all 16 tables; reset demo data. |
+| **Admin** | Statistics dashboard + charts; CRUD exam catalog and equipment (foreign-key-safe deletes); maintenance records and status; activate/deactivate/delete users (demo accounts protected); contact inbox; database view of all 16 tables. |
 
 ## Demo accounts
 
@@ -144,58 +144,46 @@ Seeded sample accounts (demo-only credentials for invented data):
 | Patient | Salma Ibrahim | `salma` | `salma@patient.demo` | `patient123` | Mammography + CT bookings |
 | Patient | Tarek Aziz | `tarek` | `tarek@patient.demo` | `patient123` | **Deactivated** (`is_active = false`) — login is refused; demonstrates admin deactivation |
 
-Sign-in accepts **either the username or the email** with the password.
+Sign-in is by **email** (Supabase Auth). Accounts are created/linked by `scripts/seed-supabase.mjs`.
 These accounts are intentionally **not** listed on the public site.
 
-Use **Reset demo data** (footer / admin) to restore the original seed before
-a discussion. Seed dates are generated relative to today, so upcoming
-appointments are always in the future.
+Data lives in Postgres and is shared across devices; there is no browser
+reset. Re-seeding is a database operation (migrations + seed script below).
 
 ## Architecture
 
 - **Frontend:** React 18 + TypeScript + Vite, styled with **Tailwind CSS**
   (responsive utility framework, used instead of Bootstrap — same purpose:
   mobile-first responsive layouts without hand-written CSS per component).
-- **Data layer:** `src/lib/core.js` — one commented module holding the seed
-  data and *every* rule the UI relies on (booking, cancel/reschedule, slots,
-  study/report 1:1s, profiles, admin CRUD, maintenance blocking, statistics,
-  chatbot). Screens stay thin; the test suite proves the rules without a
-  browser. `src/lib/core.d.ts` provides the TypeScript declarations.
-- **Demo database (honest explanation):** the deployed demo does **not** talk
-  to a live backend database. It ships with a **seeded demo database in the
-  browser (`localStorage`)** containing the same 16 tables and enforcing the
-  mirrored rules as the SQL schema, so the whole system is demonstrable
-  anywhere with sample data only and zero setup. Changes persist in that
-  browser until **Reset demo data** restores the seed.
-- **Production database schema:** `supabase/migrations/0001_schema.sql` is
-  the same design for **PostgreSQL / Supabase** — same table and column
-  names, mirrored constraints, plus database-level enforcement (partial
-  unique indexes, **exclusion constraints** for duration-overlap
-  double-booking, doctor-hours / maintenance-blocking / study-machine
-  triggers, `equipment_usage` view). It is ready to run in the Supabase SQL
-  editor; no live Supabase project is connected to the demo build. The few
-  rules that intentionally differ between demo and SQL are listed under
-  *Booking rules* — the design is mirrored, not claimed byte-identical.
+- **Data layer:** Supabase Postgres is the only source of truth.
+  `src/lib/remote.ts` loads the rows RLS allows the session to see and
+  writes mutations back with a diff sync; `src/lib/core.js` holds the
+  business rules the UI validates with (re-enforced by Postgres
+  constraints/triggers). Screens stay thin.
+- **Backend:** Supabase Auth (email login), Postgres with Row Level
+  Security on all 16 tables, RPCs for busy slots / registration /
+  performing a study, private Storage bucket `scans` with signed URLs, and
+  Vercel serverless functions `api/admin.js` (service_role, admin-verified)
+  and `api/chat.js` (login required, context built server-side).
 - **Static files:** department photos in `public/images/` are served as
   static assets by Vite/Vercel.
-- **File uploads:** technician scan uploads are read in the browser and
-  stored as **data URLs** (`images.data_url`) so they preview immediately
-  with no file server. In a production deployment the files would go to
-  object storage (e.g. Supabase Storage) referenced by `images.file_path`,
-  and `data_url` would stay `NULL`.
+- **File uploads:** technician scan uploads go to the private `scans`
+  bucket under `studies/{study_id}/…`; `images.file_path` stores the object
+  path and the UI previews via short-lived signed URLs. `data_url` is legacy
+  and stays NULL for new uploads.
 
 ## Database schema — the 16 tables
 
 | # | Table | Key columns | Relationships / constraints |
 |---|---|---|---|
-| 1 | `users` | `user_id` PK, `username` UQ, `email` UQ, `password`, `role`, `is_active`, `created_at` | Login supertype; `role` ∈ admin/doctor/technician/patient. |
+| 1 | `users` | `user_id` PK, `auth_id` UQ FK → `auth.users`, `username` UQ, `email` UQ, `role`, `is_active`, `created_at` | Login supertype linked to Supabase Auth; no password column. `role` ∈ admin/doctor/technician/patient. |
 | 2 | `patients` | `patient_id` PK, `user_id` UQ FK, `full_name`, `date_of_birth`, `gender`, `phone`, `blood_type`, `address`, `allergies`, `emergency_contact` | 1:1 profile of `users`. |
 | 3 | `doctors` | `doctor_id` PK, `user_id` UQ FK, `full_name`, `specialization`, `license_no` UQ, `phone`, `bio` | 1:1 profile of `users`. |
 | 4 | `technicians` | `technician_id` PK, `user_id` UQ FK, `full_name`, `shift`, `phone`, `certification` | 1:1 profile of `users`. |
 | 5 | `equipment` | `equipment_id` PK, `name`, `modality_type`, `manufacturer`, `model`, `room_no`, `status`, `installed_year` | Modality ∈ CT/MRI/X-Ray/Ultrasound/Mammography; `usage_count` derived via view. |
 | 6 | `appointments` | `appointment_id` PK, `patient_id` FK, `doctor_id` FK, `equipment_id` FK, `exam_id` FK, `appt_date`, `appt_time`, `reason`, `status` | Status ∈ booked/completed/cancelled; partial unique indexes on (doctor, date, time) and (equipment, date, time). |
 | 7 | `studies` | `study_id` PK, `appointment_id` UQ FK, `equipment_id` FK, `technician_id` FK, `body_part`, `study_date`, `status` | 1:1 with appointment; **no `patient_id`** (reached via appointment). |
-| 8 | `images` | `image_id` PK, `study_id` FK, `file_path`, `file_format`, `uploaded_at`, `data_url` | Many images per study; `data_url` is demo-upload only. |
+| 8 | `images` | `image_id` PK, `study_id` FK, `file_path`, `file_format`, `uploaded_at`, `data_url` | Many images per study; `file_path` is the private Storage object path. |
 | 9 | `reports` | `report_id` PK, `study_id` UQ FK, `doctor_id` FK, `findings`, `impression`, `report_date`, `status` | 1:1 with study; status ∈ draft/final. |
 | 10 | `contact_messages` | `message_id` PK, `sender_name`, `sender_email`, `subject`, `message`, `sent_at`, `status` | Status ∈ unread/read/resolved, default unread. |
 | 11 | `ai_analyses` | `analysis_id` PK, `study_id` FK, `classification`, `priority`, `key_findings`, `confidence`, `model_name`, `analyzed_at` | Priority ∈ normal/abnormal/critical; assist record only. |
@@ -286,17 +274,13 @@ it — the demo reads it from `exam_catalog` each time.
      status from `equipment`), so the demo/discussion never breaks.
   The chat screen shows which provider answered. Change a price in the
   admin catalog and every provider quotes the new price.
-- **Chat endpoint hardening:** `/api/chat` is public (the demo has no
-  server-side auth to check), so it is defended in layers: cross-origin
-  browser calls are rejected (403), each IP is rate-limited (20 requests /
-  5 minutes per serverless instance, then the local assistant answers
-  instead), messages are capped at 1,000 characters, and the client-supplied
-  context is allowlisted — known roles only, bounded catalog/doctor lines,
-  instruction-like lines stripped, and the system prompt states the context
-  is data, not instructions. Honest scope: a non-browser caller can spoof
-  headers, and the in-memory limit is per instance; production would add
-  real authentication and a shared rate-limit store before calling a paid
-  provider.
+- **Chat endpoint hardening:** `/api/chat` requires a signed-in Supabase
+  user (Bearer JWT verified server-side), ignores any client-supplied
+  context, and builds context from Postgres itself. Cross-origin browser
+  calls are rejected (403), each IP is rate-limited (20 requests /
+  5 minutes per serverless instance), and messages are capped at 1,000
+  characters. Honest scope: the in-memory limit is per instance; a shared
+  rate-limit store is future work.
 - Neither feature diagnoses, and the UI says so. Medical questions are
   directed to the doctor; the doctor's final report is the decision.
 
@@ -341,38 +325,32 @@ npm run build      # type-check + production build into dist/
 npm run preview    # preview the production build locally
 ```
 
-No environment variables or backend setup are needed for the demo: the
-seeded demo database is created in the browser on first load. (Optional
-`GEMINI_API_KEY` / `MODEL_API_KEY` only activate the AI chatbot providers
-on Vercel — see *Activating the AI chatbot providers* above. Locally,
-`/api/chat` is not served by `vite preview`, so chat uses the local
-assistant.)
+Backend setup is required — copy `.env.example` to `.env.local` and set
+`VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` (publishable key). The
+service_role key is server-only (`SUPABASE_SERVICE_ROLE_KEY` in Vercel /
+local seed env) and must never be a `VITE_` variable. Locally, `/api/*`
+serverless functions are not served by `vite preview`; use `vercel dev`
+for chat/admin actions.
 
 ## How to deploy
 
-**Static hosting (current deployment).** The app builds to a static site
-(`dist/`), deployable to Vercel/Netlify as-is:
+> **Branch status:** this Supabase backend lives on branch
+> `supabase-backend`. It is **not merged and not deployed** until the team
+> approves; the live site still runs the previous build.
 
-```bash
-npm run build
-# deploy the dist/ folder, e.g. with the Vercel CLI:  vercel deploy --prod
-```
-
-The live demo at https://radiology-his.vercel.app was deployed by direct
-folder upload to Vercel (static build); pushing to git does not auto-redeploy
-it — redeploy the folder after changes.
-
-**Database (production path).** To run the same design on a real database:
-
-1. Create a project at [supabase.com](https://supabase.com).
-2. Open the **SQL Editor**, paste `supabase/migrations/0001_schema.sql` then `supabase/migrations/0002_seed.sql`,
-   and run it (or `supabase db push` with the CLI). This creates the
-   16 tables, partial unique indexes, booking triggers, indexes and the
-   `equipment_usage` view.
-3. Seed reference data (users/profiles, equipment, exam catalog, schedules).
-4. Point the data layer at Supabase (Auth for logins, Storage for scan
-   files, Row Level Security per role) — the screens and rules were written
-   against the same table/column names, so they carry over unchanged.
+1. Supabase project (already created: `radflow`, Frankfurt): Email auth on,
+   *Confirm email* off, private Storage bucket `scans`.
+2. Apply migrations in order in the SQL Editor (or `supabase db push`):
+   `0001_schema.sql`, `0002_seed.sql`, `0003_supabase_auth_rls.sql`
+   (Auth link + password column dropped, RLS on all 16 tables, RPCs,
+   Storage policies).
+3. Seed Auth demo accounts (idempotent; reads keys from env only):
+   `SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… npm run seed:supabase`
+4. Vercel env vars (Production + Preview): `VITE_SUPABASE_URL`,
+   `VITE_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (Secret,
+   server-only), plus optional `GEMINI_API_KEY` / `MODEL_API_KEY`.
+5. Verify with `npm run test:rls` (needs `SUPABASE_URL` +
+   `SUPABASE_ANON_KEY` env), then deploy only after approval.
 
 ## Project structure
 
@@ -398,16 +376,23 @@ radiology-his-app/
 │   │   ├── Admin.tsx           # Dashboard charts, CRUD, inbox, database view
 │   │   └── Chat.tsx            # Assistant chatbot screen
 │   └── lib/
-│       ├── core.js             # Seed data + ALL business rules (data layer)
+│       ├── core.js             # Business rules validated by the UI
+│       ├── supabase.ts         # Browser Supabase client (public key only)
+│       └── remote.ts           # Load from Postgres (RLS) + diff-sync writes
 │       └── core.d.ts           # TypeScript declarations for core.js
 ├── scripts/
-│   └── test-booking.mjs        # Automated rule checks (npm test)
+│   ├── test-booking.mjs        # Automated rule checks (npm test)
+│   ├── test-chat-api.mjs       # Chat endpoint checks (npm test)
+│   ├── test-rls.mjs            # Live RLS checks (npm run test:rls)
+│   └── seed-supabase.mjs       # Create/link Auth demo accounts
 ├── supabase/
 │   └── migrations/
 │       ├── 0001_schema.sql     # PostgreSQL/Supabase schema (16 tables)
-│       └── 0002_seed.sql       # Seed rows + identity-sequence restart
+│       ├── 0002_seed.sql       # Seed rows + identity-sequence restart
+│       └── 0003_supabase_auth_rls.sql  # Auth link, RLS, RPCs, Storage policies
 ├── api/
-│   └── chat.js                 # Serverless chatbot: Gemini -> Meta -> local
+│   ├── chat.js                 # Serverless chatbot (login + server context)
+│   └── admin.js                # Admin actions (service_role, admin-verified)
 └── docs/
     ├── DISCUSSION_WALKTHROUGH.md  # Demo script + likely discussion questions
     └── screenshots/            # Screenshot JPGs embedded above
@@ -416,9 +401,10 @@ radiology-his-app/
 ## Testing
 
 `npm test` runs the suites against the real data layer and chat endpoint —
-**142 checks, all passing** (120 booking/core checks in
-`scripts/test-booking.mjs` + 22 chat checks in
-`scripts/test-chat-api.mjs`) — covering:
+**141 checks, all passing** (113 booking/core checks in
+`scripts/test-booking.mjs` + 28 chat checks in
+`scripts/test-chat-api.mjs`), plus live RLS checks in
+`scripts/test-rls.mjs` (`npm run test:rls`, needs Supabase env) — covering:
 
 - the original booking rules (valid booking + catalog price, doctor clash,
   equipment clash, outside hours, non-working day, maintenance machine,
@@ -426,8 +412,8 @@ radiology-his-app/
 - generated slots (working day, booked slot unavailable, non-working day empty);
 - cancel frees the slot and rebooking succeeds; reschedule success, clash
   and outside-hours rejection;
-- registration, duplicate username/email rejection, login (correct / wrong /
-  deactivated), profile update, password change;
+- registration/profile rules, duplicate username/email rejection, no
+  password stored on user rows, busy-slot intervals blocking slots;
 - admin CRUD with foreign-key-safe deletes (exams, equipment, users),
   activate/deactivate, contact inbox workflow;
 - chatbot history storage and live-data answers (MRI Brain price, doctor
@@ -437,9 +423,9 @@ radiology-his-app/
   finalization, doctor schedule add/remove/duplicate rejection;
 - statistics sanity (revenue > 0, 16 table counts, AI priorities sum) and
   critical-first doctor queue ordering;
-- chat hardening: cross-origin rejection, same-origin/localhost allowed,
-  per-IP rate limit (cap, block, 429 + local fallback), context
-  sanitization (instruction-like lines and unknown roles stripped).
+- chat hardening: unauthenticated/invalid JWT rejected (401), client
+  context ignored, server-built context, cross-origin rejection, per-IP
+  rate limit, local fallback replies from DB rows.
 
 The SQL was additionally executed against a real local PostgreSQL during
 development: schema + seed load cleanly, an overlapping booking is rejected
@@ -450,29 +436,18 @@ wrong machine is rejected, and cancelling frees the interval for rebooking.
 Each mutating group starts from a fresh `seed()` copy, and seed dates are
 relative to today, so the suite passes on any day.
 
-## Resetting the demo data
-
-Click **Reset sample data** in the footer (or in the admin area). This clears
-the browser's seeded demo database and re-seeds the original sample data —
-do this before a discussion so bookings, reports and statistics match this
-README. (Clearing the site's `localStorage` in the browser does the same.)
-
 ## Limitations and future work
 
-- **Demo database, not a live backend.** Data lives in one browser's
-  `localStorage`; there is no multi-user or cross-device sync — a booking
-  made on a phone will not appear on a laptop, so demonstrate the
-  patient → technician → doctor flow in one browser. The SQL schema mirrors
-  the design and rules (differences listed under *Booking rules*), but
-  wiring the app to live Supabase (Auth + Postgres + Storage + Row Level
-  Security) is future work.
-- **Demo authentication — not real security.** Seed passwords are plain
-  text sample credentials for invented accounts, checked in the browser;
-  anyone can edit `localStorage` and become admin. That is acceptable only
-  because this is a sample-data demo, and we say so openly. Production
-  needs Supabase Auth (salted password hashing server-side), server-side
-  authorization and Row Level Security — client-side role checks alone are
-  not security, and fake client-side hashing would not change that.
+- **Live verification pending approval.** The Supabase backend is complete
+  on branch `supabase-backend` (migrations, RLS, RPCs, Storage, Auth,
+  serverless admin/chat, seed + RLS test scripts) and unit tests/build
+  pass, but migrations have **not yet been applied to the live Supabase
+  project** and nothing is merged/deployed until the team approves. The
+  cross-device, RLS-denial and concurrent-booking checks in
+  `scripts/test-rls.mjs` must be run against the live project after
+  applying migrations + seeding, and their output recorded here.
+- **Seeded sample data only.** Demo accounts/passwords are documented
+  above for invented data; rotate/remove them before any real use.
 - **AI assist is a record, not a model.** No image is actually analysed;
   integrating a validated model (with proper clinical governance) is future
   work, and it must remain assist-only.

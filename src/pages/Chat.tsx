@@ -8,7 +8,7 @@
 // Information only — never a diagnosis.
 // ============================================================================
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { sendChatMessage, DAY_NAMES, profileOf, pendingStudies, reportOfStudy } from '../lib/core'
+import { accessToken } from '../lib/supabase'
 import { type Ctx, Card, inputCls, btnCls, Empty, SectionTitle } from '../components/ui'
 
 /** Suggested questions; each one maps to a live-data answer in core. */
@@ -54,52 +54,26 @@ export function ChatPage({ ctx }: { ctx: Ctx }) {
     )
   }
 
-  /** Live department context sent to /api/chat so the AI answers from
-   *  the real catalog/schedules, not from memory. No secrets, demo data. */
-  const buildContext = () => {
-    const profile = profileOf(db, user)
-    let accountSummary = ''
-    if (user.role === 'patient' && profile) {
-      const mine = db.appointments.filter((a: any) => a.patient_id === profile.patient_id)
-      const studies = db.studies.filter((st: any) => mine.some((a: any) => a.appointment_id === st.appointment_id))
-      const ready = studies.filter((st: any) => reportOfStudy(db, st.study_id)?.status === 'final').length
-      accountSummary = `Patient has ${mine.filter((a: any) => a.status === 'booked').length} upcoming booking(s), ${studies.length} performed study(ies), ${ready} final report(s) ready.`
-    } else if (user.role === 'doctor' && profile) {
-      accountSummary = `Doctor has ${pendingStudies(db, profile.doctor_id).length} assigned study(ies) waiting for a final report.`
-    }
-    return {
-      role: user.role,
-      exams: db.exam_catalog.map((x: any) =>
-        `${x.exam_name} | ${x.modality_type} | ${x.price} EGP | ${x.duration_min} min | ${x.preparation}`),
-      doctors: db.doctors.map((doc: any) =>
-        `${doc.full_name} (${doc.specialization}): ` +
-        (db.doctor_schedules.filter((x: any) => x.doctor_id === doc.doctor_id)
-          .map((x: any) => `${DAY_NAMES[x.day_of_week]} ${x.start_time}-${x.end_time}`).join(', ') || 'no schedule')),
-      accountSummary,
-    }
-  }
-
   /** Send: Gemini -> Meta via /api/chat, local live-data assistant as
    *  fallback. Either way core stores user + assistant rows. */
   const send = async (raw: string) => {
     const msg = raw.trim()
     if (!msg || sending) return
     setSending(true); setText('')
-    let aiReply: string | null = null
-    let source: 'gemini' | 'meta' | 'local' = 'local'
     try {
+      const token = await accessToken()
       const res = await fetch('/api/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: msg, context: buildContext() }),
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ message: msg }), // context is built server-side
       })
       const data = await res.json().catch(() => null)
-      if (data?.ok && data.reply) { aiReply = String(data.reply); source = data.source === 'gemini' ? 'gemini' : 'meta' }
-    } catch { /* offline / local dev without serverless: fall back below */ }
-    const r = ctx.update((d: any) => sendChatMessage(d, user, msg, aiReply))
-    setSending(false)
-    if (!r?.ok) { ctx.flash('Could not send that message.', 'error'); return }
-    setMode(source)
+      if (!res.ok || !data?.reply) throw new Error(data?.error || 'Assistant is unavailable right now.')
+      setMode(data.source === 'gemini' ? 'gemini' : data.source === 'meta' ? 'meta' : 'local')
+      await ctx.reload?.() // server stored user + assistant rows in Postgres
+    } catch (e: any) {
+      ctx.flash(e?.message || 'Could not send that message.', 'error')
+    } finally { setSending(false) }
   }
 
   return (
@@ -108,7 +82,7 @@ export function ChatPage({ ctx }: { ctx: Ctx }) {
         text="Prices, preparation, doctor schedules, booking help and your report status — answered from live department data." />
       {mode && (
         <p className="mb-4 text-xs font-semibold text-slate-500" aria-live="polite">
-          Last answer by: {mode === 'gemini' ? 'Gemini AI' : mode === 'meta' ? 'Meta AI (Model API)' : 'Local assistant (live department data)'}
+          Last answer by: {mode === 'gemini' ? 'Gemini AI' : mode === 'meta' ? 'Meta AI (Model API)' : 'Local assistant (server-side department data)'}
         </p>
       )}
 

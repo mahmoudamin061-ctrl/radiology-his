@@ -1,14 +1,16 @@
 // ============================================================================
 // RadFlow — Radiology Hospital Information System, application shell (SBES150 Phase 2)
 // ----------------------------------------------------------------------------
-// Owns: the demo database state (seeded, persisted to localStorage), the
-// signed-in session (persisted), view routing, toasts, header/footer and
-// role-based dashboard dispatch. Screens live in src/pages/*, shared UI in
-// src/components/ui.tsx, and every business rule in src/lib/core.js — the
-// same rules the Postgres schema in supabase/migrations/ enforces.
+// Owns: the Supabase-backed database state (loaded from Postgres under RLS,
+// written back by src/lib/remote.ts), the Supabase Auth session, view
+// routing, toasts, header/footer and role-based dashboard dispatch.
+// Screens live in src/pages/*, shared UI in src/components/ui.tsx, business
+// rules in src/lib/core.js — re-enforced by Postgres constraints/triggers.
 // ============================================================================
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
-import { seed, TABLES, profileOf, type DB, type Row } from './lib/core'
+import { profileOf, type DB, type Row } from './lib/core'
+import { supabase, supabaseConfigured } from './lib/supabase'
+import { emptyDb, loadRemoteDb, syncDiff } from './lib/remote'
 import { LogoMark, Wordmark, type Ctx } from './components/ui'
 // Route-level code splitting: each role dashboard (and the photo bundle)
 // loads only when its screen is opened.
@@ -27,31 +29,16 @@ const TechDash = lazy(() => import('./pages/Technician').then(m => ({ default: m
 const AdminDash = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminDash })))
 const ChatPage = lazy(() => import('./pages/Chat').then(m => ({ default: m.ChatPage })))
 
-const LS_DB = 'radhis-db-v2'       // v2: expanded Phase 2 seed shape
-const LS_SESSION = 'radhis-session-v2'
-
-/** Load the demo DB, falling back to a fresh seed if storage is stale. */
-const loadDb = (): DB => {
-  try {
-    const raw = localStorage.getItem(LS_DB)
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      if (TABLES.every(t => Array.isArray(parsed[t]))) return parsed
-    }
-  } catch { /* corrupted storage -> fresh seed below */ }
-  return seed()
-}
 
 type Toast = { id: number; msg: string; kind: 'success' | 'error' }
 
 const PUBLIC_VIEWS = ['home', 'exams', 'doctors', 'equipment', 'contact', 'login', 'register', 'team']
 
 export default function App() {
-  const [db, setDb] = useState<DB>(loadDb)
-  const [userId, setUserId] = useState<number | null>(() => {
-    const raw = localStorage.getItem(LS_SESSION)
-    return raw ? Number(raw) : null
-  })
+  const [db, setDb] = useState<DB>(emptyDb)
+  const [authId, setAuthId] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [view, setView] = useState('home')
   const [toasts, setToasts] = useState<Toast[]>([])
   const [menuOpen, setMenuOpen] = useState(false)
@@ -59,30 +46,58 @@ export default function App() {
   const dbRef = useRef(db)
   dbRef.current = db
 
-  // Persist every DB change; the demo survives reloads like a real backend.
-  useEffect(() => {
-    try { localStorage.setItem(LS_DB, JSON.stringify(db)) }
-    catch { /* quota exceeded (large uploads) — app keeps working in memory */ }
-  }, [db])
-  useEffect(() => {
-    if (userId) localStorage.setItem(LS_SESSION, String(userId))
-    else localStorage.removeItem(LS_SESSION)
-  }, [userId])
 
   const user: Row | null = useMemo(
-    () => db.users.find(u => u.user_id === userId && u.is_active !== false) ?? null,
-    [db, userId],
+    () => db.users.find(u => u.auth_id === authId && u.is_active !== false) ?? null,
+    [db, authId],
   )
   const profile = useMemo(() => profileOf(db, user), [db, user])
 
-  /** Run a mutation on a cloned draft, save it, return the core result. */
+  const reload = async () => {
+    try {
+      const fresh = await loadRemoteDb()
+      dbRef.current = fresh
+      setDb(fresh)
+      setLoadError('')
+    } catch (e: any) {
+      setLoadError(e?.message || 'Could not load data from Supabase.')
+    } finally { setLoading(false) }
+  }
+
+  // Supabase Auth session + initial load; reload whenever the session changes
+  // so RLS-visible rows always match the signed-in role.
+  useEffect(() => {
+    if (!supabaseConfigured || !supabase) {
+      setLoadError('Supabase is not configured: set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.')
+      setLoading(false)
+      return
+    }
+    supabase.auth.getSession().then(({ data }) => {
+      setAuthId(data.session?.user.id ?? null)
+      reload()
+    })
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      setAuthId(session?.user.id ?? null)
+      reload()
+    })
+    return () => sub.subscription.unsubscribe()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /** Run a mutation on a cloned draft, write it to Postgres, return result. */
   const update = (fn: (draft: DB) => any) => {
     // Clone from the ref (always latest) so async handlers (image uploads)
     // cannot overwrite mutations made while they were reading files.
+    const prev: DB = JSON.parse(JSON.stringify(dbRef.current))
     const draft: DB = JSON.parse(JSON.stringify(dbRef.current))
     const result = fn(draft)
+    if (result?.ok === false) return result
     dbRef.current = draft
     setDb(draft)
+    // Persist to Postgres; on any RLS/constraint error reload the truth.
+    syncDiff(prev, draft)
+      .then(() => reload())
+      .catch((e: any) => { flash(e?.message || 'Database rejected the change.', 'error'); reload() })
     return result
   }
 
@@ -101,26 +116,21 @@ export default function App() {
   }
 
   const onLogin = (u: Row) => {
-    setUserId(u.user_id)
+    if (u?.auth_id) setAuthId(u.auth_id)
     setView('dashboard')
     window.scrollTo({ top: 0 })
     flash(`Welcome back, ${u.username}. Signed in as ${u.role}.`)
   }
-  const signOut = () => {
-    setUserId(null)
+  const signOut = async () => {
+    await supabase?.auth.signOut()
+    setAuthId(null)
     setView('home')
     flash('Signed out. See you soon.')
   }
-  const resetDemo = () => {
-    localStorage.removeItem(LS_DB)
-    localStorage.removeItem(LS_SESSION)
-    setDb(seed())
-    setUserId(null)
-    setView('home')
-    flash('Sample data has been reset.')
-  }
+  // Data now lives in Postgres; "reset" only reloads the current truth.
+  const resetDemo = () => { reload(); flash('Data reloaded from the database.') }
 
-  const ctx: Ctx = { db, update, flash, go, user, profile, resetDemo, bookIntent, setBookIntent }
+  const ctx: Ctx = { db, update, flash, go, user, profile, resetDemo, reload, bookIntent, setBookIntent }
 
   const nav: [string, string][] = [
     ['home', 'Home'], ['exams', 'Exams & Prices'], ['doctors', 'Doctors'],
@@ -201,6 +211,12 @@ export default function App() {
 
       {/* ---------- Routed screens ---------- */}
       <main className="fade-in mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
+        {loadError && (
+          <div className="mb-6 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-900" role="alert">
+            {loadError}
+          </div>
+        )}
+        {loading && <p className="py-10 text-center text-sm font-semibold text-slate-500" role="status">Loading department data…</p>}
         <Suspense fallback={(
           <div className="flex flex-col items-center gap-3 py-20 text-slate-500" role="status">
             <span aria-hidden className="h-10 w-10 animate-spin rounded-full border-4 border-teal-200 border-t-teal-600" />
@@ -257,10 +273,8 @@ export default function App() {
             <button className="mt-2 block text-slate-400 underline-offset-2 transition hover:text-teal-300 hover:underline" onClick={() => go('team')}>
               Project team
             </button>
-            <button className="underline text-teal-300 mt-3" onClick={() => {
-              if (window.confirm('Reset all sample data to its original state?')) resetDemo()
-            }}>
-              Reset sample data
+            <button className="underline text-teal-300 mt-3" onClick={resetDemo}>
+              Reload data
             </button>
           </div>
         </div>

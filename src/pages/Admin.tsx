@@ -13,13 +13,14 @@ import { useMemo, useState } from 'react'
 import {
   TABLES, MODALITIES, today, computeStats, usageCount, aiOfStudy, reportOfStudy,
   patientOfAppointment, examOf, profileOf, cancelAppointment, saveExam, deleteExam,
-  saveEquipment, deleteEquipment, setUserActive, deleteUser, addMaintenance,
-  setMaintenanceStatus, setContactStatus, DEMO_USERNAMES, createStaff,
+  saveEquipment, deleteEquipment, addMaintenance,
+  setMaintenanceStatus, setContactStatus, DEMO_USERNAMES,
 } from '../lib/core'
 import {
   Card, Field, inputCls, btnCls, btnGhost, btnDanger, Empty, Badge, StatCard,
   Table, money, fmtDate, nameOf, ApptTable, PriorityBadge, StatusBadge, Modal,
 } from '../components/ui'
+import { accessToken } from '../lib/supabase'
 
 type Ctx = {
   db: any
@@ -29,6 +30,7 @@ type Ctx = {
   user: any
   profile: any
   resetDemo?: () => void
+  reload?: () => Promise<void>
 }
 
 const apptOfStudy = (db: any, study: any) =>
@@ -164,7 +166,7 @@ const SCHEMA: Record<string, string> = {
 }
 
 /** Columns never shown in the generic table preview. */
-const HIDDEN_COLUMNS = ['password', 'data_url']
+const HIDDEN_COLUMNS = ['data_url', 'auth_id', 'signed_url', 'appt_range']
 
 /** Next-step buttons for a maintenance record (scheduled → in progress → done). */
 function MaintenanceActions({ ctx, row }: { ctx: Ctx; row: any }) {
@@ -312,12 +314,27 @@ export function AdminDash({ ctx }: { ctx: Ctx }) {
   const [userSearch, setUserSearch] = useState('')
   const [staffForm, setStaffForm] = useState({ role: 'doctor', full_name: '', username: '', email: '', password: '', specialization: '', shift: 'Morning', phone: '', license_no: '' })
   const [staffError, setStaffError] = useState('')
-  const submitStaff = () => {
-    const res = ctx.update((draft: any) => createStaff(draft, staffForm))
-    if (!res?.ok) { setStaffError(res?.error ?? 'Could not create the staff account.'); return }
+  // Staff account actions need the service_role key, so they go through
+  // api/admin.js, which verifies this caller is an admin server-side.
+  const adminApi = async (payload: any) => {
+    const token = await accessToken()
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(payload),
+    })
+    const data = await res.json().catch(() => null)
+    if (!res.ok || data?.ok === false) throw new Error(data?.error || 'Admin action failed.')
+    await ctx.reload?.()
+    return data
+  }
+  const submitStaff = async () => {
+    try {
+      await adminApi({ action: 'create_staff', ...staffForm })
+    } catch (e: any) { setStaffError(e?.message ?? 'Could not create the staff account.'); return }
     setStaffError('')
+    ctx.flash(`Staff account created: ${staffForm.username} (${staffForm.role}). They can sign in now.`)
     setStaffForm({ role: 'doctor', full_name: '', username: '', email: '', password: '', specialization: '', shift: 'Morning', phone: '', license_no: '' })
-    ctx.flash(`Staff account created: ${res.user.username} (${res.user.role}). They can sign in now.`)
   }
   // Inbox tab
   const [inboxFilter, setInboxFilter] = useState('all')
@@ -456,19 +473,19 @@ export function AdminDash({ ctx }: { ctx: Ctx }) {
     return u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) ||
       profileName.toLowerCase().includes(q)
   })
-  const toggleUser = (u: any) => {
+  const toggleUser = async (u: any) => {
     const next = u.is_active === false
-    const res = ctx.update((draft: any) => setUserActive(draft, u.user_id, next))
-    if (!res?.ok) ctx.flash(res?.error ?? 'Could not change the account state.', 'error')
-    else ctx.flash(next
+    try { await adminApi({ action: 'set_active', user_id: u.user_id, is_active: next }) }
+    catch (e: any) { ctx.flash(e?.message ?? 'Could not change the account state.', 'error'); return }
+    ctx.flash(next
       ? `Account ${u.username} reactivated — they can sign in again.`
       : `Account ${u.username} deactivated — sign-in is now blocked.`)
   }
-  const removeUser = (u: any) => {
+  const removeUser = async (u: any) => {
     if (!window.confirm(`Delete account ${u.username} (${u.role})? This cannot be undone.`)) return
-    const res = ctx.update((draft: any) => deleteUser(draft, u.user_id))
-    if (!res?.ok) ctx.flash(res?.error ?? 'Could not delete the account.', 'error')
-    else ctx.flash(`Account ${u.username} deleted.`)
+    try { await adminApi({ action: 'delete_user', user_id: u.user_id }) }
+    catch (e: any) { ctx.flash(e?.message ?? 'Could not delete the account.', 'error'); return }
+    ctx.flash(`Account ${u.username} deleted.`)
   }
 
   // ---- Contact inbox ------------------------------------------------------
@@ -481,17 +498,8 @@ export function AdminDash({ ctx }: { ctx: Ctx }) {
     else ctx.flash(`Message from ${m.sender_name} marked ${label}.`)
   }
 
-  // ---- Database reset -----------------------------------------------------
-  const resetDemo = () => {
-    if (!window.confirm('Reset ALL sample data back to its original state? Every booking, study, report and edit made in this browser will be lost.')) return
-    if (ctx.resetDemo) {
-      ctx.resetDemo()
-      ctx.flash('Sample data reset.')
-    } else {
-      localStorage.removeItem('radhis-db-v2')
-      location.reload()
-    }
-  }
+  // ---- Database reload (data lives in Postgres now) ----------------------
+  const resetDemo = () => { ctx.reload?.(); ctx.flash('Data reloaded from the database.') }
 
   const tabBadges: Record<string, number> = {
     'Studies & Reports': stats.pendingReports,
@@ -1071,7 +1079,7 @@ export function AdminDash({ ctx }: { ctx: Ctx }) {
           <Card title="Database — 16 Phase 1 tables"
             subtitle="Click a table to preview its rows. The same schema and constraints exist as SQL for Postgres/Supabase."
             action={
-              <button className={btnDanger} onClick={resetDemo}>Reset sample data</button>
+              <button className={btnDanger} onClick={resetDemo}>Reload data</button>
             }>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {TABLES.map(table => (

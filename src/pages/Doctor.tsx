@@ -76,9 +76,9 @@ function Gallery({ db, studyId }: { db: any; studyId: number }) {
   return (
     <div className="flex flex-wrap gap-3">
       {images.map((img: any) =>
-        img.data_url ? (
+        (img.signed_url || img.data_url) ? (
           <figure key={img.image_id} className="w-36">
-            <img src={img.data_url} alt={img.file_path}
+            <img src={img.signed_url || img.data_url} alt={img.file_path}
               className="h-28 w-36 rounded-lg border border-slate-200 object-cover" />
             <figcaption className="mt-1 truncate text-xs text-slate-500" title={img.file_path}>
               {img.file_path}

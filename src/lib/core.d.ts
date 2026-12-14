@@ -19,12 +19,10 @@ export function aiOfStudy(db: DB, studyId: number): Row | undefined
 export function reportOfStudy(db: DB, studyId: number): Row | undefined
 export function imagesOfStudy(db: DB, studyId: number): Row[]
 export function pendingStudies(db: DB, doctorId?: number | null): Row[]
-export function loginUser(db: DB, username: string, password: string): Result
 export function registerPatient(db: DB, fields: Row): Result
 export function createStaff(db: DB, fields: Row): Result
 export function profileOf(db: DB, user: Row | null): Row | null
 export function updateProfile(db: DB, userId: number, fields: Row): Result
-export function changePassword(db: DB, userId: number, current: string, next: string): Result
 export function blockingMaintenance(db: DB, equipmentId: number, dateStr: string): Row | undefined
 export function validateBooking(db: DB, b: Row, excludeAppointmentId?: number | null): Result
 export function bookAppointment(db: DB, b: Row): Result

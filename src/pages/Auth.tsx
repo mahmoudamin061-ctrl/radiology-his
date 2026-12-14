@@ -1,12 +1,13 @@
 // ============================================================================
 // Authentication + profile pages: Login, Register (patients), Profile.
-// Login checks the users table via core.loginUser; registration creates the
-// USER login supertype row + its 1:1 PATIENT profile via registerPatient and
-// signs the new patient in immediately. Staff (doctor/technician/admin)
-// accounts are created by the admin, never self-registered.
+// Login is Supabase Auth (email + password, hashed server-side); registration
+// creates the Auth user, then the register_patient RPC atomically inserts the
+// USER supertype row + 1:1 PATIENT profile. Staff accounts are created by the
+// admin through api/admin.js, never self-registered.
 // ============================================================================
 import { useEffect, useState } from 'react'
-import { loginUser, registerPatient, updateProfile, changePassword } from '../lib/core'
+import { updateProfile } from '../lib/core'
+import { supabase } from '../lib/supabase'
 import {
   type Ctx, Card, Field, inputCls, btnCls, btnGhost, Err, Badge, StatCard, SectionTitle,
 } from '../components/ui'
@@ -33,21 +34,29 @@ export function LoginPage({ ctx, onLogin }: { ctx: Ctx; onLogin: (user: any) => 
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
 
-  /** Verify credentials, then hand the user to App. */
-  const attempt = (u: string, p: string) => {
-    const r = loginUser(ctx.db, u, p)
-    if (!r.ok) { setError(r.error || 'Sign-in failed.'); return }
+  /** Supabase Auth verifies credentials; App reloads RLS-visible data. */
+  const attempt = async (u: string, p: string) => {
+    if (!supabase) { setError('Supabase is not configured.'); return }
+    const { data, error } = await supabase.auth.signInWithPassword({ email: u.trim(), password: p })
+    if (error || !data.user) { setError(error?.message || 'Sign-in failed.'); return }
+    const { data: row } = await supabase.from('users').select('*').eq('auth_id', data.user.id).single()
+    if (!row || row.is_active === false) {
+      await supabase.auth.signOut()
+      setError('This account has been deactivated by the admin. Please contact the department.')
+      return
+    }
     setError('')
-    onLogin(r.user)
+    await ctx.reload?.()
+    onLogin(row)
   }
 
   return (
-    <AuthShell title="Sign in" text="Welcome back. Sign in with your username or email to open your dashboard.">
+    <AuthShell title="Sign in" text="Welcome back. Sign in with your email to open your dashboard.">
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); attempt(username, password) }}>
         <Err msg={error} />
-        <Field label="Username or email">
+        <Field label="Email">
           <input className={inputCls} value={username} autoComplete="username"
-            onChange={(e) => setUsername(e.target.value)} placeholder="Your username or email" />
+            onChange={(e) => setUsername(e.target.value)} placeholder="you@example.com" />
         </Field>
         <Field label="Password">
           <input className={inputCls} type="password" value={password} autoComplete="current-password"
@@ -79,14 +88,26 @@ export function RegisterPage({ ctx, onLogin }: { ctx: Ctx; onLogin: (user: any) 
   const [error, setError] = useState('')
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value })
 
-  const submit = () => {
-    // Local checks first (confirm match), then core enforces uniqueness etc.
+  const submit = async () => {
     if (f.password !== f.confirm) { setError('Password and confirmation do not match.'); return }
-    const r = ctx.update((d: any) => registerPatient(d, f))
-    if (!r?.ok) { setError(r?.error || 'Registration failed.'); return }
+    if (!supabase) { setError('Supabase is not configured.'); return }
+    // 1) Auth account (password hashed by Supabase, never stored in our tables).
+    const { data, error } = await supabase.auth.signUp({ email: f.email.trim(), password: f.password })
+    if (error || !data.user) { setError(error?.message || 'Registration failed.'); return }
+    if (!data.session) { setError('Account created — please sign in.'); ctx.go('login'); return }
+    // 2) Atomic users + patients rows via RPC (role fixed to patient in SQL).
+    const { data: created, error: rpcError } = await supabase.rpc('register_patient', {
+      p_username: f.username.trim(), p_full_name: f.full_name.trim(),
+      p_date_of_birth: f.date_of_birth || null, p_gender: f.gender,
+      p_phone: f.phone || null, p_blood_type: f.blood_type,
+      p_address: f.address || null, p_allergies: f.allergies || 'None known',
+      p_emergency_contact: f.emergency_contact || null,
+    })
+    if (rpcError) { setError(rpcError.message); return }
     setError('')
-    ctx.flash(`Welcome, ${r.patient.full_name} — your patient account is ready.`)
-    onLogin(r.user) // auto sign-in with the freshly created user
+    await ctx.reload?.()
+    ctx.flash(`Welcome, ${f.full_name.trim()} — your patient account is ready.`)
+    onLogin(created?.user ?? { auth_id: data.user.id, username: f.username.trim(), role: 'patient' })
   }
 
   return (
@@ -202,10 +223,14 @@ export function ProfilePage({ ctx }: { ctx: Ctx }) {
     ctx.flash('Profile saved.')
   }
 
-  const savePassword = () => {
+  const savePassword = async () => {
     if (pw.next !== pw.confirm) { setPwError('New password and confirmation do not match.'); return }
-    const r = ctx.update((d: any) => changePassword(d, user.user_id, pw.current, pw.next))
-    if (!r?.ok) { setPwError(r?.error || 'Could not change password.'); return }
+    if (!supabase) { setPwError('Supabase is not configured.'); return }
+    // Re-authenticate with the current password, then let Supabase Auth update it.
+    const { error: reauth } = await supabase.auth.signInWithPassword({ email: user.email, password: pw.current })
+    if (reauth) { setPwError('Current password is wrong.'); return }
+    const { error } = await supabase.auth.updateUser({ password: pw.next })
+    if (error) { setPwError(error.message); return }
     setPwError('')
     setPw({ current: '', next: '', confirm: '' })
     ctx.flash('Password changed.')
@@ -247,8 +272,8 @@ export function ProfilePage({ ctx }: { ctx: Ctx }) {
           <Err msg={error} />
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Email">
-              <input className={inputCls} type="email" value={form.email || ''}
-                onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              <input className={inputCls} type="email" value={form.email || ''} readOnly
+                title="Email is your sign-in identity and cannot be changed here" />
             </Field>
             {fields.map((fd) => (
               <Field key={fd.key} label={fd.label}>

@@ -4,8 +4,9 @@
 // Implements the 16-entity Phase 1 design. The same schema and constraints
 // exist as SQL in supabase/migrations/0001_schema.sql for a real
 // Postgres/Supabase deployment; this module enforces identical rules for the
-// built-in seeded demo database (browser localStorage) so the whole system is
-// demonstrable anywhere with sample data only — no real patient data.
+// in-memory view of the Supabase Postgres database (loaded under RLS by
+// src/lib/remote.ts) — Postgres is the only source of truth, and its
+// constraints/triggers re-check every rule this module validates for the UI.
 //
 // Every rule the UI relies on lives here (booking, cancel/reschedule, study
 // and report 1:1s, profiles, admin CRUD, maintenance blocking, chatbot), so
@@ -56,8 +57,8 @@ export const nextId = (rows, key) => rows.reduce((m, r) => Math.max(m, r[key] ??
 
 // ============================================================================
 // Seed data — a realistic, self-consistent sample department.
-// Demo logins (README): admin/admin123, dr.sara|dr.omar|dr.laila/doctor123,
-// tech.karim|tech.nour/tech123, hana|youssef|mariam/patient123.
+// Demo accounts are Supabase Auth users seeded by scripts/seed-supabase.mjs
+// (emails/passwords documented in the README only). No passwords live here.
 // ============================================================================
 export function seed() {
   const monWed = nextOn([1, 3])       // Dr. Sara works Mon & Wed 09:00–13:00
@@ -70,19 +71,19 @@ export function seed() {
   const saraPast2 = pastOn([1, 3], 9), omarPast2 = pastOn([2, 4], 11)
   return {
     users: [
-      { user_id: 1, username: 'admin', email: 'admin@radiology.demo', password: 'admin123', role: 'admin', is_active: true, created_at: d(-90) },
-      { user_id: 2, username: 'dr.sara', email: 'sara@radiology.demo', password: 'doctor123', role: 'doctor', is_active: true, created_at: d(-80) },
-      { user_id: 3, username: 'dr.omar', email: 'omar@radiology.demo', password: 'doctor123', role: 'doctor', is_active: true, created_at: d(-80) },
-      { user_id: 4, username: 'tech.karim', email: 'karim@radiology.demo', password: 'tech123', role: 'technician', is_active: true, created_at: d(-70) },
-      { user_id: 5, username: 'tech.nour', email: 'nour@radiology.demo', password: 'tech123', role: 'technician', is_active: true, created_at: d(-70) },
-      { user_id: 6, username: 'hana', email: 'hana@patient.demo', password: 'patient123', role: 'patient', is_active: true, created_at: d(-60) },
-      { user_id: 7, username: 'youssef', email: 'youssef@patient.demo', password: 'patient123', role: 'patient', is_active: true, created_at: d(-55) },
-      { user_id: 8, username: 'mariam', email: 'mariam@patient.demo', password: 'patient123', role: 'patient', is_active: true, created_at: d(-40) },
-      { user_id: 9, username: 'dr.laila', email: 'laila@radiology.demo', password: 'doctor123', role: 'doctor', is_active: true, created_at: d(-65) },
-      { user_id: 10, username: 'tech.mina', email: 'mina@radiology.demo', password: 'tech123', role: 'technician', is_active: true, created_at: d(-50) },
-      { user_id: 11, username: 'karim.patient', email: 'karim@patient.demo', password: 'patient123', role: 'patient', is_active: true, created_at: d(-35) },
-      { user_id: 12, username: 'salma', email: 'salma@patient.demo', password: 'patient123', role: 'patient', is_active: true, created_at: d(-25) },
-      { user_id: 13, username: 'tarek', email: 'tarek@patient.demo', password: 'patient123', role: 'patient', is_active: false, created_at: d(-20) },
+      { user_id: 1, username: 'admin', email: 'admin@radiology.demo', role: 'admin', is_active: true, created_at: d(-90) },
+      { user_id: 2, username: 'dr.sara', email: 'sara@radiology.demo', role: 'doctor', is_active: true, created_at: d(-80) },
+      { user_id: 3, username: 'dr.omar', email: 'omar@radiology.demo', role: 'doctor', is_active: true, created_at: d(-80) },
+      { user_id: 4, username: 'tech.karim', email: 'karim@radiology.demo', role: 'technician', is_active: true, created_at: d(-70) },
+      { user_id: 5, username: 'tech.nour', email: 'nour@radiology.demo', role: 'technician', is_active: true, created_at: d(-70) },
+      { user_id: 6, username: 'hana', email: 'hana@patient.demo', role: 'patient', is_active: true, created_at: d(-60) },
+      { user_id: 7, username: 'youssef', email: 'youssef@patient.demo', role: 'patient', is_active: true, created_at: d(-55) },
+      { user_id: 8, username: 'mariam', email: 'mariam@patient.demo', role: 'patient', is_active: true, created_at: d(-40) },
+      { user_id: 9, username: 'dr.laila', email: 'laila@radiology.demo', role: 'doctor', is_active: true, created_at: d(-65) },
+      { user_id: 10, username: 'tech.mina', email: 'mina@radiology.demo', role: 'technician', is_active: true, created_at: d(-50) },
+      { user_id: 11, username: 'karim.patient', email: 'karim@patient.demo', role: 'patient', is_active: true, created_at: d(-35) },
+      { user_id: 12, username: 'salma', email: 'salma@patient.demo', role: 'patient', is_active: true, created_at: d(-25) },
+      { user_id: 13, username: 'tarek', email: 'tarek@patient.demo', role: 'patient', is_active: false, created_at: d(-20) },
     ],
     patients: [
       { patient_id: 1, user_id: 6, full_name: 'Hana Adel', date_of_birth: '1998-04-12', gender: 'F', phone: '0100 111 2233', blood_type: 'O+', address: 'Nasr City, Cairo', allergies: 'None known', emergency_contact: 'Mother — 0100 999 8877' },
@@ -237,30 +238,18 @@ export function pendingStudies(db, doctorId = null) {
 // ============================================================================
 // Auth + profiles
 // ============================================================================
-export function loginUser(db, usernameOrEmail, password) {
-  // Accept either the username or the email (case-insensitive), so the
-  // ready-made demo accounts work whichever identifier is typed.
-  const id = String(usernameOrEmail).trim().toLowerCase()
-  const user = db.users.find(u =>
-    (u.username.toLowerCase() === id || u.email.toLowerCase() === id) && u.password === password)
-  if (!user) return { ok: false, error: 'Wrong username/email or password.' }
-  if (user.is_active === false) return { ok: false, error: 'This account has been deactivated by the admin. Please contact the department.' }
-  return { ok: true, user }
-}
-
 export function registerPatient(db, f) {
-  if (!f.full_name?.trim() || !f.username?.trim() || !f.email?.trim() || !f.password)
-    return { ok: false, error: 'Name, username, email and password are required.' }
+  if (!f.full_name?.trim() || !f.username?.trim() || !f.email?.trim())
+    return { ok: false, error: 'Name, username and email are required.' }
   if (db.users.some(u => u.username.toLowerCase() === f.username.trim().toLowerCase()))
     return { ok: false, error: 'This username is already taken.' }
   if (db.users.some(u => u.email.toLowerCase() === f.email.trim().toLowerCase()))
     return { ok: false, error: 'This email is already registered.' }
-  if (f.password.length < 6) return { ok: false, error: 'Password must be at least 6 characters.' }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) return { ok: false, error: 'Enter a valid email address.' }
   if (f.gender && !['M', 'F'].includes(f.gender)) return { ok: false, error: 'Gender must be M or F.' }
   if (f.date_of_birth && f.date_of_birth > today()) return { ok: false, error: 'Date of birth cannot be in the future.' }
   const uid = nextId(db.users, 'user_id')
-  const user = { user_id: uid, username: f.username.trim(), email: f.email.trim(), password: f.password, role: 'patient', is_active: true, created_at: today() }
+  const user = { user_id: uid, username: f.username.trim(), email: f.email.trim(), role: 'patient', is_active: true, created_at: today() }
   db.users.push(user)
   const patient = {
     patient_id: nextId(db.patients, 'patient_id'), user_id: uid, full_name: f.full_name.trim(),
@@ -275,15 +264,14 @@ export function registerPatient(db, f) {
 /** Admin creates a staff account (doctor/technician) with its 1:1 profile. */
 export function createStaff(db, f) {
   if (!['doctor', 'technician'].includes(f.role)) return { ok: false, error: 'Staff role must be doctor or technician.' }
-  if (!f.full_name?.trim() || !f.username?.trim() || !f.email?.trim() || !f.password)
-    return { ok: false, error: 'Name, username, email and password are required.' }
+  if (!f.full_name?.trim() || !f.username?.trim() || !f.email?.trim())
+    return { ok: false, error: 'Name, username and email are required.' }
   if (db.users.some(u => u.username.toLowerCase() === f.username.trim().toLowerCase()))
     return { ok: false, error: 'This username is already taken.' }
   if (db.users.some(u => u.email.toLowerCase() === f.email.trim().toLowerCase()))
     return { ok: false, error: 'This email is already registered.' }
-  if (f.password.length < 6) return { ok: false, error: 'Password must be at least 6 characters.' }
   const uid = nextId(db.users, 'user_id')
-  const user = { user_id: uid, username: f.username.trim(), email: f.email.trim(), password: f.password, role: f.role, is_active: true, created_at: today() }
+  const user = { user_id: uid, username: f.username.trim(), email: f.email.trim(), role: f.role, is_active: true, created_at: today() }
   db.users.push(user)
   let profile
   if (f.role === 'doctor') {
@@ -309,13 +297,9 @@ export const profileOf = (db, user) => {
 export function updateProfile(db, userId, fields) {
   const user = db.users.find(u => u.user_id === userId)
   if (!user) return { ok: false, error: 'User not found.' }
-  if (fields.email && db.users.some(u => u.user_id !== userId && u.email.toLowerCase() === fields.email.toLowerCase()))
-    return { ok: false, error: 'This email is already used by another account.' }
   if (fields.full_name !== undefined && !String(fields.full_name).trim())
     return { ok: false, error: 'Full name cannot be empty.' }
-  if (fields.email !== undefined && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(fields.email).trim()))
-    return { ok: false, error: 'Enter a valid email address.' }
-  if (fields.email) user.email = fields.email.trim()
+  // Email is the Supabase Auth identity; it is not edited from the profile.
   const profile = profileOf(db, user)
   if (profile) {
     // Whitelist editable columns per role; ids/foreign keys never change here.
@@ -327,15 +311,6 @@ export function updateProfile(db, userId, fields) {
     for (const k of allowed) if (fields[k] !== undefined) profile[k] = fields[k]
   }
   return { ok: true, user, profile }
-}
-
-export function changePassword(db, userId, current, next) {
-  const user = db.users.find(u => u.user_id === userId)
-  if (!user) return { ok: false, error: 'User not found.' }
-  if (user.password !== current) return { ok: false, error: 'Current password is wrong.' }
-  if (!next || next.length < 6) return { ok: false, error: 'New password must be at least 6 characters.' }
-  user.password = next
-  return { ok: true }
 }
 
 // ============================================================================
@@ -389,10 +364,10 @@ export function validateBooking(db, b, excludeAppointmentId = null) {
   const start = toMin(b.appt_time), end = start + (exam.duration_min || 30)
   if (start < toMin(sched.start_time) || end > toMin(sched.end_time))
     return { ok: false, error: `${doctor.full_name} works ${sched.start_time}–${sched.end_time} on ${DAY_NAMES[dow]}s. A ${exam.duration_min}-minute exam at ${b.appt_time} does not fit inside working hours — that time is outside working hours.` }
-  const overlaps = db.appointments.filter(a => {
+  const overlaps = [...db.appointments, ...(db.busy_appointments ?? [])].filter(a => {
     if (!active(a) || a.appointment_id === excludeAppointmentId || a.appt_date !== b.appt_date) return false
     const aStart = toMin(a.appt_time)
-    const aEnd = aStart + (examOf(db, a)?.duration_min || 30)
+    const aEnd = aStart + (a.duration_min || examOf(db, a)?.duration_min || 30)
     return start < aEnd && aStart < end
   })
   if (overlaps.some(a => a.doctor_id === b.doctor_id))
@@ -426,7 +401,7 @@ export function availableSlots(db, doctorId, dateStr, equipmentId = null, durati
   for (let mins = sh * 60 + sm; mins < eh * 60 + em; mins += 30) {
     const time = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`
     const slotEnd = mins + durationMin
-    const clash = db.appointments.filter(a => {
+    const clash = [...db.appointments, ...(db.busy_appointments ?? [])].filter(a => {
       if (!active(a) || a.appt_date !== dateStr || a.appointment_id === excludeAppointmentId) return false
       const [ah, am] = a.appt_time.split(':').map(Number)
       const aStart = ah * 60 + am, aEnd = aStart + (examOf(db, a)?.duration_min || 30)
