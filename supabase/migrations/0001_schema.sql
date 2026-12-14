@@ -177,17 +177,22 @@ create unique index uq_appointments_equipment_slot
 -- constraint can express it. Cancelled rows are skipped: cancelling an old
 -- appointment must never fail just because the schedule changed since.
 create or replace function check_doctor_hours() returns trigger as $$
+declare
+  exam_minutes int;
 begin
-  if new.status = 'cancelled' then
+  -- Only new/rescheduled bookings are validated; completing or cancelling
+  -- an existing appointment must never fail because hours changed since.
+  if new.status <> 'booked' then
     return new;
   end if;
+  select duration_min into exam_minutes from exam_catalog where exam_id = new.exam_id;
   if not exists (
     select 1
     from doctor_schedules s
     where s.doctor_id = new.doctor_id
       and s.day_of_week = extract(dow from new.appt_date)::int  -- 0 = Sunday
       and new.appt_time >= s.start_time
-      and new.appt_time <  s.end_time
+      and new.appt_time + make_interval(mins => coalesce(exam_minutes, 30)) <= s.end_time
   ) then
     raise exception 'Appointment on % at % is outside the doctor working hours',
       new.appt_date, new.appt_time;
@@ -272,7 +277,7 @@ create table maintenance (
   maintenance_id   bigint generated always as identity primary key,
   equipment_id     bigint not null references equipment (equipment_id),
   maintenance_date date not null,
-  type             text check (type in ('Preventive', 'Corrective')),
+  type             text check (type in ('Preventive', 'Corrective', 'Calibration', 'Safety check')),
   description      text,
   cost             numeric(12, 2) check (cost >= 0),   -- EGP
   next_due_date    date,
@@ -329,6 +334,64 @@ $$ language plpgsql;
 create trigger trg_equipment_bookable
   before insert or update on appointments
   for each row execute function check_equipment_bookable();
+
+-- Duration-overlap double-booking guard (same rule as core.js): a booked
+-- appointment blocks its doctor and machine for the whole exam duration,
+-- not only at the exact start time. The partial unique indexes above cover
+-- exact-start collisions; this trigger covers overlapping intervals.
+create or replace function check_no_overlap() returns trigger as $$
+declare
+  exam_minutes int;
+begin
+  if new.status <> 'booked' then
+    return new;
+  end if;
+  select duration_min into exam_minutes from exam_catalog where exam_id = new.exam_id;
+  if exists (
+    select 1
+    from appointments a
+    join exam_catalog e on e.exam_id = a.exam_id
+    where a.appointment_id <> new.appointment_id
+      and a.appt_date = new.appt_date
+      and a.status = 'booked'
+      and (a.doctor_id = new.doctor_id or a.equipment_id = new.equipment_id)
+      and new.appt_time < a.appt_time + make_interval(mins => e.duration_min)
+      and a.appt_time < new.appt_time + make_interval(mins => coalesce(exam_minutes, 30))
+  ) then
+    raise exception 'Overlapping booking for this doctor or machine on % at %',
+      new.appt_date, new.appt_time;
+  end if;
+  return new;
+end;
+$$ language plpgsql;
+
+create trigger trg_no_overlap
+  before insert or update on appointments
+  for each row execute function check_no_overlap();
+
+-- Maintenance status keeps equipment.status in sync (same rule as core.js):
+-- in-progress work flips the machine to 'maintenance'; when no in-progress
+-- work remains it returns to 'active' (retired machines stay retired).
+create or replace function sync_equipment_status() returns trigger as $$
+declare
+  eq_id bigint := coalesce(new.equipment_id, old.equipment_id);
+begin
+  update equipment e
+  set status = case
+    when e.status = 'retired' then 'retired'
+    when exists (select 1 from maintenance m
+                 where m.equipment_id = eq_id and m.status = 'in_progress')
+      then 'maintenance'
+    else 'active'
+  end
+  where e.equipment_id = eq_id;
+  return coalesce(new, old);
+end;
+$$ language plpgsql;
+
+create trigger trg_sync_equipment_status
+  after insert or update or delete on maintenance
+  for each row execute function sync_equipment_status();
 
 create table chat_sessions (
   session_id bigint generated always as identity primary key,

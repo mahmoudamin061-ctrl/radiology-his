@@ -95,20 +95,20 @@ insert into studies (study_id, appointment_id, equipment_id, technician_id, body
 insert into studies (study_id, appointment_id, equipment_id, technician_id, body_part, study_date, status) overriding system value values (7, 14, 2, 2, 'Knee', '2026-12-10', 'performed');
 
 -- images (9 rows)
-insert into images (image_id, study_id, file_path, file_format, uploaded_at) overriding system value values (1, 1, 'demo/chest-pa-001.dcm', 'DICOM', '2026-12-07');
-insert into images (image_id, study_id, file_path, file_format, uploaded_at) overriding system value values (2, 2, 'demo/ct-abdomen-001.dcm', 'DICOM', '2026-12-09');
-insert into images (image_id, study_id, file_path, file_format, uploaded_at) overriding system value values (3, 2, 'demo/ct-abdomen-002.dcm', 'DICOM', '2026-12-09');
-insert into images (image_id, study_id, file_path, file_format, uploaded_at) overriding system value values (4, 3, 'demo/pelvic-us-001.png', 'PNG', '2026-12-11');
-insert into images (image_id, study_id, file_path, file_format, uploaded_at) overriding system value values (5, 4, 'demo/mri-brain-001.dcm', 'DICOM', '2026-12-12');
-insert into images (image_id, study_id, file_path, file_format, uploaded_at) overriding system value values (6, 4, 'demo/mri-brain-002.dcm', 'DICOM', '2026-12-12');
-insert into images (image_id, study_id, file_path, file_format, uploaded_at) overriding system value values (7, 5, 'demo/hand-xray-001.dcm', 'DICOM', '2026-12-04');
+insert into images (image_id, study_id, file_path, file_format, uploaded_at) overriding system value values (1, 1, 'demo/chest-pa-001.dcm', 'DICOM', '2026-12-09');
+insert into images (image_id, study_id, file_path, file_format, uploaded_at) overriding system value values (2, 2, 'demo/ct-abdomen-001.dcm', 'DICOM', '2026-12-10');
+insert into images (image_id, study_id, file_path, file_format, uploaded_at) overriding system value values (3, 2, 'demo/ct-abdomen-002.dcm', 'DICOM', '2026-12-10');
+insert into images (image_id, study_id, file_path, file_format, uploaded_at) overriding system value values (4, 3, 'demo/pelvic-us-001.png', 'PNG', '2026-12-08');
+insert into images (image_id, study_id, file_path, file_format, uploaded_at) overriding system value values (5, 4, 'demo/mri-brain-001.dcm', 'DICOM', '2026-12-02');
+insert into images (image_id, study_id, file_path, file_format, uploaded_at) overriding system value values (6, 4, 'demo/mri-brain-002.dcm', 'DICOM', '2026-12-02');
+insert into images (image_id, study_id, file_path, file_format, uploaded_at) overriding system value values (7, 5, 'demo/hand-xray-001.dcm', 'DICOM', '2026-12-09');
 insert into images (image_id, study_id, file_path, file_format, uploaded_at) overriding system value values (8, 6, 'demo/abdomen-us-001.png', 'PNG', '2026-12-02');
 insert into images (image_id, study_id, file_path, file_format, uploaded_at) overriding system value values (9, 7, 'demo/mri-knee-001.dcm', 'DICOM', '2026-12-10');
 
 -- reports (5 rows)
-insert into reports (report_id, study_id, doctor_id, findings, impression, report_date, status) overriding system value values (1, 1, 1, 'Lung fields are clear. No focal consolidation. Cardiac silhouette within normal limits.', 'Normal chest radiograph.', '2026-12-08', 'final');
+insert into reports (report_id, study_id, doctor_id, findings, impression, report_date, status) overriding system value values (1, 1, 1, 'Lung fields are clear. No focal consolidation. Cardiac silhouette within normal limits.', 'Normal chest radiograph.', '2026-12-09', 'final');
 insert into reports (report_id, study_id, doctor_id, findings, impression, report_date, status) overriding system value values (2, 2, 2, 'Liver, spleen and kidneys appear normal. No free fluid. Appendix not dilated.', 'No acute abdominal findings.', '2026-12-10', 'final');
-insert into reports (report_id, study_id, doctor_id, findings, impression, report_date, status) overriding system value values (3, 5, 1, 'No fracture. Joint spaces preserved. Soft tissues unremarkable.', 'Normal hand radiograph.', '2026-12-05', 'final');
+insert into reports (report_id, study_id, doctor_id, findings, impression, report_date, status) overriding system value values (3, 5, 1, 'No fracture. Joint spaces preserved. Soft tissues unremarkable.', 'Normal hand radiograph.', '2026-12-09', 'final');
 insert into reports (report_id, study_id, doctor_id, findings, impression, report_date, status) overriding system value values (4, 6, 2, 'Gallbladder contains a 9 mm mobile stone. No wall thickening. CBD not dilated.', 'Cholelithiasis without cholecystitis.', '2026-12-03', 'final');
 insert into reports (report_id, study_id, doctor_id, findings, impression, report_date, status) overriding system value values (5, 3, 3, 'Draft — uterus and ovaries visualised; measurements to be confirmed.', 'Draft, pending final review.', '2026-12-13', 'draft');
 
@@ -142,3 +142,30 @@ insert into contact_messages (message_id, sender_name, sender_email, subject, me
 insert into contact_messages (message_id, sender_name, sender_email, subject, message, sent_at, status) overriding system value values (3, 'Omar K.', 'omar.k@example.com', 'Insurance', 'Do you accept medical insurance for CT scans?', '2026-12-08', 'resolved');
 insert into contact_messages (message_id, sender_name, sender_email, subject, message, sent_at, status) overriding system value values (4, 'Dina M.', 'dina@example.com', 'Report timing', 'How long does a chest X-ray report take?', '2026-12-13', 'unread');
 
+
+-- Restart every identity sequence past the seeded IDs, so the first
+-- auto-generated insert after seeding does not collide with a seeded PK.
+do $$
+declare
+  t text;
+  pk text;
+begin
+  foreach t in array array['users','patients','doctors','technicians','equipment',
+    'exam_catalog','doctor_schedules','appointments','studies','images','reports',
+    'ai_analyses','maintenance','chat_sessions','chat_messages','contact_messages']
+  loop
+    pk := case t
+      when 'users' then 'user_id' when 'patients' then 'patient_id'
+      when 'doctors' then 'doctor_id' when 'technicians' then 'technician_id'
+      when 'equipment' then 'equipment_id' when 'exam_catalog' then 'exam_id'
+      when 'doctor_schedules' then 'schedule_id' when 'appointments' then 'appointment_id'
+      when 'studies' then 'study_id' when 'images' then 'image_id'
+      when 'reports' then 'report_id' when 'ai_analyses' then 'analysis_id'
+      when 'maintenance' then 'maintenance_id' when 'chat_sessions' then 'session_id'
+      when 'chat_messages' then 'message_id' when 'contact_messages' then 'message_id'
+    end;
+    execute format(
+      'select setval(pg_get_serial_sequence(%L, %L), coalesce((select max(%I) from %I), 1))',
+      t, pk, pk, t);
+  end loop;
+end $$;

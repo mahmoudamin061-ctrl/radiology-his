@@ -319,7 +319,7 @@ it — redeploy the folder after changes.
 **Database (production path).** To run the same design on a real database:
 
 1. Create a project at [supabase.com](https://supabase.com).
-2. Open the **SQL Editor**, paste `supabase/migrations/0001_schema.sql`,
+2. Open the **SQL Editor**, paste `supabase/migrations/0001_schema.sql` then `supabase/migrations/0002_seed.sql`,
    and run it (or `supabase db push` with the CLI). This creates the
    16 tables, partial unique indexes, booking triggers, indexes and the
    `equipment_usage` view.
@@ -356,7 +356,8 @@ radiology-his-app/
 │   └── test-booking.mjs        # Automated rule checks (npm test)
 ├── supabase/
 │   └── migrations/
-│       └── 0001_schema.sql     # PostgreSQL/Supabase schema (16 tables)
+│       ├── 0001_schema.sql     # PostgreSQL/Supabase schema (16 tables)
+│       └── 0002_seed.sql       # Seed rows + identity-sequence restart
 └── docs/
     └── DISCUSSION_WALKTHROUGH.md  # Demo script + likely discussion questions
 ```
