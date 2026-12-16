@@ -2,7 +2,7 @@
   <img src="public/logo.svg" alt="RadFlow — Radiology Hospital Information System" width="420" />
 </p>
 
-# RadFlow — Radiology Hospital Information System 
+# RadFlow — Radiology Hospital Information System :
 
 **SBES150 Database Systems for Medical Data — Final Project, Phase 2**
 Biomedical and Healthcare Data Engineering (BDE), Faculty of Engineering, Cairo University
