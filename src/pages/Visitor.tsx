@@ -46,11 +46,11 @@ const FAQS: [string, string][] = [
 export function Faq() {
   const [open, setOpen] = useState<number | null>(0)
   return (
-    <div className="divide-y divide-slate-200 rounded-3xl border border-slate-200 bg-white shadow-card">
+    <div className="divide-y divide-[#e3f0ec] rounded-[1.75rem] border border-[#dcebe6] bg-white/95 shadow-card">
       {FAQS.map(([q, a], i) => (
         <div key={q}>
           <button type="button" onClick={() => setOpen(open === i ? null : i)}
-            className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left font-semibold text-[#0a1628] hover:text-teal-700"
+            className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left font-semibold text-[#17312c] hover:text-teal-700"
             aria-expanded={open === i}>
             {q}
             <span className="text-teal-600">{open === i ? '−' : '+'}</span>
@@ -99,7 +99,7 @@ function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
   return (
     <Card>
       <div className="flex items-start justify-between gap-3">
-        <h3 className="font-bold text-[#0a1628]">{exam.exam_name}</h3>
+        <h3 className="font-bold text-[#17312c]">{exam.exam_name}</h3>
         <Badge tone="teal">{exam.modality_type}</Badge>
       </div>
       <p className="mt-1 text-sm text-slate-500">{exam.description}</p>
@@ -109,7 +109,7 @@ function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
         <div className="flex justify-between border-t border-slate-100 pt-1">
           <dt>Price</dt><dd className="text-base font-extrabold text-teal-700">{money(exam.price)}</dd></div>
       </dl>
-      <p className="mt-3 rounded-lg bg-teal-50 px-3 py-2 text-xs leading-relaxed text-teal-900">
+      <p className="mt-3 rounded-xl bg-teal-50 px-3 py-2 text-xs leading-relaxed text-teal-900">
         <span className="font-bold">Preparation:</span> {exam.preparation || 'No special preparation.'}
       </p>
       <button type="button" className={`${btnCls} mt-4 w-full`} onClick={() => ctx.go(bookTarget(ctx, { examId: exam.exam_id }))}>
@@ -140,19 +140,19 @@ export function Home({ ctx }: { ctx: Ctx }) {
   return (
     <div className="space-y-14">
       {/* ---- Hero ---- */}
-      <section className="relative overflow-hidden rounded-[2rem] bg-[#0a1628] text-white shadow-lift">
+      <section className="relative overflow-hidden rounded-[2rem] border border-[#dcebe6] bg-white text-[#17312c] shadow-card">
         <img src={heroCt} alt="CT scanner in the radiology department"
-          className="absolute inset-0 h-full w-full object-cover opacity-45" />
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-[#060f1f]/95 via-[#0a1628]/85 to-[#0a1628]/55 sm:to-transparent" />
+          className="absolute inset-y-0 right-0 h-full w-full object-cover opacity-35 sm:w-[62%] sm:opacity-90" />
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-white via-white/92 to-teal-100/35" />
         <div className="relative max-w-2xl px-6 py-16 sm:px-12 sm:py-20">
-          <p className="inline-flex items-center gap-2 rounded-full bg-teal-500/15 px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[.14em] text-teal-200 ring-1 ring-teal-400/40 sm:text-xs">
-            <span aria-hidden className="h-2 w-2 rounded-full bg-teal-300" />
+          <p className="inline-flex items-center gap-2 rounded-full bg-teal-100 px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[.14em] text-teal-700 ring-1 ring-teal-200 sm:text-xs">
+            <span aria-hidden className="h-2 w-2 rounded-full bg-teal-500" />
             RadFlow · Radiology Department
           </p>
           <h1 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl">
             Book your scan, follow your study, read your doctor’s report — in one place.
           </h1>
-          <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-200">
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">
             CT, MRI, X-Ray, Ultrasound and Mammography with transparent catalog prices,
             preparation guidance, and reports signed by our radiologists.
           </p>
@@ -161,13 +161,13 @@ export function Home({ ctx }: { ctx: Ctx }) {
               {ctx.user?.role === 'patient' ? 'Book an appointment' : 'Create a patient account'}
             </button>
             <button type="button" onClick={() => ctx.go('exams')}
-              className="inline-flex min-h-[44px] items-center rounded-xl border border-white/50 bg-white/5 px-5 py-2.5 text-sm font-bold text-white backdrop-blur transition hover:bg-white/15">
+              className="inline-flex min-h-[44px] items-center rounded-full border border-teal-200 bg-white/90 px-5 py-2.5 text-sm font-bold text-teal-800 shadow-sm backdrop-blur transition hover:bg-teal-50">
               Browse exams &amp; prices
             </button>
           </div>
-          <ul className="mt-8 flex flex-wrap gap-2 text-xs font-bold text-slate-100">
+          <ul className="mt-8 flex flex-wrap gap-2 text-xs font-bold text-teal-800">
             {['Transparent catalog prices', 'No double-booking — doctor or machine', 'Doctor-signed reports online'].map(t => (
-              <li key={t} className="rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/20">{t}</li>
+              <li key={t} className="rounded-full bg-white/85 px-3 py-1.5 shadow-sm ring-1 ring-teal-100">{t}</li>
             ))}
           </ul>
         </div>
@@ -191,13 +191,13 @@ export function Home({ ctx }: { ctx: Ctx }) {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {modalities.map((m) => (
             <button key={m.name} type="button" onClick={() => ctx.go('exams')}
-              className="group overflow-hidden rounded-3xl border border-slate-200 bg-white text-left shadow-card transition hover:-translate-y-1 hover:shadow-lift">
+              className="group overflow-hidden rounded-[1.75rem] border border-[#dcebe6] bg-white/95 text-left shadow-card transition hover:-translate-y-1 hover:shadow-lift">
               <span className="block overflow-hidden">
                 <img loading="lazy" src={m.img} alt={`${m.name} imaging`}
                   className="h-40 w-full object-cover transition duration-500 group-hover:scale-105" />
               </span>
               <div className="p-4">
-                <h3 className="font-bold text-[#0a1628] group-hover:text-teal-700">{m.name}</h3>
+                <h3 className="font-bold text-[#17312c] group-hover:text-teal-700">{m.name}</h3>
                 <p className="mt-1 text-sm text-slate-500">{m.text}</p>
                 <p className="mt-2 text-sm font-semibold text-teal-700">See exams →</p>
               </div>
@@ -211,11 +211,11 @@ export function Home({ ctx }: { ctx: Ctx }) {
         <SectionTitle kicker="How it works" title="From booking to report in four steps" />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {steps.map(([t, text]) => (
-            <div key={t} className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-card">
+            <div key={t} className="rounded-[1.75rem] border border-[#dcebe6] bg-white/95 p-6 shadow-card">
               <span aria-hidden className="mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-400 to-teal-700 text-base font-extrabold text-white shadow-glow">
                 {t.charAt(0)}
               </span>
-              <h3 className="font-extrabold text-[#0a1628]">{t.slice(4)}</h3>
+              <h3 className="font-extrabold text-[#17312c]">{t.slice(4)}</h3>
               <p className="mt-1 text-sm leading-relaxed text-slate-500">{text}</p>
             </div>
           ))}
@@ -240,7 +240,7 @@ export function Home({ ctx }: { ctx: Ctx }) {
         <div className="grid gap-4 md:grid-cols-3">
           {db.doctors.map((doc: any) => (
             <Card key={doc.doctor_id}>
-              <h3 className="font-bold text-[#0a1628]">{doc.full_name}</h3>
+              <h3 className="font-bold text-[#17312c]">{doc.full_name}</h3>
               <Badge tone="sky">{doc.specialization}</Badge>
               <p className="mt-2 text-sm text-slate-500">{doc.bio}</p>
               <p className="mt-2 text-xs text-slate-400">
@@ -300,7 +300,7 @@ export function ExamsPage({ ctx }: { ctx: Ctx }) {
           {['All', ...MODALITIES].map((m) => (
             <button key={m} type="button" onClick={() => setModality(m)}
               className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
-                modality === m ? 'bg-[#0a1628] text-white' : 'bg-white text-slate-600 border border-slate-300 hover:border-teal-500 hover:text-teal-700'}`}>
+                modality === m ? 'bg-teal-100 text-teal-800 ring-1 ring-inset ring-teal-200' : 'bg-white text-slate-600 border border-slate-200 hover:border-teal-400 hover:text-teal-700'}`}>
               {m}
             </button>
           ))}
@@ -356,7 +356,7 @@ export function DoctorsPage({ ctx }: { ctx: Ctx }) {
               <Card key={doc.doctor_id}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-lg font-bold text-[#0a1628]">{doc.full_name}</h3>
+                    <h3 className="text-lg font-bold text-[#17312c]">{doc.full_name}</h3>
                     <Badge tone="sky">{doc.specialization}</Badge>
                   </div>
                   {upcoming > 0 && (
@@ -405,7 +405,7 @@ export function ContactPage({ ctx }: { ctx: Ctx }) {
           {info.map(([label, value, sub]) => (
             <Card key={label}>
               <p className="text-xs font-bold uppercase tracking-widest text-teal-600">{label}</p>
-              <p className="mt-1 font-bold text-[#0a1628]">{value}</p>
+              <p className="mt-1 font-bold text-[#17312c]">{value}</p>
               <p className="mt-0.5 text-sm text-slate-500">{sub}</p>
             </Card>
           ))}
@@ -453,16 +453,16 @@ export function TeamPage({ ctx: _ctx }: { ctx: Ctx }) {
                   className="h-16 w-16 rounded-full object-cover ring-2 ring-teal-200" />
               ) : (
                 <span aria-hidden
-                  className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#0B2A4A] to-[#0A8F8F] text-xl font-extrabold tracking-wide text-white ring-2 ring-teal-200">
+                  className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-teal-400 to-teal-700 text-xl font-extrabold tracking-wide text-white ring-2 ring-teal-200">
                   {m.initials}
                 </span>
               )}
-              <p className="mt-3 font-bold text-[#0a1628]">{m.name}</p>
+              <p className="mt-3 font-bold text-[#17312c]">{m.name}</p>
               {m.role && <p className="mt-0.5 text-xs font-bold uppercase tracking-widest text-teal-600">{m.role}</p>}
               <p className="mt-0.5 text-sm text-slate-500">Student ID {m.id}</p>
               <a href={m.linkedin} target="_blank" rel="noreferrer"
                 aria-label={`${m.name} on LinkedIn`}
-                className="mt-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-xs font-bold text-[#0B2A4A] transition hover:border-teal-400 hover:text-teal-700">
+                className="mt-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-xs font-bold text-[#17312c] transition hover:border-teal-400 hover:text-teal-700">
                 <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
                   <path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.47-.9 1.63-1.85 3.36-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45z" />
                 </svg>

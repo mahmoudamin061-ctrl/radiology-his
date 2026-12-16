@@ -47,14 +47,14 @@ function AutoSlotPicker({ examId, date, value, onPick, excludeAppointmentId }: {
   if (slots === null) return <p className="text-sm text-slate-500">Checking radiologist and machine availability…</p>
   if (err) return <p className="text-sm text-rose-700">{err}</p>
   if (!slots.length) return (
-    <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+    <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
       No time on this day has both a radiologist and a machine free for this exam. Pick another day.
     </div>)
   return (
     <div className="flex flex-wrap gap-2">
       {slots.map(t => (
         <button key={t} type="button" onClick={() => onPick(t)}
-          className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition ${value === t ? 'bg-teal-600 text-white shadow' : 'border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100'}`}>
+          className={`rounded-xl px-3.5 py-2 text-sm font-semibold transition ${value === t ? 'bg-teal-600 text-white shadow' : 'border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100'}`}>
           {t}
         </button>))}
     </div>)
@@ -178,12 +178,12 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
           text="Book scans, follow your studies and read your signed reports." />
 
         {/* Tabs */}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-fit max-w-full flex-wrap gap-1.5 rounded-[1.75rem] border border-[#dcebe6] bg-white/90 p-2 shadow-card">
           {TABS.map(([key, label]) => (
             <button key={key} type="button" onClick={() => setTab(key)}
               className={`min-h-[44px] rounded-full px-5 py-2.5 text-sm font-bold transition ${
-                tab === key ? 'bg-gradient-to-b from-navy-700 to-navy-900 text-white shadow-card'
-                  : 'border border-slate-300 bg-white text-slate-600 shadow-sm hover:border-teal-500 hover:text-teal-700'}`}>
+                tab === key ? 'bg-teal-100 text-teal-800 shadow-[inset_0_0_0_1px_rgba(21,154,140,.22)]'
+                  : 'text-slate-600 hover:bg-teal-50 hover:text-teal-800'}`}>
               {label}
             </button>
           ))}
@@ -205,9 +205,9 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                 action={<button type="button" className={btnCls} onClick={() => setTab('book')}>Book a scan</button>}>
                 {upcoming[0] ? (
                   <div className="space-y-2 text-sm text-slate-600">
-                    <p className="text-base font-bold text-[#0a1628]">{examOfAppt(upcoming[0])?.exam_name}</p>
+                    <p className="text-base font-bold text-[#17312c]">{examOfAppt(upcoming[0])?.exam_name}</p>
                     <p>{fmtDate(upcoming[0].appt_date)} at {upcoming[0].appt_time} · {nameOf(db, 'doctors', 'doctor_id', upcoming[0].doctor_id)}</p>
-                    <p className="rounded-lg bg-teal-50 px-3 py-2 text-teal-900">
+                    <p className="rounded-xl bg-teal-50 px-3 py-2 text-teal-900">
                       <span className="font-bold">Preparation:</span> {examOfAppt(upcoming[0])?.preparation || 'No special preparation.'}
                     </p>
                   </div>
@@ -218,7 +218,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                 {finalReports.length === 0
                   ? <Empty title="No ready reports yet" text="Final reports appear here after the doctor signs them." />
                   : <ul className="space-y-2 text-sm">{finalReports.slice(0, 3).map((r: any) => (
-                      <li key={r.report_id} className="rounded-lg border border-slate-100 bg-slate-50 px-4 py-3">
+                      <li key={r.report_id} className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
                         <span className="font-semibold">{examOfAppt(apptOf(db.studies.find((x: any) => x.study_id === r.study_id)))?.exam_name || 'Study'}</span>
                         <span className="text-slate-500"> · signed {fmtDate(r.report_date)}</span>
                       </li>))}</ul>}
@@ -233,7 +233,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                     {notifications.map((n, i) => (
                       <li key={i}>
                         <button type="button" onClick={() => n.go && setTab(n.go)}
-                          className="flex w-full items-start gap-3 rounded-lg border border-slate-100 bg-slate-50 px-4 py-3 text-left text-sm text-slate-700 hover:border-teal-300">
+                          className="flex w-full items-start gap-3 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-left text-sm text-slate-700 hover:border-teal-300">
                           <Badge tone={n.tone as any}>{n.tone === 'green' ? 'Report' : n.tone === 'amber' ? 'Waiting' : 'Visit'}</Badge>
                           <span>{n.text}</span>
                         </button>
@@ -271,7 +271,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
               </div>
 
               {exam && (
-                <p className="rounded-lg bg-teal-50 px-4 py-3 text-sm text-teal-900">
+                <p className="rounded-xl bg-teal-50 px-4 py-3 text-sm text-teal-900">
                   <strong>{exam.exam_name}</strong> — {exam.description}<br />
                   <span className="font-semibold">Preparation:</span> {exam.preparation}
                 </p>
@@ -285,14 +285,14 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
               </Field>
 
               {/* Price summary + confirm */}
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[#0a1628] px-5 py-4 text-white">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-[1.5rem] border border-teal-100 bg-teal-50 px-5 py-4 text-[#17312c]">
                 <div className="text-sm">
-                  <div className="text-slate-300">
+                  <div className="text-slate-500">
                     {exam?.exam_name} · radiologist + machine assigned automatically
                     {date && time ? ` · ${fmtDate(date)} at ${time}` : ' · pick a date and slot'}
                   </div>
                   <div className="text-xl font-extrabold">{exam ? money(exam.price) : '—'}
-                    <span className="ml-2 text-sm font-medium text-slate-300">payable at reception</span></div>
+                    <span className="ml-2 text-sm font-medium text-slate-500">payable at reception</span></div>
                 </div>
                 <button type="button" className={btnCls} disabled={!date || !time || !reason.trim()}
                   onClick={confirmBooking}>
@@ -341,7 +341,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                   return (
                     <Card key={s.study_id}>
                       <div className="flex flex-wrap items-start justify-between gap-2">
-                        <h3 className="font-bold text-[#0a1628]">{x?.exam_name || `${s.body_part} study`}</h3>
+                        <h3 className="font-bold text-[#17312c]">{x?.exam_name || `${s.body_part} study`}</h3>
                         <StatusBadge status={s.status} />
                       </div>
                       <p className="mt-1 text-sm text-slate-500">
@@ -353,10 +353,10 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                         <div className="mt-3 flex flex-wrap gap-2">
                           {images.map((img: any) => (isDisplayableImage(img) && (img.signed_url || img.data_url)) ? (
                             <img key={img.image_id} src={img.data_url || img.signed_url} alt={img.file_path}
-                              className="h-24 w-24 rounded-lg border border-slate-200 object-cover" />
+                              className="h-24 w-24 rounded-xl border border-slate-200 object-cover" />
                           ) : (
                             <span key={img.image_id} title={img.file_path}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-600">
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-600">
                               <Badge tone="navy">{img.file_format}</Badge>{img.file_path}
                             </span>
                           ))}
@@ -365,9 +365,9 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
 
                       {/* AI-assist record (assist only — not a diagnosis) */}
                       {ai && (
-                        <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50/60 p-3.5">
+                        <div className="mt-3 rounded-2xl border border-teal-200 bg-teal-50/60 p-3.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-sm font-bold text-[#0a1628]">AI assist{report?.status === 'final' ? ` — ${ai.classification}` : ' — with your doctor for review'}</span>
+                            <span className="text-sm font-bold text-[#17312c]">AI assist{report?.status === 'final' ? ` — ${ai.classification}` : ' — with your doctor for review'}</span>
                             <Badge tone="teal">doctor review</Badge>
                           </div>
                           <p className="mt-1 text-sm text-slate-600">An AI-assist record was created for the reporting doctor. The detailed findings are reviewed by your doctor first — your signed report is the medical result.</p>
@@ -417,7 +417,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                     return (
                       <Card key={r.report_id}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="font-bold text-[#0a1628]">{x?.exam_name || 'Study report'}</h3>
+                          <h3 className="font-bold text-[#17312c]">{x?.exam_name || 'Study report'}</h3>
                           <Badge tone="amber">being prepared</Badge>
                         </div>
                         <p className="mt-1 text-sm text-slate-500">
@@ -431,7 +431,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                     <Card key={r.report_id}
                       action={<button type="button" className={btnGhost} onClick={() => print(r)}>Print report</button>}>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-lg font-bold text-[#0a1628]">{x?.exam_name || 'Radiology report'}</h3>
+                        <h3 className="text-lg font-bold text-[#17312c]">{x?.exam_name || 'Radiology report'}</h3>
                         <Badge tone="green">final</Badge>
                       </div>
                       <p className="mt-1 text-sm text-slate-500">
@@ -439,9 +439,9 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                         {s && <> · Study {fmtDate(s.study_date)} · {s.body_part}</>}
                       </p>
                       <div className="mt-3 space-y-3 text-sm leading-relaxed text-slate-700">
-                        <p><span className="font-bold text-[#0a1628]">Findings:</span> {r.findings}</p>
-                        <p className="rounded-lg bg-teal-50 px-3.5 py-2.5">
-                          <span className="font-bold text-[#0a1628]">Impression:</span> {r.impression}
+                        <p><span className="font-bold text-[#17312c]">Findings:</span> {r.findings}</p>
+                        <p className="rounded-xl bg-teal-50 px-3.5 py-2.5">
+                          <span className="font-bold text-[#17312c]">Impression:</span> {r.impression}
                         </p>
                       </div>
                     </Card>

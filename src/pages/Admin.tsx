@@ -52,7 +52,7 @@ function BarChart({ data, format = (v: number) => String(v), color = 'bg-teal-50
     <div className="flex h-44 items-end gap-3 pt-2">
       {data.map(([label, value]) => (
         <div key={label} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-          <span className="text-xs font-semibold text-[#0e1f38]">{format(value)}</span>
+          <span className="text-xs font-semibold text-[#17312c]">{format(value)}</span>
           <div className={`w-full max-w-14 rounded-t ${color}`}
             style={{ height: `${Math.max(4, Math.round((value / max) * 120))}px` }}
             title={`${label}: ${format(value)}`} />
@@ -66,7 +66,7 @@ function BarChart({ data, format = (v: number) => String(v), color = 'bg-teal-50
 }
 
 /** Horizontal bars — better for long labels such as machine names. */
-function HBarChart({ data, color = 'bg-[#14304f]' }: { data: [string, number][]; color?: string }) {
+function HBarChart({ data, color = 'bg-teal-500' }: { data: [string, number][]; color?: string }) {
   const max = Math.max(1, ...data.map(([, v]) => v))
   if (!data.length) return <p className="text-sm text-slate-500">No data yet.</p>
   return (
@@ -78,7 +78,7 @@ function HBarChart({ data, color = 'bg-[#14304f]' }: { data: [string, number][];
             <div className={`h-full rounded ${color}`}
               style={{ width: `${Math.round((value / max) * 100)}%` }} />
           </div>
-          <span className="w-8 shrink-0 text-right font-semibold text-[#0e1f38]">{value}</span>
+          <span className="w-8 shrink-0 text-right font-semibold text-[#17312c]">{value}</span>
         </div>
       ))}
     </div>
@@ -97,7 +97,7 @@ function AiPriorityChart({ counts }: { counts: Record<string, number> }) {
         const value = counts[label] ?? 0
         return (
           <div key={label} className="flex flex-1 flex-col items-center gap-1">
-            <span className="text-xs font-semibold text-[#0e1f38]">{value}</span>
+            <span className="text-xs font-semibold text-[#17312c]">{value}</span>
             <div className={`w-full max-w-14 rounded-t ${color}`}
               style={{ height: `${Math.max(4, Math.round((value / max) * 120))}px` }}
               title={`${label}: ${value}`} />
@@ -121,19 +121,19 @@ function TrendChart({ trend }: { trend: { date: string; count: number }[] }) {
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img"
       aria-label="Appointments per date">
-      <line x1={pad} y1={height - 34} x2={width - pad} y2={height - 34} stroke="#cbd5e1" />
+      <line x1={pad} y1={height - 34} x2={width - pad} y2={height - 34} stroke="#dbe7e3" />
       {trend.map((p, i) => {
         const h = Math.max(3, ((height - 70) * p.count) / max)
         const x = pad + i * step + (step - barW) / 2
         const y = height - 34 - h
         return (
           <g key={p.date}>
-            <rect x={x} y={y} width={barW} height={h} rx={3} fill="#0d9488">
+            <rect x={x} y={y} width={barW} height={h} rx={3} fill="#159a8c">
               <title>{`${fmtDate(p.date)}: ${p.count} appointment(s)`}</title>
             </rect>
             <text x={x + barW / 2} y={y - 5} textAnchor="middle" fontSize="11"
-              fontWeight="600" fill="#0e1f38">{p.count}</text>
-            <text x={x + barW / 2} y={height - 18} textAnchor="middle" fontSize="10" fill="#64748b">
+              fontWeight="600" fill="#17312c">{p.count}</text>
+            <text x={x + barW / 2} y={height - 18} textAnchor="middle" fontSize="10" fill="#6f8580">
               {p.date.slice(5)}
             </text>
           </g>
@@ -530,13 +530,13 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       </Card>
 
       {/* Tab bar */}
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Admin sections">
+      <div className="flex w-fit max-w-full flex-wrap gap-1.5 rounded-[1.75rem] border border-[#dcebe6] bg-white/90 p-2 shadow-card" role="tablist" aria-label="Admin sections">
         {TABS.map(name => (
           <button key={name} role="tab" aria-selected={tab === name}
             onClick={() => setTab(name)}
             className={tab === name
-              ? 'min-h-[44px] rounded-full bg-gradient-to-b from-navy-700 to-navy-900 px-5 py-2.5 text-sm font-bold text-white shadow-card'
-              : 'rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-teal-500 hover:text-teal-700'}>
+              ? 'min-h-[44px] rounded-full bg-teal-100 px-5 py-2.5 text-sm font-bold text-teal-800 shadow-[inset_0_0_0_1px_rgba(21,154,140,.22)]'
+              : 'min-h-[44px] rounded-full px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-teal-50 hover:text-teal-800'}>
             {name}
             {!!tabBadges[name] && (
               <span className="ml-2 rounded-full bg-red-500 px-2 py-0.5 text-xs font-bold text-white">
@@ -570,11 +570,11 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             </Card>
             <Card title="Appointments by modality" subtitle="Demand per imaging modality">
               <BarChart data={Object.entries(stats.byModality) as [string, number][]}
-                color="bg-[#14304f]" />
+                color="bg-teal-500" />
             </Card>
             <Card title="Revenue by modality" subtitle="Booked + completed appointments, catalog prices">
               <BarChart data={Object.entries(stats.revenueByModality) as [string, number][]}
-                format={v => money(v)} color="bg-emerald-500" />
+                format={v => money(v)} color="bg-teal-400" />
             </Card>
             <Card title="AI priority distribution"
               subtitle="Assist records only — normal, abnormal and critical flags">
@@ -597,11 +597,11 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 ? <Empty title="No maintenance alerts" text="All machines are active and no work is open." />
                 : <div className="space-y-2 text-sm">
                     {db.equipment.filter((e: any) => e.status !== 'active').map((e: any) => (
-                      <p key={e.equipment_id} className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2">
+                      <p key={e.equipment_id} className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2">
                         <span className="font-semibold">{e.name}</span> is {e.status} and cannot be booked.
                       </p>))}
                     {db.maintenance.filter((m: any) => m.status !== 'done').slice(0, 5).map((m: any) => (
-                      <p key={m.maintenance_id} className="rounded-lg border border-slate-200 p-2">
+                      <p key={m.maintenance_id} className="rounded-xl border border-slate-200 p-2">
                         <span className="font-medium">{nameOf(db, 'equipment', 'equipment_id', m.equipment_id)}</span>
                         <span className="text-slate-500"> · {String(m.status).replace(/_/g, ' ')} · {fmtDate(m.maintenance_date)}</span>
                       </p>))}
@@ -623,9 +623,9 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                     const a = apptOfStudy(db, s)
                     const ai = aiOfStudy(db, s.study_id)
                     return (
-                      <div key={s.study_id} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 p-2">
+                      <div key={s.study_id} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 p-2">
                         {ai && <PriorityBadge priority={ai.priority} />}
-                        <span className="font-medium text-[#0e1f38]">
+                        <span className="font-medium text-[#17312c]">
                           {a ? patientOfAppointment(db, a)?.full_name : 'Patient'}
                         </span>
                         <span className="text-slate-500">
@@ -644,8 +644,8 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               ) : (
                 <div className="space-y-2 text-sm">
                   {unread.slice(0, 5).map((m: any) => (
-                    <div key={m.message_id} className="rounded-lg border border-slate-200 p-2">
-                      <p className="font-medium text-[#0e1f38]">{m.subject}</p>
+                    <div key={m.message_id} className="rounded-xl border border-slate-200 p-2">
+                      <p className="font-medium text-[#17312c]">{m.subject}</p>
                       <p className="text-slate-500">{m.sender_name} · {fmtDate(m.sent_at)}</p>
                     </div>
                   ))}
@@ -939,9 +939,9 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   {[...db.maintenance]
                     .sort((a: any, b: any) => b.maintenance_date.localeCompare(a.maintenance_date))
                     .map((m: any) => (
-                      <div key={m.maintenance_id} className="rounded-xl border border-slate-200 p-3 text-sm">
+                      <div key={m.maintenance_id} className="rounded-2xl border border-slate-200 p-3 text-sm">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-[#0e1f38]">
+                          <span className="font-semibold text-[#17312c]">
                             {nameOf(db, 'equipment', 'equipment_id', m.equipment_id)}
                           </span>
                           <Badge tone="navy">{m.type}</Badge>
@@ -967,10 +967,10 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       {tab === 'Users' && (
         <Card title="User accounts"
           subtitle="Staff accounts (doctors, technicians, admin) are managed here; patients self-register. Deactivating blocks sign-in; seeded accounts cannot be deleted.">
-          <div className="mb-5 rounded-xl border border-teal-200 bg-teal-50/50 p-4">
-            <h3 className="mb-1 font-bold text-[#0a1628]">Create staff account</h3>
+          <div className="mb-5 rounded-2xl border border-teal-200 bg-teal-50/50 p-4">
+            <h3 className="mb-1 font-bold text-[#17312c]">Create staff account</h3>
             <p className="mb-3 text-sm text-slate-600">Doctors and technicians do not self-register — the admin creates their account and 1:1 profile here. A new doctor then adds working hours from their own Schedule tab.</p>
-            {staffError && <p className="mb-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">{staffError}</p>}
+            {staffError && <p className="mb-3 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">{staffError}</p>}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Field label="Role"><select className={inputCls} value={staffForm.role} onChange={e => setStaffForm({ ...staffForm, role: e.target.value })}><option value="doctor">Doctor</option><option value="technician">Technician</option></select></Field>
               <Field label="Full name"><input className={inputCls} value={staffForm.full_name} onChange={e => setStaffForm({ ...staffForm, full_name: e.target.value })} placeholder="Dr. … / name" /></Field>
@@ -1006,7 +1006,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             <Table
               head={['Username', 'Email', 'Role', 'Profile name', 'Created', 'State', '']}
               rows={shownUsers.map((u: any) => [
-                <span key="u" className="font-medium text-[#0e1f38]">
+                <span key="u" className="font-medium text-[#17312c]">
                   {u.username}
                   {DEMO_USERNAMES.includes(u.username) && (
                     <span className="ml-2"><Badge tone="navy">seeded</Badge></span>
@@ -1054,9 +1054,9 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
           ) : (
             <div className="space-y-3">
               {shownMessages.map((m: any) => (
-                <div key={m.message_id} className="rounded-xl border border-slate-200 p-4 text-sm">
+                <div key={m.message_id} className="rounded-2xl border border-slate-200 p-4 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-[#0e1f38]">{m.subject}</span>
+                    <span className="font-semibold text-[#17312c]">{m.subject}</span>
                     <StatusBadge status={m.status} />
                     <span className="text-slate-500">
                       {m.sender_name} · {m.sender_email} · {fmtDate(m.sent_at)}
@@ -1102,12 +1102,12 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {TABLES.map(table => (
                 <button key={table} onClick={() => setPreviewTable(table)}
-                  className={`rounded-xl border p-3 text-left ${
+                  className={`rounded-2xl border p-3 text-left ${
                     previewTable === table
                       ? 'border-teal-500 bg-teal-50'
                       : 'border-slate-200 bg-white hover:border-teal-400'}`}>
                   <span className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-sm font-semibold text-[#0e1f38]">{table}</span>
+                    <span className="font-mono text-sm font-semibold text-[#17312c]">{table}</span>
                     <Badge tone="navy">{db[table].length} rows</Badge>
                   </span>
                   <span className="mt-1 block text-xs leading-relaxed text-slate-500">
@@ -1170,15 +1170,15 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 {ai && <PriorityBadge priority={ai.priority} />}
               </div>
               <div>
-                <p className="font-semibold text-[#0e1f38]">Findings</p>
+                <p className="font-semibold text-[#17312c]">Findings</p>
                 <p>{viewReport.findings}</p>
               </div>
               <div>
-                <p className="font-semibold text-[#0e1f38]">Impression</p>
+                <p className="font-semibold text-[#17312c]">Impression</p>
                 <p>{viewReport.impression}</p>
               </div>
               {ai && (
-                <p className="rounded-lg border border-teal-100 bg-teal-50/60 px-3 py-2">
+                <p className="rounded-xl border border-teal-100 bg-teal-50/60 px-3 py-2">
                   AI assist: {ai.classification} — {ai.key_findings}
                   {ai.confidence != null && Number.isFinite(Number(ai.confidence))
                     ? <> ({Math.round(Number(ai.confidence) * 100)}% confidence; assist only, not a diagnosis)</>

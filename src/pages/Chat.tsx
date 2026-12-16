@@ -106,8 +106,8 @@ export function ChatPage({ ctx }: { ctx: Ctx }) {
             <div key={m.message_id} className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[85%] whitespace-pre-wrap rounded-3xl px-4 py-3 text-sm leading-relaxed shadow-sm ${
                 m.sender === 'user'
-                  ? 'rounded-br-lg bg-gradient-to-br from-teal-500 to-teal-700 text-white'
-                  : 'rounded-bl-lg border border-slate-200 bg-slate-50 text-slate-800'}`}>
+                  ? 'rounded-br-xl bg-gradient-to-br from-teal-500 to-teal-700 text-white'
+                  : 'rounded-bl-xl border border-[#dcebe6] bg-white text-slate-800 shadow-card'}`}>
                 <p className={`mb-0.5 text-[11px] font-bold uppercase tracking-wide ${
                   m.sender === 'user' ? 'text-teal-100' : 'text-teal-700'}`}>
                   {m.sender === 'user' ? 'You' : 'RadFlow assistant'} · {m.sent_at}

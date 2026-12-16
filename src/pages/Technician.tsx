@@ -106,15 +106,15 @@ function Gallery({ db, studyId }: { db: any; studyId: number }) {
         (isDisplayableImage(img) && (img.signed_url || img.data_url)) ? (
           <figure key={img.image_id} className="w-32">
             <img src={img.data_url || img.signed_url} alt={img.file_path}
-              className="h-24 w-32 rounded-lg border border-slate-200 object-cover" />
+              className="h-24 w-32 rounded-xl border border-slate-200 object-cover" />
             <figcaption className="mt-1 truncate text-xs text-slate-500" title={img.file_path}>
               {img.file_path}
             </figcaption>
           </figure>
         ) : (
           <span key={img.image_id}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
-            <span className="rounded bg-[#0e1f38] px-1.5 py-0.5 font-semibold text-white">
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+            <span className="rounded-full bg-teal-100 px-2 py-0.5 font-semibold text-teal-800">
               {img.file_format || 'IMG'}
             </span>
             {img.file_path}
@@ -137,9 +137,9 @@ function UploadPreviews({ uploads, onRemove }: {
         <div key={`${u.file_path}-${i}`} className="w-32">
           {u.data_url ? (
             <img src={u.data_url} alt={u.file_path}
-              className="h-24 w-32 rounded-lg border border-slate-200 object-cover" />
+              className="h-24 w-32 rounded-xl border border-slate-200 object-cover" />
           ) : (
-            <div className="flex h-24 w-32 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2 text-center text-xs font-semibold text-slate-600">
+            <div className="flex h-24 w-32 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-2 text-center text-xs font-semibold text-slate-600">
               {u.file_format} file
             </div>
           )}
@@ -320,13 +320,13 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       </Card>
 
       {/* Tab bar */}
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Technician sections">
+      <div className="flex w-fit max-w-full flex-wrap gap-1.5 rounded-[1.75rem] border border-[#dcebe6] bg-white/90 p-2 shadow-card" role="tablist" aria-label="Technician sections">
         {TABS.map(name => (
           <button key={name} role="tab" aria-selected={tab === name}
             onClick={() => setTab(name)}
             className={tab === name
-              ? 'min-h-[44px] rounded-full bg-gradient-to-b from-navy-700 to-navy-900 px-5 py-2.5 text-sm font-bold text-white shadow-card'
-              : 'rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-teal-500 hover:text-teal-700'}>
+              ? 'min-h-[44px] rounded-full bg-teal-100 px-5 py-2.5 text-sm font-bold text-teal-800 shadow-[inset_0_0_0_1px_rgba(21,154,140,.22)]'
+              : 'min-h-[44px] rounded-full px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-teal-50 hover:text-teal-800'}>
             {name}
             {name === 'Worklist' && worklist.length > 0 && (
               <span className="ml-2 rounded-full bg-teal-500 px-2 py-0.5 text-xs font-bold text-white">
@@ -349,7 +349,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             action={<button className={btnGhost} onClick={() => setTab('Equipment & Maintenance')}>Equipment & maintenance</button>}>
             <div className="space-y-2 text-sm">
               {db.equipment.map((e: any) => (
-                <div key={e.equipment_id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-4 py-2.5">
+                <div key={e.equipment_id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-4 py-2.5">
                   <span className="font-semibold">{e.name}</span>
                   <span className="text-slate-500">{e.modality_type}</span>
                   <StatusBadge status={e.status} />
@@ -361,7 +361,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             {awaitingUpload.length === 0
               ? <Empty title="No studies awaiting upload" text="Every performed study has images." />
               : <ul className="space-y-2 text-sm">{awaitingUpload.slice(0, 5).map((s: any) => (
-                  <li key={s.study_id} className="rounded-lg border border-slate-100 bg-slate-50 px-4 py-3">
+                  <li key={s.study_id} className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
                     Study #{s.study_id} · {s.body_part} · {fmtDate(s.study_date)} · {nameOf(db, 'equipment', 'equipment_id', s.equipment_id)}
                   </li>))}</ul>}
           </Card>
@@ -407,9 +407,9 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 const exam = examOf(db, a)
                 return (
                   <div key={a.appointment_id}
-                    className="rounded-xl border border-slate-200 p-4 text-sm">
+                    className="rounded-2xl border border-slate-200 p-4 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-[#0e1f38]">{patient?.full_name ?? 'Patient'}</span>
+                      <span className="font-semibold text-[#17312c]">{patient?.full_name ?? 'Patient'}</span>
                       <Badge tone="teal">{exam?.modality_type ?? '—'}</Badge>
                       <span className="font-medium">{exam?.exam_name ?? 'Exam'}</span>
                       <span className="text-slate-500">
@@ -444,7 +444,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                       {exam?.preparation && <> · Preparation: {exam.preparation}</>}
                     </p>
                     {patient && hasAllergy(patient) && (
-                      <p className={`mt-2 rounded-lg border px-3 py-2 ${
+                      <p className={`mt-2 rounded-xl border px-3 py-2 ${
                         contrastRisk(patient, exam)
                           ? 'border-red-200 bg-red-50 font-medium text-red-800'
                           : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
@@ -537,9 +537,9 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               ) : (
                 <div className="space-y-3">
                   {maintenance.map((m: any) => (
-                    <div key={m.maintenance_id} className="rounded-xl border border-slate-200 p-3 text-sm">
+                    <div key={m.maintenance_id} className="rounded-2xl border border-slate-200 p-3 text-sm">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-[#0e1f38]">
+                        <span className="font-semibold text-[#17312c]">
                           {nameOf(db, 'equipment', 'equipment_id', m.equipment_id)}
                         </span>
                         <Badge tone="navy">{m.type}</Badge>
@@ -608,24 +608,24 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
           onClose={() => { setPerformApptId(null); setLastCreated(null) }}>
           {lastCreated ? (
             <div className="space-y-3 text-sm text-slate-700">
-              <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-900">
+              <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-900">
                 Study completed on {fmtDate(lastCreated.study.study_date)} with{' '}
                 {lastCreated.images.length} image(s) attached. The appointment is now
                 completed and the study is in the doctors' reporting queue.
               </p>
               {lastCreated.uploadError && (
-                <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
+                <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
                   The study was saved, but the image upload failed: {lastCreated.uploadError}{' '}
                   You can add the images from My Studies.
                 </p>
               )}
-              <div className="rounded-xl border border-teal-100 bg-teal-50/60 p-4">
+              <div className="rounded-2xl border border-teal-100 bg-teal-50/60 p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-bold uppercase tracking-wide text-teal-700">
                     AI assist record created
                   </span>
                   <PriorityBadge priority={lastCreated.ai.priority} />
-                  <span className="font-semibold text-[#0e1f38]">{lastCreated.ai.classification}</span>
+                  <span className="font-semibold text-[#17312c]">{lastCreated.ai.classification}</span>
                 </div>
                 <p className="mt-2">{lastCreated.ai.key_findings}</p>
                 <p className="mt-1 text-slate-500">
@@ -662,7 +662,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 const patient = patientOfAppointment(db, performAppt)
                 const exam = examOf(db, performAppt)
                 return patient && hasAllergy(patient) ? (
-                  <p className={`rounded-lg border px-3 py-2 text-sm ${
+                  <p className={`rounded-xl border px-3 py-2 text-sm ${
                     contrastRisk(patient, exam)
                       ? 'border-red-200 bg-red-50 font-medium text-red-800'
                       : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
@@ -689,7 +689,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               <UploadPreviews uploads={uploads}
                 onRemove={i => setUploads(prev => prev.filter((_, j) => j !== i))} />
               {uploads.length === 0 && (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
                   No images selected. You can still complete the study, but you will be
                   asked to confirm — the doctor needs images to write the report.
                 </p>

@@ -15,11 +15,11 @@ html {
 
 body {
   background:
-    radial-gradient(1100px 480px at 85% -10%, rgba(45, 212, 191, .14), transparent 60%),
-    radial-gradient(900px 420px at -10% 0%, rgba(56, 189, 248, .12), transparent 55%),
-    #eef3f9;
-  color: #0e1f38;
-  font-family: Manrope, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    radial-gradient(1100px 520px at 88% -12%, rgba(138, 210, 196, .38), transparent 62%),
+    radial-gradient(900px 460px at -12% 0%, rgba(201, 238, 231, .55), transparent 58%),
+    linear-gradient(180deg, #eef7f4 0%, #e6f2ef 100%);
+  color: #17312c;
+  font-family: Inter, Manrope, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -44,12 +44,12 @@ select:focus-visible,
 textarea:focus-visible,
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid #0d9488;
+  outline: 2px solid #159a8c;
   outline-offset: 2px;
   border-radius: 6px;
 }
 
-::selection { background: rgba(45, 212, 191, .35); }
+::selection { background: rgba(138, 210, 196, .45); }
 h1, h2, h3 { letter-spacing: -0.02em; }
 
 /* ---------- Scrollbar ---------- */
@@ -60,23 +60,23 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 }
 
 ::-webkit-scrollbar-track {
-  background: #e8eef6;
+  background: #e3f0ec;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #9db8d6;
+  background: #a9c8c0;
   border-radius: 8px;
-  border: 2px solid #e8eef6;
+  border: 2px solid #e3f0ec;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #6f93bd;
+  background: #6fa99d;
 }
 
 /* Firefox */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #9db8d6 #e8eef6;
+  scrollbar-color: #a9c8c0 #e3f0ec;
 }
 
 /* ---------- Animation ---------- */
