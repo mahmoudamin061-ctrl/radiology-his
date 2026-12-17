@@ -6,6 +6,7 @@
 // content or behaviour changes. Accent tints (sky/teal/violet/pink) are
 // reserved for small icon chips and chart series.
 export default {
+  darkMode: 'class',
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {

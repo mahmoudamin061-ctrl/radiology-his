@@ -42,6 +42,34 @@ export default function App() {
   const [toasts, setToasts] = useState<Toast[]>([])
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  // Dark mode: index.html sets the class before first paint (saved choice,
+  // else system preference); state here only mirrors it for the toggle icon.
+  const [dark, setDark] = useState(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark'))
+  const toggleDark = () => {
+    const next = !dark
+    setDark(next)
+    document.documentElement.classList.toggle('dark', next)
+    try { localStorage.setItem('radflow-theme', next ? 'dark' : 'light') } catch { /* private mode */ }
+    document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', next ? '#0a1628' : '#eef4ff')
+  }
+  const themeToggle = (
+    <button type="button" onClick={toggleDark}
+      aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+      aria-pressed={dark} title={dark ? 'Light mode' : 'Dark mode'}
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#c7dbfa] bg-white/80 text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-px hover:bg-[#eff6ff] active:scale-[.96]">
+      {dark ? (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden>
+          <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+        </svg>
+      )}
+    </button>
+  )
 
   // Navbar glass strengthens once the page scrolls under it.
   useEffect(() => {
@@ -159,11 +187,8 @@ export default function App() {
         <div className="mx-auto max-w-[1600px]">
         <div className="flex items-center gap-4 px-4 py-3 sm:px-6 lg:px-8">
           <button onClick={() => go('home')} className="flex min-w-0 items-center gap-3 text-left" aria-label="RadFlow home">
-            <LogoMark className="h-11 w-11 shrink-0" />
-            <span>
-              <Wordmark className="block text-xl" />
-              <span className="hidden text-[11px] font-semibold leading-tight text-slate-500 min-[480px]:block max-lg:hidden xl:block">Radiology Hospital Information System</span>
-            </span>
+            <LogoMark className="h-11 w-11 shrink-0" dark={dark} />
+            <Wordmark className="block text-xl" dark={dark} />
           </button>
 
           <nav className="ml-auto hidden shrink-0 items-center gap-1.5 text-[13px] lg:flex" aria-label="Main">
@@ -173,6 +198,7 @@ export default function App() {
                 {label}
               </button>
             ))}
+            <span className="ml-2 shrink-0">{themeToggle}</span>
             {user && (
               <>
                 <span className="ml-3 flex shrink-0 items-center gap-2.5 border-l border-[#e3ecfa] pl-4">
@@ -187,7 +213,8 @@ export default function App() {
             )}
           </nav>
 
-          <button className="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#c7dbfa] bg-white/80 text-[#1d4ed8] shadow-sm backdrop-blur transition active:scale-[.96] lg:hidden"
+          <span className="ml-auto shrink-0 lg:hidden">{themeToggle}</span>
+          <button className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#c7dbfa] bg-white/80 text-[#1d4ed8] shadow-sm backdrop-blur transition active:scale-[.96] lg:hidden"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}
             onClick={() => setMenuOpen(o => !o)}>
             <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>

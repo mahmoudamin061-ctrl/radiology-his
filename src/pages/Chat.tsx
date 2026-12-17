@@ -79,7 +79,7 @@ export function ChatPage({ ctx }: { ctx: Ctx }) {
   return (
     <div className="mx-auto max-w-3xl">
       <SectionTitle title="Ask the RadFlow assistant"
-        text="Prices, preparation, doctor schedules, booking help and your report status — answered from live department data." />
+        text="Ask about prices, preparation, doctor schedules, booking, or the status of your report." />
       {mode && (
         <p className="mb-4 text-xs font-semibold text-slate-500" aria-live="polite">
           Last answer by: {mode === 'gemini' ? 'Gemini AI' : mode === 'meta' ? 'Meta AI (Model API)' : 'Local assistant (server-side department data)'}

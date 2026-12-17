@@ -165,7 +165,7 @@ export function RegisterPage({ ctx, onLogin }: { ctx: Ctx; onLogin: (user: any) 
 
   return (
     <div className="mx-auto max-w-2xl">
-      <SectionTitle kicker="Patient registration" title="Create your patient account"
+      <SectionTitle title="Create your patient account"
         text="Book appointments, follow your studies and read your doctor’s reports. Doctor, technician and admin accounts are created by the department admin." />
       <Card>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); submit() }}>
@@ -299,7 +299,7 @@ export function ProfilePage({ ctx }: { ctx: Ctx }) {
 
   return (
     <div className="space-y-6">
-      <SectionTitle kicker="My profile" title={profile?.full_name || user.username}
+      <SectionTitle title={profile?.full_name || user.username}
         text="Your account and profile details. Licence numbers are issued by the department and shown on your public doctor profile." />
 
       {/* Account summary (read-only identity + role) */}

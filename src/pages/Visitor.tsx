@@ -406,15 +406,6 @@ function ModalityPanels({ panels, onSeeExams }: {
                 </div>
                 <span aria-hidden className="mod-overlay" />
                 <span aria-hidden className="mod-scrim" />
-                {/* scan-line sweep on the active panel */}
-                <span aria-hidden className="mod-scanline" />
-                {/* HUD corner brackets */}
-                {['left-3 top-3 border-l-2 border-t-2 rounded-tl-xl',
-                  'right-3 top-3 border-r-2 border-t-2 rounded-tr-xl',
-                  'bottom-3 left-3 border-b-2 border-l-2 rounded-bl-xl',
-                  'bottom-3 right-3 border-b-2 border-r-2 rounded-br-xl'].map((c) => (
-                  <span key={c} aria-hidden className={`mod-corner ${c}`} />
-                ))}
                 {/* collapsed label: number, icon, vertical name */}
                 <div aria-hidden className="mod-rail">
                   <span className="text-[12px] font-extrabold tabular-nums tracking-[.2em] text-cyan-200">
@@ -438,9 +429,6 @@ function ModalityPanels({ panels, onSeeExams }: {
                 <div className="mod-content" aria-hidden={!isActive}>
                   <p className="mod-eyebrow">
                     <span className="mod-eyebrow-num">{String(i + 1).padStart(2, '0')}</span>
-                    <span aria-hidden className="mod-eyebrow-line" />
-                    <span>Modality</span>
-                    <span aria-hidden className="mod-eyebrow-total">/ {String(panels.length).padStart(2, '0')}</span>
                   </p>
                   <h3 className="mt-2.5 font-display text-[30px] font-bold leading-none tracking-tight text-[#0f2a5c] sm:text-[38px]">
                     {m.name}
@@ -757,8 +745,8 @@ export function Home({ ctx }: { ctx: Ctx }) {
       {/* ---- Imaging services: expanding modality panels ---- */}
       <section>
         <Reveal variant="left">
-          <SectionTitle kicker="Modalities" title="Imaging services"
-            text="Every modality below is bookable online; only times with both a radiologist and a machine free are offered." />
+          <SectionTitle title="Imaging services"
+            text="Book any of these exams online. We only offer times when both a radiologist and a machine are free." />
         </Reveal>
         <ModalityPanels panels={modalityPanels} onSeeExams={(panel) => {
           // Pre-filter the catalog to this panel's modality_type values
@@ -774,7 +762,7 @@ export function Home({ ctx }: { ctx: Ctx }) {
       {/* ---- Care pathway: circular bubbles on a dotted path (pin 3) ---- */}
       <section>
         <Reveal variant="right">
-          <SectionTitle kicker="How it works" title="From booking to report in four steps" />
+          <SectionTitle title="From booking to report in four steps" />
         </Reveal>
         <div className="relative">
           <svg aria-hidden viewBox="0 0 1200 60" preserveAspectRatio="none"
@@ -803,8 +791,8 @@ export function Home({ ctx }: { ctx: Ctx }) {
       {/* ---- Featured exams ---- */}
       <section>
         <Reveal variant="left">
-          <SectionTitle kicker="Exam catalog" title="Featured exams"
-            text="Prices, durations and preparation exactly as stored in the catalog." />
+          <SectionTitle title="Featured exams"
+            text="Prices, durations and preparation for each exam." />
         </Reveal>
         <div className="grid gap-5 md:grid-cols-3 [&>div>section]:h-full [&>div>section]:transition-all [&>div>section]:duration-300 [&>div>section:hover]:-translate-y-1 [&>div>section:hover]:shadow-lift">
           {featured.map((x: any, i: number) => (
@@ -821,7 +809,7 @@ export function Home({ ctx }: { ctx: Ctx }) {
       {/* ---- Doctors: circular bubbles with dotted connectors (pin 3) ---- */}
       <section>
         <Reveal variant="right">
-          <SectionTitle kicker="Our radiologists" title="Meet the doctors" />
+          <SectionTitle title="Meet the doctors" />
         </Reveal>
         <div className="relative">
           <svg aria-hidden viewBox="0 0 1200 60" preserveAspectRatio="none"
@@ -859,11 +847,11 @@ export function Home({ ctx }: { ctx: Ctx }) {
       {/* ---- FAQ + contact ---- */}
       <section className="grid gap-10 lg:grid-cols-2">
         <Reveal variant="left">
-          <SectionTitle kicker="FAQ" title="Common questions" />
+          <SectionTitle title="Common questions" />
           <Faq />
         </Reveal>
         <Reveal variant="right" delay={120}>
-          <SectionTitle kicker="Contact" title="Ask the department"
+          <SectionTitle title="Ask the department"
             text="Messages go to the department inbox; we reply by email." />
           <Card><ContactForm ctx={ctx} /></Card>
         </Reveal>
@@ -898,8 +886,8 @@ export function ExamsPage({ ctx }: { ctx: Ctx }) {
   const clear = () => { setQ(''); setModality(['All']); setSort('name') }
   return (
     <div>
-      <SectionTitle kicker="Exam catalog" title="Exams, prices & preparation"
-        text="Search the catalog, filter by modality, and check preparation before you book." />
+      <SectionTitle title="Exams, prices & preparation"
+        text="Check the price and preparation for your exam before you book." />
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <input className={`${inputCls} w-full sm:max-w-xs`} value={q} onChange={(e) => setQ(e.target.value)}
           placeholder="Search exam, body part…" aria-label="Search exams" />
@@ -945,8 +933,8 @@ export function DoctorsPage({ ctx }: { ctx: Ctx }) {
     `${doc.full_name} ${doc.specialization}`.toLowerCase().includes(q.trim().toLowerCase()))
   return (
     <div>
-      <SectionTitle kicker="Radiologists" title="Our doctors & their working hours"
-        text="Bookings are only accepted inside these hours — the system checks every appointment against this schedule." />
+      <SectionTitle title="Our doctors & their working hours"
+        text="Appointments are booked within these working hours." />
       <input className={`${inputCls} mb-5 w-full sm:max-w-sm`} value={q} onChange={(e) => setQ(e.target.value)}
         placeholder="Search by name or specialization…" aria-label="Search doctors" />
       {doctors.length === 0 ? (
@@ -1010,7 +998,7 @@ export function ContactPage({ ctx }: { ctx: Ctx }) {
   return (
     <div className="space-y-10">
       <div>
-        <SectionTitle kicker="Contact" title="Talk to the department"
+        <SectionTitle title="Talk to the department"
           text="For booking changes, sign in and use My Appointments — it is instant. For anything else, write to us below." />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {info.map(([label, value, sub]) => (
@@ -1024,11 +1012,11 @@ export function ContactPage({ ctx }: { ctx: Ctx }) {
       </div>
       <div className="grid gap-8 lg:grid-cols-2">
         <div>
-          <SectionTitle kicker="Message us" title="Send a message" />
+          <SectionTitle title="Send a message" />
           <Card><ContactForm ctx={ctx} /></Card>
         </div>
         <div>
-          <SectionTitle kicker="FAQ" title="Before you write…" />
+          <SectionTitle title="Before you write…" />
           <Faq />
         </div>
       </div>
@@ -1053,7 +1041,7 @@ const TEAM: { name: string; id: string; initials: string; photo?: string; role?:
 export function TeamPage({ ctx: _ctx }: { ctx: Ctx }) {
   return (
     <div className="mx-auto max-w-3xl">
-      <SectionTitle kicker="RadFlow" title="Project team"
+      <SectionTitle title="Project team"
         text="SBES150 Database Systems for Medical Data — Final Project, Phase 2. Biomedical & Healthcare Data Engineering, Faculty of Engineering, Cairo University." />
       <div className="grid gap-4 sm:grid-cols-3">
         {TEAM.map((m) => (

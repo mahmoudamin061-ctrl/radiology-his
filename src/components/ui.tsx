@@ -341,14 +341,11 @@ export function ProgressRing({ value, max, label }: { value: number; max: number
   )
 }
 
-/** Section heading: small blue label over a navy title. */
-export function SectionTitle({ kicker, title, text }: { kicker?: string; title: string; text?: string }) {
+/** Section heading: navy title with optional supporting line. */
+export function SectionTitle({ title, text }: { title: string; text?: string }) {
   return (
     <div className="reveal mb-5">
-      {kicker && (
-        <p className="text-[12px] font-bold uppercase tracking-[.18em] text-[#2563eb]">{kicker}</p>
-      )}
-      <h2 className="mt-1.5 text-[30px] font-extrabold leading-[1.08] tracking-tight text-[#0f2a5c]">{title}</h2>
+      <h2 className="text-[30px] font-extrabold leading-[1.08] tracking-tight text-[#0f2a5c]">{title}</h2>
       {text && <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-500">{text}</p>}
     </div>
   )

@@ -8,6 +8,23 @@
       content="RadFlow — a Radiology Hospital Information System: exam catalog with prices, patient appointment booking inside doctor working hours, technician studies with scan uploads, doctor reports, AI assist records, and an admin statistics dashboard. SBES150 Final Project, Cairo University. Sample department data only."
     />
     <meta name="theme-color" content="#eef4ff" />
+    <script>
+      // Apply the saved theme (or the system preference on first visit)
+      // before first paint so there is no flash of the wrong theme.
+      (function () {
+        try {
+          var saved = localStorage.getItem('radflow-theme')
+          var dark = saved ? saved === 'dark'
+            : window.matchMedia('(prefers-color-scheme: dark)').matches
+          if (dark) {
+            document.documentElement.classList.add('dark')
+            document.querySelector('meta[name="theme-color"]')
+              .setAttribute('content', '#0a1628')
+          }
+        } catch (e) { /* storage unavailable: stay light */ }
+      })()
+    </script>
+    <style>html.dark { background: #0a1628; }</style>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
