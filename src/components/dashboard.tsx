@@ -239,22 +239,22 @@ export function CirclesViz({ title, subtitle, items }: {
   items: { label: string; value: number; sub?: string }[]
 }) {
   const [a, b, c] = items
-  const circle = (item: { label: string; value: number; sub?: string }, cls: string, delay: number) => (
-    <div className={`animate-circle-pop group relative flex shrink-0 flex-col items-center justify-center rounded-full text-center transition-shadow duration-300 hover:z-20 hover:shadow-[0_18px_36px_-12px_rgba(37,99,235,.5)] ${cls}`}
+  const circle = (item: { label: string; value: number; sub?: string }, cls: string, delay: number, labelCls = '') => (
+    <div className={`animate-circle-pop relative flex shrink-0 flex-col items-center justify-center rounded-full text-center ${cls}`}
       style={{ animationDelay: `${delay}ms` }} title={`${item.label}: ${item.value}`}>
       <span className="text-[20px] font-extrabold leading-none tabular-nums min-[1500px]:text-[24px]">
         <AnimatedNumber value={item.value} />
       </span>
-      <span className="mt-1 max-w-[84%] px-1 text-[10px] font-semibold leading-tight opacity-80 min-[1500px]:text-[11px]">{item.label}</span>
+      <span className={`mt-1 max-w-[88%] px-1 text-[10px] font-semibold leading-tight opacity-80 min-[1500px]:text-[11px] ${labelCls}`}>{item.label}</span>
       {item.sub && <span className="text-[10px] leading-tight opacity-60">{item.sub}</span>}
     </div>
   )
   return (
     <Card title={title} subtitle={subtitle}>
       <div className="flex items-center justify-center px-1 py-4">
-        {a && circle(a, 'z-0 h-[84px] w-[84px] bg-[#dbeafe] text-[#1e40af] min-[480px]:h-[104px] min-[480px]:w-[104px] min-[1500px]:h-[124px] min-[1500px]:w-[124px]', 0)}
+        {a && circle(a, 'z-0 h-[84px] w-[84px] bg-[#dbeafe] text-[#1e40af] min-[480px]:h-[104px] min-[480px]:w-[104px] min-[1500px]:h-[124px] min-[1500px]:w-[124px]', 0, 'pr-3.5')}
         {b && circle(b, 'z-10 -mx-2.5 h-[112px] w-[112px] bg-gradient-to-br from-[#2563eb] via-[#3b82f6] to-[#06b6d4] text-white shadow-glow ring-8 ring-white min-[480px]:-mx-3 min-[480px]:h-[136px] min-[480px]:w-[136px] min-[1500px]:-mx-4 min-[1500px]:h-[156px] min-[1500px]:w-[156px]', 120)}
-        {c && circle(c, 'z-0 h-[84px] w-[84px] bg-[#ccfbf1] text-[#115e59] min-[480px]:h-[104px] min-[480px]:w-[104px] min-[1500px]:h-[124px] min-[1500px]:w-[124px]', 240)}
+        {c && circle(c, 'z-0 h-[84px] w-[84px] bg-[#ccfbf1] text-[#115e59] min-[480px]:h-[104px] min-[480px]:w-[104px] min-[1500px]:h-[124px] min-[1500px]:w-[124px]', 240, 'pl-3.5')}
       </div>
     </Card>
   )

@@ -24,6 +24,10 @@ export type Ctx = {
   update: (fn: (draft: any) => any) => any
   flash: (msg: string, kind?: 'success' | 'error') => void
   go: (view: string) => void
+  /* hash-routing: current dashboard tab slug (from #/dashboard/<slug>) */
+  dashTab?: string | null
+  /* navigate to a dashboard tab (pushes #/dashboard/<slug> history) */
+  setDashTab?: (slug: string) => void
   user: any
   profile: any
   resetDemo?: () => void
@@ -34,6 +38,10 @@ export type Ctx = {
   examIntent?: { modalities: string[] } | null
   setExamIntent?: (intent: { modalities: string[] } | null) => void
 }
+
+/** Dashboard tab label -> URL slug ("Studies & Reports" -> "studies-reports"). */
+export const tabSlug = (label: string) =>
+  label.toLowerCase().replace(/&/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 // ---------------------------------------------------------------------------
 // Class-name constants — one source of truth for form controls and buttons.
@@ -47,10 +55,10 @@ export const btnCls =
   'font-semibold text-white shadow-glow transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50'
 export const btnGhost =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[#c7dbfa] bg-white px-5 py-2.5 ' +
-  'text-sm font-semibold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-[#2563eb] hover:bg-[#eff6ff] hover:shadow-card active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50'
+  'text-sm font-semibold text-[#1d4ed8] shadow-[0_0_0_1px_rgba(37,99,235,.08),0_6px_18px_-8px_rgba(37,99,235,.45)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#2563eb] hover:bg-[#eff6ff] hover:shadow-[0_0_14px_-2px_rgba(56,189,248,.65),0_14px_28px_-12px_rgba(37,99,235,.65)] active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50'
 export const btnDanger =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#e11d48] to-[#f43f5e] px-5 py-2.5 text-sm ' +
-  'font-semibold text-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50'
+  'font-semibold text-white shadow-[0_8px_22px_-8px_rgba(225,29,72,.75),0_0_14px_-4px_rgba(244,63,94,.6)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-8px_rgba(225,29,72,.85),0_0_20px_-2px_rgba(244,63,94,.75)] active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50'
 
 // ---------------------------------------------------------------------------
 // Formatting / lookup helpers
@@ -163,7 +171,7 @@ export function Badge({ tone = 'slate', children }: {
     sky: 'bg-sky-100 text-sky-700',
   }
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize leading-none ${tones[tone] || tones.slate}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize leading-none shadow-[0_0_10px_-3px_rgba(56,189,248,.55),0_4px_10px_-6px_rgba(37,99,235,.5)] ${tones[tone] || tones.slate}`}>
       {children}
     </span>
   )
@@ -388,7 +396,7 @@ export function DashNav({ items, active, onSelect, label, extra, dark = false }:
     <nav aria-label={label}
       className={`flex flex-wrap gap-1 self-start rounded-3xl border p-2.5 lg:sticky lg:top-24 lg:flex-col lg:flex-nowrap ${
         dark
-          ? 'border-transparent bg-gradient-to-b from-[#0b2a5b] to-[#103a7a] shadow-lift'
+          ? 'dash-rail border-transparent bg-gradient-to-b from-[#0b2a5b] to-[#103a7a] shadow-lift'
           : 'border-[#e3ecfa] bg-white shadow-card'}`}>
       {items.map(it => (
         <button key={it.key} type="button" onClick={() => onSelect(it.key)}

@@ -17,10 +17,14 @@ const BLOOD_TYPES = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-']
 /** Centered narrow column used by login/register. */
 function AuthShell({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
   return (
-    <div className="animate-fade-up mx-auto max-w-md">
-      <SectionTitle title={title} text={text} />
-      <div className="rounded-3xl bg-gradient-to-br from-[#2563eb] via-[#38bdf8] to-[#2dd4bf] p-[1.5px] shadow-lift">
-        <Card className="!rounded-[22px] border-0">{children}</Card>
+    /* Fill the viewport below the sticky header so only navbar + panel
+       show initially; the footer sits below the fold until scroll. */
+    <div className="flex min-h-[calc(100svh-69px)] items-center justify-center py-10">
+      <div className="animate-fade-up mx-auto w-full max-w-md">
+        <SectionTitle title={title} text={text} />
+        <div className="rounded-3xl bg-gradient-to-br from-[#2563eb] via-[#38bdf8] to-[#2dd4bf] p-[1.5px] shadow-lift">
+          <Card className="!rounded-[22px] border-0">{children}</Card>
+        </div>
       </div>
     </div>
   )

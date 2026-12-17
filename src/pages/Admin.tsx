@@ -19,7 +19,7 @@ import {
 import {
   Card, Field, inputCls, btnCls, btnGhost, btnDanger, Empty, Badge, StatCard,
   Table, money, fmtDate, nameOf, ApptTable, PriorityBadge, StatusBadge, Modal, DashNav,
-  WelcomeBanner, AnimatedNumber,
+  WelcomeBanner, AnimatedNumber, tabSlug,
 } from '../components/ui'
 import { accessToken } from '../lib/supabase'
 import {
@@ -32,6 +32,8 @@ type Ctx = {
   update: (fn: (draft: any) => any) => any
   flash: (msg: string, kind?: 'success' | 'error') => void
   go: (view: string) => void
+  dashTab?: string | null
+  setDashTab?: (slug: string) => void
   user: any
   profile: any
   resetDemo?: () => void
@@ -411,7 +413,13 @@ const blankEquipment = {
 
 export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
   const { db } = ctx
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Overview')
+  const [tab, setTabState] = useState<(typeof TABS)[number]>(
+    () => TABS.find(t => tabSlug(t) === ctx.dashTab) ?? 'Overview')
+  /* Tab clicks push #/dashboard/<slug>; Back/Forward restore via ctx.dashTab. */
+  const setTab = (t: (typeof TABS)[number]) => { setTabState(t); ctx.setDashTab?.(tabSlug(t)) }
+  useEffect(() => {
+    setTabState(TABS.find(t => tabSlug(t) === ctx.dashTab) ?? 'Overview')
+  }, [ctx.dashTab])
   // Appointments tab
   const [apptSearch, setApptSearch] = useState('')
   const [apptStatus, setApptStatus] = useState('all')

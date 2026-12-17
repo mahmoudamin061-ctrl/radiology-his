@@ -67,7 +67,17 @@ function AutoSlotPicker({ examId, date, value, onPick, excludeAppointmentId }: {
 export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
   const { db, profile: patient } = ctx
   const intent = ctx.bookIntent
-  const [tab, setTab] = useState<Tab>(intent ? 'book' : 'overview')
+  const [tab, setTabState] = useState<Tab>(
+    intent ? 'book'
+    : (['overview', 'book', 'appointments', 'studies', 'reports'] as Tab[])
+        .includes(ctx.dashTab as Tab) ? (ctx.dashTab as Tab) : 'overview')
+  /* Tab clicks push #/dashboard/<slug>; Back/Forward restore via ctx.dashTab. */
+  const setTab = (t: Tab) => { setTabState(t); ctx.setDashTab?.(t) }
+  useEffect(() => {
+    if (ctx.dashTab) setTabState(ctx.dashTab as Tab)
+    else if (!intent) setTabState('overview')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ctx.dashTab])
   const [statusFilter, setStatusFilter] = useState('all')
   const [printReport, setPrintReport] = useState<any>(null)
 

@@ -33,12 +33,37 @@ type Toast = { id: number; msg: string; kind: 'success' | 'error' }
 
 const PUBLIC_VIEWS = ['home', 'exams', 'doctors', 'contact', 'login', 'register', 'team']
 
+/* Hash routing: every view (and dashboard tab) lives in the URL hash so
+   browser Back/Forward, refresh and deep links restore the same screen
+   instead of leaving the SPA. Hand-rolled, no router dependency. */
+const VIEW_HASH: Record<string, string> = {
+  home: '#/home', exams: '#/exams', doctors: '#/doctors', contact: '#/contact',
+  team: '#/team', login: '#/signin', register: '#/register',
+  profile: '#/profile', chat: '#/chat', dashboard: '#/dashboard',
+}
+const HASH_VIEW: Record<string, string> = {
+  home: 'home', exams: 'exams', doctors: 'doctors', contact: 'contact',
+  team: 'team', signin: 'login', login: 'login', register: 'register',
+  signup: 'register', profile: 'profile', chat: 'chat', dashboard: 'dashboard',
+}
+function parseHash(): { view: string; tab: string | null } {
+  const parts = window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean)
+  const view = HASH_VIEW[parts[0] ?? ''] ?? 'home'
+  return { view, tab: view === 'dashboard' && parts[1] ? parts[1] : null }
+}
+const hashFor = (view: string, tab?: string | null) =>
+  VIEW_HASH[view] + (view === 'dashboard' && tab ? `/${tab}` : '')
+
 export default function App() {
   const [db, setDb] = useState<DB>(emptyDb)
   const [authId, setAuthId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
-  const [view, setView] = useState('home')
+  const [view, setView] = useState(() => parseHash().view)
+  const [dashTab, setDashTabState] = useState<string | null>(() => parseHash().tab)
+  /* False until the first session+data load settles: refresh shows a
+     neutral splash instead of flashing the public homepage. */
+  const [authReady, setAuthReady] = useState(false)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
@@ -52,7 +77,7 @@ export default function App() {
     document.documentElement.classList.toggle('dark', next)
     try { localStorage.setItem('radflow-theme', next ? 'dark' : 'light') } catch { /* private mode */ }
     document.querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', next ? '#0a1628' : '#eef4ff')
+      ?.setAttribute('content', next ? '#161a20' : '#eef4ff')
   }
   const themeToggle = (
     <button type="button" onClick={toggleDark}
@@ -98,7 +123,7 @@ export default function App() {
       setLoadError('')
     } catch (e: any) {
       setLoadError(e?.message || 'Could not load data from Supabase.')
-    } finally { setLoading(false) }
+    } finally { setLoading(false); setAuthReady(true) }
   }
 
   // Supabase Auth session + initial load; reload whenever the session changes
@@ -106,7 +131,7 @@ export default function App() {
   useEffect(() => {
     if (!supabaseConfigured || !supabase) {
       setLoadError('Supabase is not configured: set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.')
-      setLoading(false)
+      setLoading(false); setAuthReady(true)
       return
     }
     supabase.auth.getSession().then(({ data }) => {
@@ -144,30 +169,77 @@ export default function App() {
     setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 6000)
   }
 
-  const go = (v: string) => {
-    // Auth guard: private views bounce visitors to sign-in.
-    if (!PUBLIC_VIEWS.includes(v) && !user) v = 'login'
+  const navigate = (v: string, tab: string | null, replace = false) => {
+    const hash = hashFor(v, tab)
+    if (window.location.hash !== hash) {
+      if (replace) window.history.replaceState(null, '', hash)
+      else window.history.pushState(null, '', hash)
+    }
     setView(v)
+    setDashTabState(tab)
     setMenuOpen(false)
     window.scrollTo({ top: 0 })
   }
+  const go = (v: string) => {
+    // Auth guard: private views bounce visitors to sign-in.
+    if (!PUBLIC_VIEWS.includes(v) && !user) v = 'login'
+    navigate(v, null)
+  }
+  /* Dashboard tab clicks (sidebar, shortcuts, notifications) push history. */
+  const setDashTab = (slug: string) => navigate('dashboard', slug)
+
+  /* Back/Forward + manual hash edits restore the matching view/tab. */
+  const userRef = useRef(user)
+  userRef.current = user
+  useEffect(() => {
+    const onPop = () => {
+      const { view: v, tab } = parseHash()
+      if (!PUBLIC_VIEWS.includes(v) && !userRef.current) {
+        navigate('login', null, true)
+        return
+      }
+      setView(v)
+      setDashTabState(tab)
+      setMenuOpen(false)
+      window.scrollTo({ top: 0 })
+    }
+    window.addEventListener('popstate', onPop)
+    window.addEventListener('hashchange', onPop)
+    return () => {
+      window.removeEventListener('popstate', onPop)
+      window.removeEventListener('hashchange', onPop)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /* Once the session is known, reconcile the URL with the guards:
+     private deep link signed-out -> sign-in; sign-in/register while
+     signed in -> own dashboard; unknown/empty hash -> canonical. */
+  useEffect(() => {
+    if (!authReady) return
+    if (!PUBLIC_VIEWS.includes(view) && !user) navigate('login', null, true)
+    else if ((view === 'login' || view === 'register') && user) navigate('dashboard', null, true)
+    else if (window.location.hash !== hashFor(view, dashTab)) {
+      window.history.replaceState(null, '', hashFor(view, dashTab))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authReady, user])
 
   const onLogin = (u: Row) => {
     if (u?.auth_id) setAuthId(u.auth_id)
-    setView('dashboard')
-    window.scrollTo({ top: 0 })
+    navigate('dashboard', null)
     flash(`Welcome back, ${u.username}. Signed in as ${u.role}.`)
   }
   const signOut = async () => {
     await supabase?.auth.signOut()
     setAuthId(null)
-    setView('home')
+    navigate('home', null, true)
     flash('Signed out. See you soon.')
   }
   // Data now lives in Postgres; "reset" only reloads the current truth.
   const resetDemo = () => { reload(); flash('Data reloaded from the database.') }
 
-  const ctx: Ctx = { db, update, flash, go, user, profile, resetDemo, reload, bookIntent, setBookIntent, examIntent, setExamIntent }
+  const ctx: Ctx = { db, update, flash, go, user, profile, resetDemo, reload, bookIntent, setBookIntent, examIntent, setExamIntent, dashTab, setDashTab }
 
   const nav: [string, string][] = [
     ['home', 'Home'], ['exams', 'Exams & Prices'], ['doctors', 'Doctors'],
@@ -177,6 +249,19 @@ export default function App() {
       : [['login', 'Sign In'], ['register', 'Register']] as [string, string][]),
   ]
 
+  if (!authReady) {
+    return (
+      <div className="auth-splash flex min-h-screen flex-col items-center justify-center gap-5" role="status" aria-label="Loading">
+        <span className="flex items-center gap-3">
+          <LogoMark className="h-12 w-12" dark={dark} />
+          <Wordmark className="block text-2xl" dark={dark} />
+        </span>
+        <span aria-hidden className="h-9 w-9 animate-spin rounded-full border-4 border-[#bfdbfe] border-t-[#2563eb]" />
+      </div>
+    )
+  }
+
+  const authView = view === 'login' || view === 'register'
   return (
     <div className="flex min-h-screen flex-col">
       {/* ---------- Header ---------- */}
@@ -255,7 +340,7 @@ export default function App() {
       </div>
 
       {/* ---------- Routed screens ---------- */}
-      <main key={view} className="fade-in mx-auto w-full max-w-[1600px] flex-1 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+      <main key={view} className={`fade-in mx-auto w-full max-w-[1600px] flex-1 px-4 sm:px-6 lg:px-8 ${authView ? 'py-0 lg:py-0' : 'py-8 lg:py-10'}`}>
         {loadError && (
           <div className="mb-6 rounded-3xl border border-rose-200 bg-white px-4 py-3 text-sm font-semibold text-rose-900 shadow-card" role="alert">
             {loadError}
@@ -296,7 +381,7 @@ export default function App() {
       </main>
 
       {/* ---------- Footer ---------- */}
-      <footer className="mt-16 px-3 pb-5 text-sm text-slate-300 print:hidden sm:px-5">
+      <footer className={`${authView ? 'mt-0' : 'mt-16'} px-3 pb-5 text-sm text-slate-300 print:hidden sm:px-5`}>
         <div className="relative mx-auto max-w-[1600px] overflow-hidden rounded-[28px] bg-gradient-to-br from-[#0b2a5b] via-[#103a7a] to-[#0e7490] shadow-lift">
         <span aria-hidden className="absolute -right-20 -top-28 h-64 w-64 rounded-full bg-cyan-400/15" />
         <span aria-hidden className="absolute -bottom-32 left-1/4 h-56 w-56 rounded-full bg-blue-400/10" />

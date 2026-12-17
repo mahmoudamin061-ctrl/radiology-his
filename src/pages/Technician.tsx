@@ -11,7 +11,7 @@
 // All mutations go through core.js inside ctx.update(...) so the demo DB rules
 // are always enforced; results are checked and flashed to the user.
 // ============================================================================
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   MODALITIES, today, usageCount, aiOfStudy, imagesOfStudy,
   patientOfAppointment, examOf,
@@ -20,7 +20,7 @@ import {
   Card, Field, inputCls, btnCls, btnGhost, Empty, Badge, StatCard, DashNav, Avatar,
   WelcomeBanner,
   Table, fmtDate, nameOf, PriorityBadge, StatusBadge, Modal, ApptTable,
-  isDisplayableImage,
+  isDisplayableImage, tabSlug,
 } from '../components/ui'
 import {
   NotificationBell, ViewShell, ShortcutTile, CirclesViz, HealthCard,
@@ -33,6 +33,8 @@ type Ctx = {
   update: (fn: (draft: any) => any) => any
   flash: (msg: string, kind?: 'success' | 'error') => void
   go: (view: string) => void
+  dashTab?: string | null
+  setDashTab?: (slug: string) => void
   user: any
   profile: any
   reload?: () => Promise<void>
@@ -166,7 +168,13 @@ const TABS = ['Home', 'Worklist', 'My Studies', 'Equipment & Maintenance', 'All 
 
 export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
   const { db, profile } = ctx
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Home')
+  const [tab, setTabState] = useState<(typeof TABS)[number]>(
+    () => TABS.find(t => tabSlug(t) === ctx.dashTab) ?? 'Home')
+  /* Tab clicks push #/dashboard/<slug>; Back/Forward restore via ctx.dashTab. */
+  const setTab = (t: (typeof TABS)[number]) => { setTabState(t); ctx.setDashTab?.(tabSlug(t)) }
+  useEffect(() => {
+    setTabState(TABS.find(t => tabSlug(t) === ctx.dashTab) ?? 'Home')
+  }, [ctx.dashTab])
   const [dateFilter, setDateFilter] = useState('')
   const [modalityFilter, setModalityFilter] = useState('all')
   const [search, setSearch] = useState('')

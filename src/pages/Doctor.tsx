@@ -9,7 +9,7 @@
 // All mutations go through core.js inside ctx.update(...) so the demo DB
 // rules (1:1 study/report, schedule uniqueness, ...) are always enforced.
 // ============================================================================
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   DAY_NAMES, today, pendingStudies, aiOfStudy, reportOfStudy, imagesOfStudy,
   patientOfAppointment, examOf, createReport, updateReport, addSchedule, removeSchedule,
@@ -18,7 +18,7 @@ import {
   Card, Field, inputCls, btnCls, btnGhost, btnDanger, Empty, Badge, StatCard, DashNav, Avatar,
   WelcomeBanner, ProgressRing,
   Table, money, fmtDate, nameOf, ApptTable, PriorityBadge, StatusBadge, Modal,
-  isDisplayableImage,
+  isDisplayableImage, tabSlug,
 } from '../components/ui'
 import {
   NotificationBell, ViewShell, ShortcutTile, CirclesViz, HealthCard,
@@ -30,6 +30,8 @@ type Ctx = {
   update: (fn: (draft: any) => any) => any
   flash: (msg: string, kind?: 'success' | 'error') => void
   go: (view: string) => void
+  dashTab?: string | null
+  setDashTab?: (slug: string) => void
   user: any
   profile: any
   reload?: () => Promise<void>
@@ -299,7 +301,13 @@ const TABS = ['Overview', 'Appointments', 'Pending Studies', 'My Reports', 'Sche
 
 export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
   const { db, profile } = ctx
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Overview')
+  const [tab, setTabState] = useState<(typeof TABS)[number]>(
+    () => TABS.find(t => tabSlug(t) === ctx.dashTab) ?? 'Overview')
+  /* Tab clicks push #/dashboard/<slug>; Back/Forward restore via ctx.dashTab. */
+  const setTab = (t: (typeof TABS)[number]) => { setTabState(t); ctx.setDashTab?.(tabSlug(t)) }
+  useEffect(() => {
+    setTabState(TABS.find(t => tabSlug(t) === ctx.dashTab) ?? 'Overview')
+  }, [ctx.dashTab])
   const [apptFilter, setApptFilter] = useState('all')
   const [apptSearch, setApptSearch] = useState('')
   const [selectedStudyId, setSelectedStudyId] = useState<number | null>(null)
