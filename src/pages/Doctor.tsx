@@ -16,6 +16,7 @@ import {
 } from '../lib/core'
 import {
   Card, Field, inputCls, btnCls, btnGhost, btnDanger, Empty, Badge, StatCard, DashNav, Avatar,
+  WelcomeBanner, ProgressRing,
   Table, money, fmtDate, nameOf, ApptTable, PriorityBadge, StatusBadge, Modal,
   isDisplayableImage,
 } from '../components/ui'
@@ -51,18 +52,20 @@ const hasAllergy = (p: any) =>
   !!p?.allergies && !/^none/i.test(String(p.allergies).trim())
 
 /** Horizontal CSS bars from live counts — used for the personal statistics. */
-function Bars({ data, color = 'bg-teal-500' }: { data: [string, number][]; color?: string }) {
+function Bars({ data }: { data: [string, number][]; color?: string }) {
   const max = Math.max(1, ...data.map(([, v]) => v))
   if (!data.length) return <p className="text-sm text-slate-500">No data yet.</p>
   return (
-    <div className="space-y-2">
-      {data.map(([label, value]) => (
-        <div key={label} className="flex items-center gap-3 text-sm">
-          <span className="w-32 shrink-0 truncate text-slate-600" title={label}>{label}</span>
-          <div className="h-3 flex-1 overflow-hidden rounded-full bg-slate-100">
-            <div className={`h-full rounded-full transition-all duration-500 ${color}`} style={{ width: `${Math.round((value / max) * 100)}%` }} />
+    <div className="space-y-3">
+      {data.map(([label, value], i) => (
+        <div key={label} className="group flex items-center gap-3 text-sm" title={`${label}: ${value}`}>
+          <span className="w-32 shrink-0 truncate font-medium capitalize text-slate-600" title={label}>{label}</span>
+          <div className="h-3.5 flex-1 overflow-hidden rounded-full bg-[#e3ecfa]">
+            <div className="h-full origin-left animate-grow-x rounded-full bg-gradient-to-r from-[#2563eb] to-[#06b6d4] transition-all duration-300 group-hover:brightness-110"
+              style={{ width: `${Math.round((value / max) * 100)}%`, animationDelay: `${i * 80}ms` }} />
           </div>
-          <span className="w-8 shrink-0 text-right font-semibold text-[#211a1e]">{value}</span>
+          <span className="w-8 shrink-0 text-right font-bold tabular-nums text-[#0f2a5c]">{value}</span>
+          <span className="w-10 shrink-0 text-right text-xs tabular-nums text-slate-400">{Math.round((value / max) * 100)}%</span>
         </div>
       ))}
     </div>
@@ -112,7 +115,7 @@ function AiBox({ db, studyId }: { db: any; studyId: number }) {
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-bold uppercase tracking-wide text-teal-700">AI assist</span>
         <PriorityBadge priority={ai.priority} />
-        <span className="font-semibold text-[#211a1e]">{ai.classification}</span>
+        <span className="font-semibold text-[#0f2a5c]">{ai.classification}</span>
       </div>
       <p className="mt-2 text-sm text-slate-700">{ai.key_findings}</p>
       <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-600">
@@ -150,7 +153,7 @@ function PatientHistory({ db, patient }: { db: any; patient: any }) {
         return (
           <div key={a.appointment_id} className="rounded-2xl border border-slate-200 p-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-[#211a1e]">{examOf(db, a)?.exam_name ?? 'Exam'}</span>
+              <span className="font-semibold text-[#0f2a5c]">{examOf(db, a)?.exam_name ?? 'Exam'}</span>
               <StatusBadge status={a.status} />
               {ai && <PriorityBadge priority={ai.priority} />}
               {report && <Badge tone={report.status === 'final' ? 'green' : 'amber'}>report: {report.status}</Badge>}
@@ -188,7 +191,7 @@ function PatientFacts({ patient }: { patient: any }) {
         {facts.map(([label, value]) => (
           <div key={label} className="rounded-xl bg-slate-50 px-3 py-2">
             <div className="text-xs uppercase tracking-wide text-slate-400">{label}</div>
-            <div className="text-sm font-medium text-[#211a1e]">{value}</div>
+            <div className="text-sm font-medium text-[#0f2a5c]">{value}</div>
           </div>
         ))}
       </div>
@@ -400,21 +403,15 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
     <div className="space-y-6">
       {/* Greeting header + headline numbers */}
       <div>
-        <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <Avatar name={profile.full_name} className="h-14 w-14 text-base" />
-            <div>
-              <h1 className="text-[34px] font-extrabold leading-[1.02] tracking-tight text-[#211a1e]">{profile.full_name}</h1>
-              <p className="mt-0.5 text-sm text-slate-500">{`${home ? 'Doctor home · ' : ''}${profile.specialization} · Licence ${profile.license_no} · ${profile.phone}`}</p>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <button className={btnGhost} onClick={() => ctx.go('chat')}>Assistant chat</button>
-            <button className={btnGhost} onClick={() => ctx.go('profile')}>Edit profile</button>
-          </div>
-        </div>
-        {profile.bio && <p className="mb-4 max-w-2xl text-sm leading-relaxed text-slate-600">{profile.bio}</p>}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <WelcomeBanner
+          title={<span className="flex items-center gap-4"><Avatar name={profile.full_name} className="h-14 w-14 text-base ring-4 ring-white/25" />{profile.full_name}</span>}
+          text={`${home ? 'Doctor home · ' : ''}${profile.specialization} · Licence ${profile.license_no} · ${profile.phone}`}
+          action={<>
+            <button className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => ctx.go('chat')}>Assistant chat</button>
+            <button className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => ctx.go('profile')}>Edit profile</button>
+          </>} />
+        {profile.bio && <p className="mb-4 mt-4 max-w-2xl text-sm leading-relaxed text-slate-600">{profile.bio}</p>}
+        <div className="stagger mt-5 grid grid-cols-2 gap-4 md:grid-cols-5">
           <StatCard label="Appointments today" value={stats.today} sub={fmtDate(t)} />
           <StatCard label="Upcoming booked" value={stats.upcoming} sub="from today onwards" />
           <StatCard label="Pending reports" value={stats.pendingReports} sub="studies awaiting a final report" />
@@ -430,7 +427,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
 
       {/* ------------------------------ Overview ------------------------------ */}
       {tab === 'Overview' && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="stagger grid gap-6 lg:grid-cols-2">
           <Card title="Today's appointments" subtitle={fmtDate(t)}
             action={<button className={btnGhost} onClick={() => setTab('Appointments')}>All appointments</button>}>
             {myAppts.filter((a: any) => a.appt_date === t && a.status === 'booked').length === 0
@@ -456,9 +453,9 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
                   const a = apptOfStudy(db, s)
                   const ai = aiOfStudy(db, s.study_id)
                   return (
-                    <div key={s.study_id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 p-3 text-sm">
+                    <div key={s.study_id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#e3ecfa] bg-[#f4f8ff] p-3 text-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#eff6ff] hover:shadow-card">
                       {ai && <PriorityBadge priority={ai.priority} />}
-                      <span className="font-semibold text-[#211a1e]">
+                      <span className="font-semibold text-[#0f2a5c]">
                         {a ? patientOfAppointment(db, a)?.full_name : 'Patient'}
                       </span>
                       <span className="text-slate-600">
@@ -479,6 +476,15 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
           </Card>
           <Card title="My appointments by modality" subtitle="All of your appointments, every status">
             <Bars data={apptsByModality} color="bg-teal-500" />
+          </Card>
+          <Card title="Report completion" subtitle="Final reports against studies still pending">
+            <div className="flex flex-wrap items-center justify-center gap-8 py-2">
+              <ProgressRing value={stats.finalReports} max={Math.max(1, stats.finalReports + stats.pendingReports)} label="Reports signed" />
+              <div className="space-y-2 text-sm">
+                <p className="flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-full bg-[#2563eb]" />Final reports <span className="ml-auto pl-6 font-bold tabular-nums text-[#0f2a5c]">{stats.finalReports}</span></p>
+                <p className="flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-full bg-[#e3ecfa]" />Pending studies <span className="ml-auto pl-6 font-bold tabular-nums text-[#0f2a5c]">{stats.pendingReports}</span></p>
+              </div>
+            </div>
           </Card>
           <Card title="My working hours" subtitle="Bookings must fall inside these hours"
             action={<button className={btnGhost} onClick={() => setTab('Schedule')}>Manage schedule</button>}>
@@ -614,8 +620,8 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
                   <ReportForm ctx={ctx} study={study} />
                 ) : (
                   <div className="space-y-2 text-sm text-slate-700">
-                    <p><span className="font-semibold text-[#211a1e]">Findings:</span> {r.findings}</p>
-                    <p><span className="font-semibold text-[#211a1e]">Impression:</span> {r.impression}</p>
+                    <p><span className="font-semibold text-[#0f2a5c]">Findings:</span> {r.findings}</p>
+                    <p><span className="font-semibold text-[#0f2a5c]">Impression:</span> {r.impression}</p>
                   </div>
                 )}
               </Card>
@@ -682,7 +688,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
                       selectedPatientId === p.patient_id
                         ? 'border-teal-500 bg-teal-50'
                         : 'border-slate-200 bg-white hover:border-teal-400'}`}>
-                    <span className="font-semibold text-[#211a1e]">{p.full_name}</span>
+                    <span className="font-semibold text-[#0f2a5c]">{p.full_name}</span>
                     <span className="text-slate-500">
                       age {ageOf(p.date_of_birth)} · {p.gender} · {p.blood_type} · {p.phone}
                     </span>
@@ -726,7 +732,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
               </p>
               {patient && (
                 <>
-                  <h4 className="font-semibold text-[#211a1e]">{patient.full_name}</h4>
+                  <h4 className="font-semibold text-[#0f2a5c]">{patient.full_name}</h4>
                   <PatientFacts patient={patient} />
                 </>
               )}
@@ -734,7 +740,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
               <AiBox db={db} studyId={detailStudy.study_id} />
               {patient && (
                 <>
-                  <h4 className="font-semibold text-[#211a1e]">Patient history</h4>
+                  <h4 className="font-semibold text-[#0f2a5c]">Patient history</h4>
                   <PatientHistory db={db} patient={patient} />
                 </>
               )}

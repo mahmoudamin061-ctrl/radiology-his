@@ -18,6 +18,7 @@ import {
 } from '../lib/core'
 import {
   Card, Field, inputCls, btnCls, btnGhost, Empty, Badge, StatCard, DashNav, Avatar,
+  WelcomeBanner, ProgressRing,
   Table, fmtDate, nameOf, PriorityBadge, StatusBadge, Modal, ApptTable,
   isDisplayableImage,
 } from '../components/ui'
@@ -302,19 +303,11 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
     <div className="space-y-6">
       {/* Greeting header + headline numbers */}
       <div>
-        <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <Avatar name={profile.full_name} className="h-14 w-14 text-base" />
-            <div>
-              <h1 className="text-[34px] font-extrabold leading-[1.02] tracking-tight text-[#211a1e]">{profile.full_name}</h1>
-              <p className="mt-0.5 text-sm text-slate-500">{`Radiology technician · ${profile.shift} shift · ${profile.certification} · ${profile.phone}`}</p>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <button className={btnGhost} onClick={() => ctx.go('profile')}>Edit profile</button>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <WelcomeBanner
+          title={<span className="flex items-center gap-4"><Avatar name={profile.full_name} className="h-14 w-14 text-base ring-4 ring-white/25" />{profile.full_name}</span>}
+          text={`Radiology technician · ${profile.shift} shift · ${profile.certification} · ${profile.phone}`}
+          action={<button className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => ctx.go('profile')}>Edit profile</button>} />
+        <div className="stagger mt-5 grid grid-cols-2 gap-4 md:grid-cols-4">
           <StatCard label="Waiting worklist" value={worklist.length} sub="booked, not yet performed" />
           <StatCard label="Studies I performed" value={myStudies.length} sub="all time" />
           <StatCard label="Images I uploaded" value={myImageCount} sub="across my studies" />
@@ -329,7 +322,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
         <div className="min-w-0 space-y-6">
 
       {tab === 'Home' && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="stagger grid gap-6 lg:grid-cols-2">
           <Card title="Today's worklist" subtitle="Booked today, not yet performed"
             action={<button className={btnCls} onClick={() => setTab('Worklist')}>Open worklist</button>}>
             {todayWorklist.length === 0
@@ -345,6 +338,15 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   <span className="text-slate-500">{e.modality_type}</span>
                   <StatusBadge status={e.status} />
                 </div>))}
+            </div>
+          </Card>
+          <Card title="Fleet availability" subtitle="Machines ready to be booked right now">
+            <div className="flex flex-wrap items-center justify-center gap-8 py-2">
+              <ProgressRing value={activeMachines} max={Math.max(1, db.equipment.length)} label="Machines active" />
+              <div className="space-y-2 text-sm">
+                <p className="flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-full bg-[#2563eb]" />Active <span className="ml-auto pl-6 font-bold tabular-nums text-[#0f2a5c]">{activeMachines}</span></p>
+                <p className="flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-full bg-[#e3ecfa]" />Down <span className="ml-auto pl-6 font-bold tabular-nums text-[#0f2a5c]">{downMachines}</span></p>
+              </div>
             </div>
           </Card>
           <Card title="Studies awaiting upload" subtitle="Performed studies with no images yet"
@@ -400,7 +402,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   <div key={a.appointment_id}
                     className="rounded-2xl border border-slate-200 p-4 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-[#211a1e]">{patient?.full_name ?? 'Patient'}</span>
+                      <span className="font-semibold text-[#0f2a5c]">{patient?.full_name ?? 'Patient'}</span>
                       <Badge tone="teal">{exam?.modality_type ?? '—'}</Badge>
                       <span className="font-medium">{exam?.exam_name ?? 'Exam'}</span>
                       <span className="text-slate-500">
@@ -530,7 +532,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   {maintenance.map((m: any) => (
                     <div key={m.maintenance_id} className="rounded-2xl border border-slate-200 p-3 text-sm">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-[#211a1e]">
+                        <span className="font-semibold text-[#0f2a5c]">
                           {nameOf(db, 'equipment', 'equipment_id', m.equipment_id)}
                         </span>
                         <Badge tone="navy">{m.type}</Badge>
@@ -616,7 +618,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                     AI assist record created
                   </span>
                   <PriorityBadge priority={lastCreated.ai.priority} />
-                  <span className="font-semibold text-[#211a1e]">{lastCreated.ai.classification}</span>
+                  <span className="font-semibold text-[#0f2a5c]">{lastCreated.ai.classification}</span>
                 </div>
                 <p className="mt-2">{lastCreated.ai.key_findings}</p>
                 <p className="mt-1 text-slate-500">

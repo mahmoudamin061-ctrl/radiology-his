@@ -17,9 +17,11 @@ const BLOOD_TYPES = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-']
 /** Centered narrow column used by login/register. */
 function AuthShell({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
   return (
-    <div className="mx-auto max-w-md">
+    <div className="animate-fade-up mx-auto max-w-md">
       <SectionTitle title={title} text={text} />
-      <Card>{children}</Card>
+      <div className="rounded-3xl bg-gradient-to-br from-[#2563eb] via-[#38bdf8] to-[#2dd4bf] p-[1.5px] shadow-lift">
+        <Card className="!rounded-[22px] border-0">{children}</Card>
+      </div>
     </div>
   )
 }

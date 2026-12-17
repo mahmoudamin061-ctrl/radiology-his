@@ -142,21 +142,21 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* ---------- Header ---------- */}
-      <header className="sticky top-0 z-30 border-b border-[#211a1e]/12 bg-[#f4f1ea] text-[#211a1e] print:hidden">
+      <header className="sticky top-0 z-30 border-b border-[#e3ecfa] bg-white/95 text-[#0f2a5c] shadow-[0_8px_30px_-24px_rgba(37,99,235,.45)] backdrop-blur print:hidden">
         <div className="mx-auto max-w-7xl">
         <div className="flex items-center gap-3 px-4 py-3 sm:px-6">
           <button onClick={() => go('home')} className="flex items-center gap-3 text-left shrink-0" aria-label="RadFlow home">
             <LogoMark className="h-11 w-11 shrink-0" />
             <span>
               <Wordmark className="block text-xl" />
-              <span className="hidden font-mono text-[10px] font-medium uppercase tracking-[.14em] leading-tight text-slate-500 min-[480px]:block max-lg:hidden xl:block">Radiology Hospital Information System</span>
+              <span className="hidden text-[11px] font-semibold leading-tight text-slate-500 min-[480px]:block max-lg:hidden xl:block">Radiology Hospital Information System</span>
             </span>
           </button>
 
           <nav className="ml-auto hidden items-center gap-0.5 text-[13px] lg:flex" aria-label="Main">
             {nav.map(([v, label]) => (
               <button key={v} onClick={() => go(v)} aria-current={view === v ? 'page' : undefined}
-                className={`nav-link min-h-[44px] whitespace-nowrap rounded-full px-3.5 py-2 transition-all duration-200 ${view === v ? 'font-bold text-[#211a1e]' : 'font-medium text-slate-600 hover:text-[#211a1e]'}`}>
+                className={`${view === v ? '' : 'nav-link '}min-h-[44px] whitespace-nowrap rounded-full px-3.5 py-2 transition-all duration-300 ${view === v ? 'bg-gradient-to-r from-[#2563eb] to-[#06b6d4] font-bold text-white shadow-glow' : 'font-medium text-slate-600 hover:bg-[#eff6ff] hover:text-[#1d4ed8]'}`}>
                 {label}
               </button>
             ))}
@@ -166,12 +166,12 @@ export default function App() {
                   <Avatar name={profile?.full_name ?? user.username} className="h-8 w-8 text-[11px]" />
                   {profile?.full_name ?? user.username} · {user.role}
                 </span>
-                <button onClick={signOut} className="min-h-[44px] whitespace-nowrap btn-fill-ghost rounded-full border border-[#211a1e]/35 px-4 py-2 font-semibold text-slate-700 hover:-translate-y-px hover:border-[#211a1e] active:scale-[.97]">Sign Out</button>
+                <button onClick={signOut} className="min-h-[44px] whitespace-nowrap  rounded-full border border-[#0f2a5c]/35 px-4 py-2 font-semibold text-slate-700 hover:-translate-y-px hover:border-[#0f2a5c] active:scale-[.97]">Sign Out</button>
               </>
             )}
           </nav>
 
-          <button className="ml-auto flex h-11 w-11 items-center justify-center rounded-xl border border-[#211a1e]/25 bg-[#fffdf8] text-[#211a1e] transition active:scale-[.96] lg:hidden"
+          <button className="ml-auto flex h-11 w-11 items-center justify-center rounded-2xl border border-[#c7dbfa] bg-white text-[#1d4ed8] shadow-sm transition active:scale-[.96] lg:hidden"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}
             onClick={() => setMenuOpen(o => !o)}>
             <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
@@ -182,10 +182,10 @@ export default function App() {
 
         {/* Mobile nav */}
         {menuOpen && (
-          <nav className="grid gap-1 border-t border-[#211a1e]/12 px-4 py-3 text-sm lg:hidden" aria-label="Mobile">
+          <nav className="grid gap-1 border-t border-[#e3ecfa] bg-white px-4 py-3 text-sm lg:hidden" aria-label="Mobile">
             {nav.map(([v, label]) => (
               <button key={v} onClick={() => go(v)} aria-current={view === v ? 'page' : undefined}
-                className={`min-h-[44px] rounded-xl px-4 py-2.5 text-left transition ${view === v ? 'bg-[#211a1e] font-semibold text-[#e9f056]' : 'text-slate-600 hover:bg-[#fffdf8]'}`}>
+                className={`min-h-[44px] rounded-2xl px-4 py-2.5 text-left transition-all duration-300 ${view === v ? 'bg-gradient-to-r from-[#2563eb] to-[#06b6d4] font-semibold text-white shadow-glow' : 'text-slate-600 hover:bg-[#eff6ff] hover:text-[#1d4ed8]'}`}>
                 {label}
               </button>
             ))}
@@ -204,24 +204,24 @@ export default function App() {
         {toasts.map(t => (
           <div key={t.id}
             className={`fade-in rounded-2xl border px-4 py-3 text-sm font-semibold shadow-lift ${t.kind === 'error'
-              ? 'border-red-200 bg-white text-red-900'
-               : 'border-[#351e28] bg-[#351e28] text-[#f4f1ea]'}`}>
+              ? 'border-rose-200 bg-white text-rose-900'
+               : 'border-transparent bg-gradient-to-r from-[#2563eb] to-[#06b6d4] text-white shadow-glow'}`}>
             {t.msg}
           </div>
         ))}
       </div>
 
       {/* ---------- Routed screens ---------- */}
-      <main className="fade-in mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:py-10">
+      <main key={view} className="fade-in mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:py-10">
         {loadError && (
-          <div className="mb-6 rounded-2xl border border-red-200 bg-white px-4 py-3 text-sm font-semibold text-red-900 shadow-card" role="alert">
+          <div className="mb-6 rounded-3xl border border-rose-200 bg-white px-4 py-3 text-sm font-semibold text-rose-900 shadow-card" role="alert">
             {loadError}
           </div>
         )}
         {loading && <p className="py-10 text-center text-sm font-semibold text-slate-500" role="status">Loading department data…</p>}
         <Suspense fallback={(
           <div className="flex flex-col items-center gap-3 py-20 text-slate-500" role="status">
-            <span aria-hidden className="h-10 w-10 animate-spin rounded-full border-4 border-teal-200 border-t-teal-600" />
+            <span aria-hidden className="h-10 w-10 animate-spin rounded-full border-4 border-[#bfdbfe] border-t-[#2563eb]" />
             <p className="text-sm font-semibold">Loading…</p>
           </div>
         )}>
@@ -254,8 +254,10 @@ export default function App() {
 
       {/* ---------- Footer ---------- */}
       <footer className="mt-16 px-3 pb-5 text-sm text-slate-300 print:hidden sm:px-5">
-        <div className="mx-auto max-w-7xl rounded-[26px] bg-[#351e28] bg-[repeating-linear-gradient(0deg,rgba(215,239,255,.03)_0_1px,transparent_1px_5px)] shadow-lift">
-        <div className="grid gap-8 px-6 py-10 sm:px-8 md:grid-cols-3">
+        <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[28px] bg-gradient-to-br from-[#0b2a5b] via-[#103a7a] to-[#0e7490] shadow-lift">
+        <span aria-hidden className="absolute -right-20 -top-28 h-64 w-64 rounded-full bg-cyan-400/15" />
+        <span aria-hidden className="absolute -bottom-32 left-1/4 h-56 w-56 rounded-full bg-blue-400/10" />
+        <div className="relative grid gap-8 px-6 py-10 sm:px-8 md:grid-cols-3">
           <div>
             <div className="mb-2 flex items-center gap-2.5">
               <LogoMark className="h-9 w-9" dark />
@@ -268,7 +270,7 @@ export default function App() {
             </p>
           </div>
           <div>
-            <div className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[.22em] text-[#aeb8a0]">Explore</div>
+            <div className="mb-2 text-[12px] font-bold uppercase tracking-[.18em] text-[#7dd3fc]">Explore</div>
             <div className="grid gap-1">
               {nav.slice(0, 4).map(([v, label]) => (
                 <button key={v} className="min-h-[36px] text-left transition hover:translate-x-0.5 hover:text-white" onClick={() => go(v)}>{label}</button>
@@ -276,10 +278,10 @@ export default function App() {
             </div>
           </div>
           <div>
-            <div className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[.22em] text-[#aeb8a0]">Team</div>
+            <div className="mb-2 text-[12px] font-bold uppercase tracking-[.18em] text-[#7dd3fc]">Team</div>
             <p>Mahmoud Yossef — 4250196<br />Omar Ehab — 4250185<br />Abdelrahman Nagy — 4250207</p>
             <p className="text-slate-400 mt-1">Biomedical &amp; Healthcare Data Engineering, Cairo University</p>
-            <button className="mt-2 block font-semibold text-[#aeb8a0] underline-offset-4 transition hover:text-white hover:underline" onClick={() => go('team')}>
+            <button className="mt-2 block font-semibold text-[#7dd3fc] underline-offset-4 transition hover:text-white hover:underline" onClick={() => go('team')}>
               Project team
             </button>
             <button className="mt-3 rounded-full border border-white/25 px-3.5 py-1.5 font-semibold text-white transition-all duration-200 hover:-translate-y-px hover:border-white active:scale-[.98]" onClick={resetDemo}>

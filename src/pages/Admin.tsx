@@ -9,7 +9,7 @@
 // through core.js inside ctx.update(...) so foreign-key and demo-account
 // protections are enforced and their errors are shown, never swallowed.
 // ============================================================================
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   TABLES, MODALITIES, today, computeStats, usageCount, aiOfStudy, reportOfStudy,
   patientOfAppointment, examOf, profileOf, cancelAppointment, saveExam, deleteExam,
@@ -19,6 +19,7 @@ import {
 import {
   Card, Field, inputCls, btnCls, btnGhost, btnDanger, Empty, Badge, StatCard,
   Table, money, fmtDate, nameOf, ApptTable, PriorityBadge, StatusBadge, Modal, DashNav,
+  WelcomeBanner, AnimatedNumber,
 } from '../components/ui'
 import { accessToken } from '../lib/supabase'
 
@@ -40,24 +41,32 @@ const apptOfStudy = (db: any, study: any) =>
 // Charts — plain CSS bars and one SVG trend, all fed by live table data
 // ---------------------------------------------------------------------------
 
-/** Vertical bar chart from [label, value] pairs (values may be money). */
-function BarChart({ data, format = (v: number) => String(v), color = 'bg-teal-500' }: {
+/** Vertical bar chart: gradient bars grow in with stagger; hovering a bar
+ *  highlights it and shows a value tooltip above it. */
+function BarChart({ data, format = (v: number) => String(v) }: {
   data: [string, number][]
   format?: (v: number) => string
   color?: string
 }) {
   const max = Math.max(1, ...data.map(([, v]) => v))
-  const shades = ['bg-teal-700', 'bg-[#7d8a6d]', 'bg-[#5ea3d8]', 'bg-[#aeb8a0]', 'bg-[#8fc6f2]', 'bg-teal-500']
+  const gradients = [
+    'from-[#2563eb] to-[#38bdf8]', 'from-[#06b6d4] to-[#2dd4bf]',
+    'from-[#6366f1] to-[#38bdf8]', 'from-[#0ea5e9] to-[#818cf8]',
+    'from-[#0891b2] to-[#34d399]', 'from-[#3b82f6] to-[#06b6d4]',
+  ]
   if (!data.length) return <p className="text-sm text-slate-500">No data yet.</p>
   return (
-    <div className="flex h-44 items-end gap-3 pt-2">
+    <div className="flex h-48 items-end gap-3 pt-6">
       {data.map(([label, value], i) => (
-        <div key={label} className="group flex min-w-0 flex-1 flex-col items-center gap-1">
-          <span className="font-mono text-xs font-semibold tabular-nums text-[#211a1e]">{format(value)}</span>
-          <div className={`w-full max-w-12 origin-bottom animate-grow-bar rounded-t-md transition-all duration-300 group-hover:opacity-75 ${color === 'bg-teal-500' ? shades[i % shades.length] : color}`}
-            style={{ height: `${Math.max(6, Math.round((value / max) * 120))}px`, animationDelay: `${i * 70}ms` }}
+        <div key={label} className="group relative flex min-w-0 flex-1 flex-col items-center gap-1.5">
+          <span className="pointer-events-none absolute -top-6 z-10 whitespace-nowrap rounded-full bg-[#0f2a5c] px-2.5 py-1 text-[11px] font-bold text-white opacity-0 shadow-lift transition-all duration-200 group-hover:-translate-y-1 group-hover:opacity-100">
+            {label}: {format(value)}
+          </span>
+          <span className="text-xs font-bold tabular-nums text-[#0f2a5c] transition-transform duration-200 group-hover:-translate-y-0.5">{format(value)}</span>
+          <div className={`w-full max-w-12 origin-bottom animate-grow-bar rounded-t-xl bg-gradient-to-t shadow-sm transition-all duration-300 group-hover:brightness-110 group-hover:shadow-glow ${gradients[i % gradients.length]}`}
+            style={{ height: `${Math.max(8, Math.round((value / max) * 118))}px`, animationDelay: `${i * 80}ms` }}
             title={`${label}: ${format(value)}`} />
-          <span className="w-full truncate text-center text-xs text-slate-500" title={label}>
+          <span className="w-full truncate text-center text-xs font-medium capitalize text-slate-500" title={label}>
             {label}
           </span>
         </div>
@@ -66,62 +75,85 @@ function BarChart({ data, format = (v: number) => String(v), color = 'bg-teal-50
   )
 }
 
-/** Horizontal bars — better for long labels such as machine names. */
-function HBarChart({ data, color = 'bg-teal-500' }: { data: [string, number][]; color?: string }) {
+/** Horizontal bars — better for long labels such as machine names.
+ *  Gradient fill grows in; share of the maximum shown at the right. */
+function HBarChart({ data }: { data: [string, number][]; color?: string }) {
   const max = Math.max(1, ...data.map(([, v]) => v))
   if (!data.length) return <p className="text-sm text-slate-500">No data yet.</p>
   return (
-    <div className="space-y-2">
-      {data.map(([label, value]) => (
-        <div key={label} className="flex items-center gap-3 text-sm">
-          <span className="w-36 shrink-0 truncate text-slate-600" title={label}>{label}</span>
-          <div className="h-3 flex-1 overflow-hidden rounded-full bg-slate-100">
-            <div className={`h-full origin-left animate-grow-x rounded-full transition-all duration-500 ${color}`}
-              style={{ width: `${Math.round((value / max) * 100)}%` }} title={`${label}: ${value}`} />
+    <div className="space-y-3">
+      {data.map(([label, value], i) => (
+        <div key={label} className="group flex items-center gap-3 text-sm" title={`${label}: ${value}`}>
+          <span className="w-36 shrink-0 truncate font-medium text-slate-600" title={label}>{label}</span>
+          <div className="h-3.5 flex-1 overflow-hidden rounded-full bg-[#e3ecfa]">
+            <div className="h-full origin-left animate-grow-x rounded-full bg-gradient-to-r from-[#2563eb] to-[#06b6d4] transition-all duration-300 group-hover:brightness-110"
+              style={{ width: `${Math.round((value / max) * 100)}%`, animationDelay: `${i * 80}ms` }} />
           </div>
-          <span className="w-8 shrink-0 text-right font-mono font-semibold tabular-nums text-[#211a1e]">{value}</span>
+          <span className="w-8 shrink-0 text-right font-bold tabular-nums text-[#0f2a5c]">{value}</span>
+          <span className="w-10 shrink-0 text-right text-xs tabular-nums text-slate-400">{Math.round((value / max) * 100)}%</span>
         </div>
       ))}
     </div>
   )
 }
 
-/** AI priority distribution as a donut with a legend (counts + share). */
+/** AI priority distribution: animated donut sweep, centre total, and
+ *  legend hover that highlights the matching segment. */
 function AiPriorityChart({ counts }: { counts: Record<string, number> }) {
   const rows: [string, string][] = [
-    ['normal', '#7d8a6d'], ['abnormal', '#5ea3d8'], ['critical', '#ff5c34'],
+    ['normal', '#10b981'], ['abnormal', '#f59e0b'], ['critical', '#e11d48'],
   ]
-  const total = Math.max(1, rows.reduce((a, [k]) => a + (counts[k] ?? 0), 0))
+  const total = rows.reduce((a, [k]) => a + (counts[k] ?? 0), 0)
+  const denom = Math.max(1, total)
   const R = 52
   const C = 2 * Math.PI * R
+  const [on, setOn] = useState(false)
+  const [hover, setHover] = useState<string | null>(null)
+  useEffect(() => {
+    const t = requestAnimationFrame(() => setOn(true))
+    return () => cancelAnimationFrame(t)
+  }, [])
   let offset = 0
   return (
     <div className="flex flex-wrap items-center gap-6">
-      <svg viewBox="0 0 140 140" className="h-36 w-36 shrink-0 -rotate-90" role="img"
-        aria-label="AI priority distribution">
-        <circle cx="70" cy="70" r={R} fill="none" stroke="#ebe7dc" strokeWidth="18" />
-        {rows.map(([label, stroke]) => {
-          const value = counts[label] ?? 0
-          const len = (value / total) * C
-          const seg = (
-            <circle key={label} cx="70" cy="70" r={R} fill="none" stroke={stroke} strokeWidth="18"
-              strokeDasharray={`${Math.max(0, len - 2)} ${C - len + 2}`}
-              strokeDashoffset={-offset} className="transition-opacity duration-200 hover:opacity-75">
-              <title>{`${label}: ${value}`}</title>
-            </circle>
-          )
-          offset += len
-          return seg
-        })}
-      </svg>
-      <ul className="min-w-40 flex-1 space-y-2 text-sm">
+      <div className="relative shrink-0">
+        <svg viewBox="0 0 140 140" className="h-40 w-40 -rotate-90" role="img"
+          aria-label="AI priority distribution">
+          <circle cx="70" cy="70" r={R} fill="none" stroke="#e3ecfa" strokeWidth="17" />
+          {rows.map(([label, stroke]) => {
+            const value = counts[label] ?? 0
+            const len = (value / denom) * C
+            const seg = (
+              <circle key={label} cx="70" cy="70" r={R} fill="none" stroke={stroke}
+                strokeWidth={hover === label ? 22 : 17} strokeLinecap="round"
+                strokeDasharray={`${on ? Math.max(0, len - 3) : 0} ${C}`}
+                strokeDashoffset={-offset}
+                className="cursor-pointer transition-all duration-700"
+                style={{ opacity: hover && hover !== label ? 0.3 : 1 }}
+                onMouseEnter={() => setHover(label)} onMouseLeave={() => setHover(null)}>
+                <title>{`${label}: ${value} (${Math.round((value / denom) * 100)}%)`}</title>
+              </circle>
+            )
+            offset += len
+            return seg
+          })}
+        </svg>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-2xl font-extrabold tabular-nums leading-none text-[#0f2a5c]">
+            <AnimatedNumber value={hover ? counts[hover] ?? 0 : total} />
+          </span>
+          <span className="mt-1 text-[11px] font-semibold capitalize text-slate-400">{hover ?? 'AI records'}</span>
+        </div>
+      </div>
+      <ul className="min-w-40 flex-1 space-y-1.5 text-sm">
         {rows.map(([label, stroke]) => (
-          <li key={label} className="flex items-center gap-2.5">
+          <li key={label} onMouseEnter={() => setHover(label)} onMouseLeave={() => setHover(null)}
+            className={`flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-1.5 transition-all duration-200 ${hover === label ? 'bg-[#eff6ff] shadow-sm' : ''}`}>
             <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: stroke }} />
             <span className="capitalize text-slate-600">{label}</span>
-            <span className="ml-auto font-semibold tabular-nums text-[#211a1e]">{counts[label] ?? 0}</span>
+            <span className="ml-auto font-bold tabular-nums text-[#0f2a5c]">{counts[label] ?? 0}</span>
             <span className="w-10 text-right text-xs tabular-nums text-slate-400">
-              {Math.round(((counts[label] ?? 0) / total) * 100)}%
+              {Math.round(((counts[label] ?? 0) / denom) * 100)}%
             </span>
           </li>
         ))}
@@ -130,40 +162,90 @@ function AiPriorityChart({ counts }: { counts: Record<string, number> }) {
   )
 }
 
-/** Bookings-per-date trend as a soft area chart with date labels. */
+/** Bookings-per-date trend: gradient area, line draws itself in, hover
+ *  points enlarge with a value tooltip. */
 function TrendChart({ trend }: { trend: { date: string; count: number }[] }) {
+  const [hover, setHover] = useState<number | null>(null)
   if (!trend.length) return <p className="text-sm text-slate-500">No appointments yet.</p>
   const width = 640
-  const height = 180
-  const pad = 28
+  const height = 190
+  const pad = 30
   const max = Math.max(1, ...trend.map(p => p.count))
   const step = trend.length > 1 ? (width - pad * 2) / (trend.length - 1) : 0
   const pts = trend.map((p, i) => [
     pad + i * step,
-    height - 34 - ((height - 70) * p.count) / max,
+    height - 36 - ((height - 78) * p.count) / max,
   ] as const)
   const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
-  const area = `${line} L${pts[pts.length - 1][0].toFixed(1)},${height - 34} L${pts[0][0].toFixed(1)},${height - 34} Z`
+  const area = `${line} L${pts[pts.length - 1][0].toFixed(1)},${height - 36} L${pts[0][0].toFixed(1)},${height - 36} Z`
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img"
       aria-label="Appointments per date">
-      <line x1={pad} y1={height - 34} x2={width - pad} y2={height - 34} stroke="rgba(215,239,255,.25)" />
-      <path d={area} fill="rgba(174,184,160,.28)" />
-      <path d={line} fill="none" stroke="#aeb8a0" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+      <defs>
+        <linearGradient id="trend-area" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.42" />
+          <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.03" />
+        </linearGradient>
+        <linearGradient id="trend-line" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#2563eb" />
+          <stop offset="100%" stopColor="#06b6d4" />
+        </linearGradient>
+      </defs>
+      {[0.25, 0.5, 0.75, 1].map(f => (
+        <line key={f} x1={pad} x2={width - pad}
+          y1={height - 36 - (height - 78) * f} y2={height - 36 - (height - 78) * f}
+          stroke="#e3ecfa" strokeDasharray="3 5" />
+      ))}
+      <path className="chart-area" d={area} fill="url(#trend-area)" />
+      <path className="chart-line" d={line} pathLength={1} fill="none" stroke="url(#trend-line)"
+        strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
       {trend.map((p, i) => (
-        <g key={p.date}>
-          <circle cx={pts[i][0]} cy={pts[i][1]} r="4" fill="#14181a" stroke="#e9f056" strokeWidth="2.5"
-           >
+        <g key={p.date} className="chart-dot" style={{ animationDelay: `${500 + i * 70}ms` }}
+          onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
+          <circle cx={pts[i][0]} cy={pts[i][1]} r={hover === i ? 15 : 10} fill="transparent" className="cursor-pointer" />
+          <circle cx={pts[i][0]} cy={pts[i][1]} r={hover === i ? 6.5 : 4.5} fill="#ffffff"
+            stroke="#2563eb" strokeWidth="3" className="pointer-events-none transition-all duration-200">
             <title>{`${fmtDate(p.date)}: ${p.count} appointment(s)`}</title>
           </circle>
-          <text x={pts[i][0]} y={pts[i][1] - 9} textAnchor="middle" fontSize="11"
-            fontWeight="600" fill="#f4f1ea">{p.count}</text>
-          <text x={pts[i][0]} y={height - 18} textAnchor="middle" fontSize="10" fill="#9fb3ad">
+          {hover === i && (
+            <g className="pointer-events-none">
+              <rect x={pts[i][0] - 52} y={pts[i][1] - 42} width="104" height="26" rx="13" fill="#0f2a5c" />
+              <text x={pts[i][0]} y={pts[i][1] - 25} textAnchor="middle" fontSize="11"
+                fontWeight="700" fill="#ffffff">{p.count} · {p.date.slice(5)}</text>
+            </g>
+          )}
+          <text x={pts[i][0]} y={height - 18} textAnchor="middle" fontSize="10.5"
+            fontWeight="600" fill="#84a0c4">
             {p.date.slice(5)}
           </text>
         </g>
       ))}
     </svg>
+  )
+}
+
+/** Department pipeline funnel (appointments -> studies -> final reports),
+ *  blue shades narrowing stage by stage, widths animate in. */
+function PipelineFunnel({ stages }: { stages: [string, number][] }) {
+  const max = Math.max(1, ...stages.map(([, v]) => v))
+  const shades = ['from-[#1d4ed8] to-[#2563eb]', 'from-[#2563eb] to-[#0ea5e9]', 'from-[#06b6d4] to-[#2dd4bf]']
+  return (
+    <div className="space-y-2.5">
+      {stages.map(([label, value], i) => (
+        <div key={label} className="group flex items-center gap-3" title={`${label}: ${value}`}>
+          <div className="flex flex-1 justify-center">
+            <div className={`flex min-h-[46px] origin-center animate-grow-x items-center justify-center gap-2 rounded-2xl bg-gradient-to-r px-4 text-white shadow-glow transition-all duration-300 group-hover:brightness-110 ${shades[i % shades.length]}`}
+              style={{ width: `${Math.max(34, Math.round((value / max) * 100))}%`, animationDelay: `${i * 140}ms` }}>
+              <span className="text-lg font-extrabold tabular-nums leading-none"><AnimatedNumber value={value} /></span>
+              <span className="whitespace-nowrap text-[12px] font-semibold text-blue-100">{label}</span>
+            </div>
+          </div>
+          <span className="w-12 shrink-0 text-right text-xs font-bold tabular-nums text-slate-400">
+            {Math.round((value / max) * 100)}%
+          </span>
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -535,16 +617,10 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
   return (
     <div className="space-y-6">
       <div>
-        <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-[34px] font-extrabold leading-[1.02] tracking-tight text-[#211a1e]">{home ? "Admin home" : "Department administration"}</h1>
-            <p className="mt-0.5 text-sm text-slate-500">Live numbers from the 16 Phase 1 tables — nothing here is hard-coded</p>
-          </div>
-          <div className="flex gap-2">
-            <button className={btnGhost} onClick={() => ctx.go('exams')}>Public exam catalog</button>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <WelcomeBanner title={home ? "Admin home" : "Department administration"}
+          text="Live numbers from the 16 Phase 1 tables — nothing here is hard-coded"
+          action={<button className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => ctx.go('exams')}>Public exam catalog</button>} />
+        <div className="stagger mt-5 grid grid-cols-2 gap-4 md:grid-cols-4">
           <StatCard label="Revenue (booked + completed)" value={money(stats.revenue)}
             sub="cancelled appointments excluded" />
           <StatCard label="Completed revenue" value={money(stats.completedRevenue)}
@@ -564,7 +640,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       {/* ------------------------------- Overview ------------------------------ */}
       {tab === 'Overview' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="stagger grid grid-cols-2 gap-4 md:grid-cols-4">
             <StatCard label="Patients" value={stats.patients} />
             <StatCard label="Doctors" value={stats.doctors} />
             <StatCard label="Technicians" value={stats.technicians} />
@@ -578,7 +654,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               sub="all records, all machines" />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3 [&>section:nth-child(3)]:lg:col-span-2 [&>section:nth-child(6)]:lg:col-span-2">
+          <div className="stagger grid gap-4 lg:grid-cols-3 [&>section:nth-child(3)]:lg:col-span-2 [&>section:nth-child(7)]:lg:col-span-2">
             <Card title="Appointments by status" subtitle="Booked, completed and cancelled visits">
               <BarChart data={Object.entries(stats.byStatus) as [string, number][]} />
             </Card>
@@ -598,12 +674,19 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               <HBarChart data={stats.equipmentUsage.map((e: any) =>
                 [`${e.name} (${e.status})`, e.usage] as [string, number])} />
             </Card>
-            <Card dark title="Bookings trend" subtitle="Appointments per date (month-day)">
+            <Card title="Department pipeline" subtitle="Appointments become studies, studies become signed reports">
+              <PipelineFunnel stages={[
+                ['Appointments', stats.appointments],
+                ['Studies', stats.studies],
+                ['Final reports', stats.finalReports],
+              ]} />
+            </Card>
+            <Card title="Bookings trend" subtitle="Appointments per date (month-day)">
               <TrendChart trend={stats.bookingsTrend} />
             </Card>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="stagger grid gap-4 lg:grid-cols-3">
             <Card title="Maintenance alerts" subtitle="Open work and machines that cannot be booked"
               action={<button className={btnGhost} onClick={() => setTab('Equipment & Maintenance')}>Equipment & maintenance</button>}>
               {db.maintenance.filter((m: any) => m.status !== 'done').length === 0 &&
@@ -611,11 +694,11 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 ? <Empty title="No maintenance alerts" text="All machines are active and no work is open." />
                 : <div className="space-y-2 text-sm">
                     {db.equipment.filter((e: any) => e.status !== 'active').map((e: any) => (
-                      <p key={e.equipment_id} className="rounded-xl border border-[#ff5c34]/40 bg-[#fff1ec] px-3 py-2">
+                      <p key={e.equipment_id} className="rounded-xl border border-[#e11d48]/40 bg-[#fff1f2] px-3 py-2">
                         <span className="font-semibold">{e.name}</span> is {e.status} and cannot be booked.
                       </p>))}
                     {db.maintenance.filter((m: any) => m.status !== 'done').slice(0, 5).map((m: any) => (
-                      <p key={m.maintenance_id} className="rounded-xl border border-slate-200 p-2">
+                      <p key={m.maintenance_id} className="rounded-2xl border border-[#e3ecfa] bg-[#f4f8ff] p-3 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#eff6ff] hover:shadow-card">
                         <span className="font-medium">{nameOf(db, 'equipment', 'equipment_id', m.equipment_id)}</span>
                         <span className="text-slate-500"> · {String(m.status).replace(/_/g, ' ')} · {fmtDate(m.maintenance_date)}</span>
                       </p>))}
@@ -637,9 +720,9 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                     const a = apptOfStudy(db, s)
                     const ai = aiOfStudy(db, s.study_id)
                     return (
-                      <div key={s.study_id} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 p-2">
+                      <div key={s.study_id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#e3ecfa] bg-[#f4f8ff] p-3 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#eff6ff] hover:shadow-card">
                         {ai && <PriorityBadge priority={ai.priority} />}
-                        <span className="font-medium text-[#211a1e]">
+                        <span className="font-medium text-[#0f2a5c]">
                           {a ? patientOfAppointment(db, a)?.full_name : 'Patient'}
                         </span>
                         <span className="text-slate-500">
@@ -658,8 +741,8 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               ) : (
                 <div className="space-y-2 text-sm">
                   {unread.slice(0, 5).map((m: any) => (
-                    <div key={m.message_id} className="rounded-xl border border-slate-200 p-2">
-                      <p className="font-medium text-[#211a1e]">{m.subject}</p>
+                    <div key={m.message_id} className="rounded-2xl border border-[#e3ecfa] bg-[#f4f8ff] p-3 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#eff6ff] hover:shadow-card">
+                      <p className="font-medium text-[#0f2a5c]">{m.subject}</p>
                       <p className="text-slate-500">{m.sender_name} · {fmtDate(m.sent_at)}</p>
                     </div>
                   ))}
@@ -955,7 +1038,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                     .map((m: any) => (
                       <div key={m.maintenance_id} className="rounded-2xl border border-slate-200 p-3 text-sm">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-[#211a1e]">
+                          <span className="font-semibold text-[#0f2a5c]">
                             {nameOf(db, 'equipment', 'equipment_id', m.equipment_id)}
                           </span>
                           <Badge tone="navy">{m.type}</Badge>
@@ -982,7 +1065,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
         <Card title="User accounts"
           subtitle="Staff accounts (doctors, technicians, admin) are managed here; patients self-register. Deactivating blocks sign-in; seeded accounts cannot be deleted.">
           <div className="mb-5 rounded-2xl border border-teal-200 bg-teal-50/50 p-4">
-            <h3 className="mb-1 font-bold text-[#211a1e]">Create staff account</h3>
+            <h3 className="mb-1 font-bold text-[#0f2a5c]">Create staff account</h3>
             <p className="mb-3 text-sm text-slate-600">Doctors and technicians do not self-register — the admin creates their account and 1:1 profile here. A new doctor then adds working hours from their own Schedule tab.</p>
             {staffError && <p className="mb-3 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">{staffError}</p>}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1020,7 +1103,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             <Table
               head={['Username', 'Email', 'Role', 'Profile name', 'Created', 'State', '']}
               rows={shownUsers.map((u: any) => [
-                <span key="u" className="font-medium text-[#211a1e]">
+                <span key="u" className="font-medium text-[#0f2a5c]">
                   {u.username}
                   {DEMO_USERNAMES.includes(u.username) && (
                     <span className="ml-2"><Badge tone="navy">seeded</Badge></span>
@@ -1070,7 +1153,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               {shownMessages.map((m: any) => (
                 <div key={m.message_id} className="rounded-2xl border border-slate-200 p-4 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-[#211a1e]">{m.subject}</span>
+                    <span className="font-semibold text-[#0f2a5c]">{m.subject}</span>
                     <StatusBadge status={m.status} />
                     <span className="text-slate-500">
                       {m.sender_name} · {m.sender_email} · {fmtDate(m.sent_at)}
@@ -1121,7 +1204,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                       ? 'border-teal-500 bg-teal-50'
                       : 'border-slate-200 bg-white hover:border-teal-400'}`}>
                   <span className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-sm font-semibold text-[#211a1e]">{table}</span>
+                    <span className="text-sm font-semibold text-[#0f2a5c]">{table}</span>
                     <Badge tone="navy">{db[table].length} rows</Badge>
                   </span>
                   <span className="mt-1 block text-xs leading-relaxed text-slate-500">
@@ -1184,11 +1267,11 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 {ai && <PriorityBadge priority={ai.priority} />}
               </div>
               <div>
-                <p className="font-semibold text-[#211a1e]">Findings</p>
+                <p className="font-semibold text-[#0f2a5c]">Findings</p>
                 <p>{viewReport.findings}</p>
               </div>
               <div>
-                <p className="font-semibold text-[#211a1e]">Impression</p>
+                <p className="font-semibold text-[#0f2a5c]">Impression</p>
                 <p>{viewReport.impression}</p>
               </div>
               {ai && (

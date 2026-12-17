@@ -7,33 +7,31 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ---------- Base ---------- */
+/* ---------- Base: soft ice-blue hospital foundation ---------- */
 
 html {
   scroll-behavior: smooth;
 }
 
 body {
-  background-color: #f4f1ea;
-  /* Warm paper with a fine blueprint grid — the page foundation. */
+  background-color: #eef4ff;
   background-image:
-    linear-gradient(rgba(33,26,30,.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(33,26,30,.045) 1px, transparent 1px);
-  background-size: 44px 44px;
-  color: #211a1e;
+    radial-gradient(900px 520px at 88% -8%, rgba(56, 189, 248, .20), transparent 62%),
+    radial-gradient(820px 560px at -12% 22%, rgba(167, 139, 250, .16), transparent 60%),
+    radial-gradient(760px 620px at 55% 112%, rgba(45, 212, 191, .13), transparent 62%),
+    linear-gradient(180deg, #eef4ff 0%, #f7faff 46%, #eef4ff 100%);
+  background-attachment: fixed;
+  color: #0f2a5c;
   font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-/* Keep images and uploaded scan previews inside their cards. */
 img {
   max-width: 100%;
 }
 
-/* ---------- Focus rings (keyboard accessibility) ----------
-   Inputs previously had outline:none with nothing replacing it; give every
-   interactive element a visible teal ring on keyboard focus instead. */
+/* ---------- Focus rings (keyboard accessibility) ---------- */
 
 input,
 select,
@@ -46,188 +44,79 @@ select:focus-visible,
 textarea:focus-visible,
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid #0f6a5c;
+  outline: 2px solid #2563eb;
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
-::selection { background: rgba(233, 240, 86, .55); }
-h1, h2, h3 { letter-spacing: -0.025em; }
+::selection { background: rgba(56, 189, 248, .35); }
+h1, h2, h3 { letter-spacing: -0.02em; }
 
 /* ---------- Scrollbar ---------- */
 
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-::-webkit-scrollbar-track {
-  background: #ebe7dc;
-}
-
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #e3ecfa; }
 ::-webkit-scrollbar-thumb {
-  background: #b9b29c;
+  background: #a9c3ea;
   border-radius: 8px;
-  border: 2px solid #ebe7dc;
+  border: 2px solid #e3ecfa;
 }
-
-::-webkit-scrollbar-thumb:hover {
-  background: #8a8268;
-}
-
-/* Firefox */
+::-webkit-scrollbar-thumb:hover { background: #7aa5dd; }
 * {
   scrollbar-width: thin;
-  scrollbar-color: #b9b29c #ebe7dc;
+  scrollbar-color: #a9c3ea #e3ecfa;
 }
 
 /* ---------- Animation ---------- */
 
 @keyframes fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
+.fade-in { animation: fade-in 0.4s cubic-bezier(.22,1,.36,1) both; }
 
-.fade-in {
-  animation: fade-in 0.35s ease-out both;
+/* Staggered entrance for card/stat grids: add .stagger to the grid. */
+.stagger > * { animation: fade-in .55s cubic-bezier(.22,1,.36,1) both; }
+.stagger > *:nth-child(1) { animation-delay: 0ms; }
+.stagger > *:nth-child(2) { animation-delay: 60ms; }
+.stagger > *:nth-child(3) { animation-delay: 120ms; }
+.stagger > *:nth-child(4) { animation-delay: 180ms; }
+.stagger > *:nth-child(5) { animation-delay: 240ms; }
+.stagger > *:nth-child(6) { animation-delay: 300ms; }
+.stagger > *:nth-child(7) { animation-delay: 360ms; }
+.stagger > *:nth-child(8) { animation-delay: 420ms; }
+
+/* Primary buttons: shine sweep across the blue gradient on hover. */
+.btn-shine { position: relative; overflow: hidden; }
+.btn-shine::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.38) 50%, transparent 68%);
+  transform: translateX(-130%);
+  transition: transform .65s cubic-bezier(.22,1,.36,1);
 }
+.btn-shine:hover::after { transform: translateX(130%); }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  .fade-in, .animate-marquee, .animate-line-up, .animate-grow-bar, .animate-grow-x {
-    animation: none !important;
-  }
-  .reveal, .hero-parallax { animation: none !important; }
-  *, *::before, *::after {
-    transition-duration: 0.01ms !important;
-  }
-}
-
-/* ---------- Line clamp fallback ----------
-   Tailwind 3.4 ships line-clamp-* utilities; this keeps two-line clamping
-   working even if a card is rendered outside the utility pipeline. */
-
-.line-clamp-2-fallback {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-/* ---------- Print (patient report print view) ----------
-   Printing a report should produce a clean document: hide the app chrome
-   (header, footer, navigation, buttons, chat) and show only the report
-   content on white, with dark text and no shadows. */
-
-@media print {
-  body {
-    background: #ffffff;
-    color: #000000;
-  }
-
-  header,
-  footer,
-  nav,
-  button,
-  .no-print {
-    display: none !important;
-  }
-
-  main {
-    padding: 0 !important;
-    margin: 0 !important;
-    max-width: none !important;
-  }
-
-  /* Report cards print flat: no shadow, thin border, avoid splitting a
-     report across pages where possible. */
-  .print-report,
-  article,
-  section {
-    box-shadow: none !important;
-    border: 1px solid #cccccc !important;
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-
-  a {
-    color: #000000;
-    text-decoration: none;
-  }
-
-  @page {
-    margin: 1.5cm;
-  }
-}
-
-/* Hallmark floor: prevent horizontal scroll without breaking sticky */
-html, body { overflow-x: clip; }
-
-/* Doctor report print: isolate the sheet inside the modal */
-@media print {
-  body:has(.print-sheet) * { visibility: hidden; }
-  body:has(.print-sheet) .print-sheet, body:has(.print-sheet) .print-sheet * { visibility: visible; }
-  body:has(.print-sheet) .print-sheet { position: absolute; inset: 0; padding: 2rem; }
-}
-
-/* ---------- Third pass: editorial darkroom system ---------- */
-
-/* Buttons: fill-wipe on hover (background layer slides up). */
-.btn-fill {
-  background-image: linear-gradient(#0f6a5c, #0f6a5c);
-  background-repeat: no-repeat;
-  background-size: 100% 0%;
-  background-position: 50% 100%;
-  transition: background-size .38s cubic-bezier(.22,1,.36,1), transform .2s ease,
-    box-shadow .25s ease, border-color .2s ease, color .2s ease;
-}
-.btn-fill:hover { background-size: 100% 100%; }
-.btn-fill-ghost {
-  background-image: linear-gradient(#211a1e, #211a1e);
-  background-repeat: no-repeat;
-  background-size: 100% 0%;
-  background-position: 50% 100%;
-  transition: background-size .38s cubic-bezier(.22,1,.36,1), transform .2s ease,
-    box-shadow .25s ease, border-color .2s ease, color .2s ease;
-}
-.btn-fill-ghost:hover { background-size: 100% 100%; color: #f4f1ea; }
-
-/* Nav links: wasabi underline sweep. */
+/* Nav links: soft blue underline sweep (active state is a pill). */
 .nav-link { position: relative; }
 .nav-link::after {
-  content: ""; position: absolute; left: 14px; right: 14px; bottom: 7px; height: 2px;
-  background: #e9f056; transform: scaleX(0); transform-origin: left;
+  content: ""; position: absolute; left: 14px; right: 14px; bottom: 6px; height: 2px;
+  border-radius: 2px; background: linear-gradient(90deg, #2563eb, #06b6d4);
+  transform: scaleX(0); transform-origin: left;
   transition: transform .32s cubic-bezier(.22,1,.36,1);
 }
-.nav-link:hover::after, .nav-link[aria-current="page"]::after { transform: scaleX(1); }
+.nav-link:hover::after { transform: scaleX(1); }
 
-/* Darkroom panel: charcoal + faint scanlines, like a PACS viewer. */
-.darkroom {
-  background-color: #14181a;
-  background-image: repeating-linear-gradient(0deg, rgba(215,239,255,.035) 0 1px, transparent 1px 5px);
+/* Area-chart line draw-in (pathLength=1 normalises the dash math). */
+.chart-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: chart-draw 1.4s cubic-bezier(.22,1,.36,1) .15s forwards;
 }
-/* Film-strip perforation edge for image frames / dividers. */
-.film-edge {
-  background-image: radial-gradient(circle, rgba(244,241,234,.9) 2.6px, transparent 3.2px);
-  background-size: 100% 22px; background-repeat: repeat-y; background-position: center;
-}
-/* Blueprint crosshair marker (sparing, decorative). */
-.crosshair { position: relative; }
-.crosshair::before, .crosshair::after {
-  content: ""; position: absolute; background: rgba(15,106,92,.55); pointer-events: none;
-}
-.crosshair::before { width: 15px; height: 1.5px; left: -7px; top: 50%; }
-.crosshair::after { width: 1.5px; height: 15px; left: 0; top: calc(50% - 7px); }
+@keyframes chart-draw { to { stroke-dashoffset: 0; } }
+.chart-area { animation: fade-in 1s ease .55s both; }
+.chart-dot { animation: fade-in .4s ease both; }
 
-/* Scroll-driven reveals + hero parallax: progressive enhancement only —
+/* Scroll-driven reveals on the home page: progressive enhancement only —
    unsupported browsers simply show the content, nothing stays hidden. */
 @supports (animation-timeline: view()) {
   .reveal {
@@ -236,19 +125,75 @@ html, body { overflow-x: clip; }
     animation-range: entry 0% entry 55%;
   }
   @keyframes reveal-up {
-    from { opacity: 0; transform: translateY(34px); }
+    from { opacity: 0; transform: translateY(30px); }
     to { opacity: 1; transform: translateY(0); }
   }
-  .hero-parallax {
-    animation: hero-drift linear both;
-    animation-timeline: scroll(root);
-    animation-range: 0 90vh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .fade-in, .stagger > *, .reveal, .chart-line, .chart-area, .chart-dot,
+  .animate-fade-up, .animate-grow-bar, .animate-grow-x, .animate-pop, .animate-float {
+    animation: none !important;
   }
-  @keyframes hero-drift {
-    from { transform: translateY(0) scale(1.06); }
-    to { transform: translateY(34px) scale(1.06); }
+  .chart-line { stroke-dashoffset: 0; }
+  .btn-shine::after, .nav-link::after { transition: none !important; }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .btn-fill, .btn-fill-ghost, .nav-link::after { transition: none !important; }
+
+/* ---------- Line clamp fallback ---------- */
+
+.line-clamp-2-fallback {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------- Print (patient report print view) ---------- */
+
+@media print {
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+  header,
+  footer,
+  nav,
+  button,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+  .print-report,
+  article,
+  section {
+    box-shadow: none !important;
+    border: 1px solid #cccccc !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  a {
+    color: #000000;
+    text-decoration: none;
+  }
+  @page {
+    margin: 1.5cm;
+  }
+}
+
+/* Prevent horizontal scroll without breaking sticky */
+html, body { overflow-x: clip; }
+
+/* Doctor report print: isolate the sheet inside the modal */
+@media print {
+  body:has(.print-sheet) * { visibility: hidden; }
+  body:has(.print-sheet) .print-sheet, body:has(.print-sheet) .print-sheet * { visibility: visible; }
+  body:has(.print-sheet) .print-sheet { position: absolute; inset: 0; padding: 2rem; }
 }
