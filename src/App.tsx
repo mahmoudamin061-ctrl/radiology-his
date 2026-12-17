@@ -142,7 +142,7 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* ---------- Header ---------- */}
-      <header className="sticky top-0 z-30 border-b border-[#211a1e]/12 bg-[#f4f1ea]/95 text-[#211a1e] print:hidden">
+      <header className="sticky top-0 z-30 border-b border-[#211a1e]/12 bg-[#f4f1ea] text-[#211a1e] print:hidden">
         <div className="mx-auto max-w-7xl">
         <div className="flex items-center gap-3 px-4 py-3 sm:px-6">
           <button onClick={() => go('home')} className="flex items-center gap-3 text-left shrink-0" aria-label="RadFlow home">
@@ -254,7 +254,7 @@ export default function App() {
 
       {/* ---------- Footer ---------- */}
       <footer className="mt-16 px-3 pb-5 text-sm text-slate-300 print:hidden sm:px-5">
-        <div className="mx-auto max-w-7xl darkroom rounded-[26px] bg-[#351e28] shadow-lift">
+        <div className="mx-auto max-w-7xl rounded-[26px] bg-[#351e28] bg-[repeating-linear-gradient(0deg,rgba(215,239,255,.03)_0_1px,transparent_1px_5px)] shadow-lift">
         <div className="grid gap-8 px-6 py-10 sm:px-8 md:grid-cols-3">
           <div>
             <div className="mb-2 flex items-center gap-2.5">

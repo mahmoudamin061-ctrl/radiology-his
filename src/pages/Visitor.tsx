@@ -172,7 +172,7 @@ export function Home({ ctx }: { ctx: Ctx }) {
                 Browse exams &amp; prices
               </button>
             </div>
-            <ul className="mt-12 grid gap-2 border-t border-[#211a1e]/15 pt-5 font-mono text-[11px] font-medium uppercase tracking-[.14em] text-slate-600 sm:grid-cols-3">
+            <ul className="relative z-20 mt-12 grid max-w-xl gap-x-4 gap-y-2 border-t border-[#211a1e]/15 pt-5 font-mono text-[11px] font-medium uppercase leading-relaxed tracking-[.14em] text-slate-600 sm:grid-cols-3 lg:mr-32">
               {['Transparent catalog prices', 'No double-booking — doctor or machine', 'Doctor-signed reports online'].map(t => (
                 <li key={t}>{t}</li>
               ))}
@@ -224,7 +224,7 @@ export function Home({ ctx }: { ctx: Ctx }) {
         <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-300">
           Every modality below is bookable online; only times with both a radiologist and a machine free are offered.
         </p>
-        <div className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
           {modalities.map((m, i) => {
             const inCatalog = db.exam_catalog.filter((x: any) =>
               m.name.toLowerCase().includes(String(x.modality_type).toLowerCase()) ||
@@ -232,10 +232,10 @@ export function Home({ ctx }: { ctx: Ctx }) {
             const from = inCatalog.length ? Math.min(...inCatalog.map((x: any) => x.price)) : null
             return (
             <button key={m.name} type="button" onClick={() => ctx.go('exams')}
-              className={`group relative overflow-hidden rounded-[18px] border border-white/10 bg-white/[.04] text-left transition-all duration-300 hover:-translate-y-1 hover:border-[#aeb8a0]/60 active:scale-[.99] ${i === 0 ? 'sm:col-span-2 xl:col-span-2' : ''}`}>
+              className={`group relative overflow-hidden rounded-[18px] border border-white/10 bg-white/[.04] text-left transition-all duration-300 hover:-translate-y-1 hover:border-[#aeb8a0]/60 active:scale-[.99] ${i === 0 || i === 3 ? 'sm:col-span-2 xl:col-span-3' : 'xl:col-span-3'}`}>
               <span className="relative block overflow-hidden">
                 <img loading="lazy" src={m.img} alt={`${m.name} imaging`}
-                  className={`${i === 0 ? 'h-52' : 'h-40'} w-full object-cover grayscale transition duration-700 group-hover:scale-[1.05] group-hover:grayscale-0`} />
+                  className="h-44 w-full object-cover grayscale transition duration-700 group-hover:scale-[1.05] group-hover:grayscale-0 sm:h-48" />
                 <span aria-hidden className="absolute left-3 top-3 rounded bg-black/55 px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-[.2em] text-[#d7efff]">
                   {m.name.split(' ')[0]}
                 </span>
