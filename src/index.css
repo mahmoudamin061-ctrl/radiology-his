@@ -14,8 +14,13 @@ html {
 }
 
 body {
-  background: #f6f7f4;
-  color: #14201e;
+  background-color: #f4f1ea;
+  /* Warm paper with a fine blueprint grid — the page foundation. */
+  background-image:
+    linear-gradient(rgba(33,26,30,.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(33,26,30,.045) 1px, transparent 1px);
+  background-size: 44px 44px;
+  color: #211a1e;
   font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -41,12 +46,12 @@ select:focus-visible,
 textarea:focus-visible,
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid #0e7c7b;
+  outline: 2px solid #0f6a5c;
   outline-offset: 2px;
   border-radius: 6px;
 }
 
-::selection { background: rgba(140, 198, 182, .45); }
+::selection { background: rgba(233, 240, 86, .55); }
 h1, h2, h3 { letter-spacing: -0.025em; }
 
 /* ---------- Scrollbar ---------- */
@@ -57,23 +62,23 @@ h1, h2, h3 { letter-spacing: -0.025em; }
 }
 
 ::-webkit-scrollbar-track {
-  background: #eceee8;
+  background: #ebe7dc;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #b9c2b4;
+  background: #b9b29c;
   border-radius: 8px;
-  border: 2px solid #eceee8;
+  border: 2px solid #ebe7dc;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #8a9784;
+  background: #8a8268;
 }
 
 /* Firefox */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #b9c2b4 #eceee8;
+  scrollbar-color: #b9b29c #ebe7dc;
 }
 
 /* ---------- Animation ---------- */
@@ -97,9 +102,10 @@ h1, h2, h3 { letter-spacing: -0.025em; }
   html {
     scroll-behavior: auto;
   }
-  .fade-in {
-    animation: none;
+  .fade-in, .animate-marquee, .animate-line-up, .animate-grow-bar, .animate-grow-x {
+    animation: none !important;
   }
+  .reveal, .hero-parallax { animation: none !important; }
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
   }
@@ -170,4 +176,79 @@ html, body { overflow-x: clip; }
   body:has(.print-sheet) * { visibility: hidden; }
   body:has(.print-sheet) .print-sheet, body:has(.print-sheet) .print-sheet * { visibility: visible; }
   body:has(.print-sheet) .print-sheet { position: absolute; inset: 0; padding: 2rem; }
+}
+
+/* ---------- Third pass: editorial darkroom system ---------- */
+
+/* Buttons: fill-wipe on hover (background layer slides up). */
+.btn-fill {
+  background-image: linear-gradient(#0f6a5c, #0f6a5c);
+  background-repeat: no-repeat;
+  background-size: 100% 0%;
+  background-position: 50% 100%;
+  transition: background-size .38s cubic-bezier(.22,1,.36,1), transform .2s ease,
+    box-shadow .25s ease, border-color .2s ease, color .2s ease;
+}
+.btn-fill:hover { background-size: 100% 100%; }
+.btn-fill-ghost {
+  background-image: linear-gradient(#211a1e, #211a1e);
+  background-repeat: no-repeat;
+  background-size: 100% 0%;
+  background-position: 50% 100%;
+  transition: background-size .38s cubic-bezier(.22,1,.36,1), transform .2s ease,
+    box-shadow .25s ease, border-color .2s ease, color .2s ease;
+}
+.btn-fill-ghost:hover { background-size: 100% 100%; color: #f4f1ea; }
+
+/* Nav links: wasabi underline sweep. */
+.nav-link { position: relative; }
+.nav-link::after {
+  content: ""; position: absolute; left: 14px; right: 14px; bottom: 7px; height: 2px;
+  background: #e9f056; transform: scaleX(0); transform-origin: left;
+  transition: transform .32s cubic-bezier(.22,1,.36,1);
+}
+.nav-link:hover::after, .nav-link[aria-current="page"]::after { transform: scaleX(1); }
+
+/* Darkroom panel: charcoal + faint scanlines, like a PACS viewer. */
+.darkroom {
+  background-color: #14181a;
+  background-image: repeating-linear-gradient(0deg, rgba(215,239,255,.035) 0 1px, transparent 1px 5px);
+}
+/* Film-strip perforation edge for image frames / dividers. */
+.film-edge {
+  background-image: radial-gradient(circle, rgba(244,241,234,.9) 2.6px, transparent 3.2px);
+  background-size: 100% 22px; background-repeat: repeat-y; background-position: center;
+}
+/* Blueprint crosshair marker (sparing, decorative). */
+.crosshair { position: relative; }
+.crosshair::before, .crosshair::after {
+  content: ""; position: absolute; background: rgba(15,106,92,.55); pointer-events: none;
+}
+.crosshair::before { width: 15px; height: 1.5px; left: -7px; top: 50%; }
+.crosshair::after { width: 1.5px; height: 15px; left: 0; top: calc(50% - 7px); }
+
+/* Scroll-driven reveals + hero parallax: progressive enhancement only —
+   unsupported browsers simply show the content, nothing stays hidden. */
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: reveal-up linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 55%;
+  }
+  @keyframes reveal-up {
+    from { opacity: 0; transform: translateY(34px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .hero-parallax {
+    animation: hero-drift linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 90vh;
+  }
+  @keyframes hero-drift {
+    from { transform: translateY(0) scale(1.06); }
+    to { transform: translateY(34px) scale(1.06); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-fill, .btn-fill-ghost, .nav-link::after { transition: none !important; }
 }

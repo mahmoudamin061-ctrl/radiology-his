@@ -62,7 +62,7 @@ function Bars({ data, color = 'bg-teal-500' }: { data: [string, number][]; color
           <div className="h-3 flex-1 overflow-hidden rounded-full bg-slate-100">
             <div className={`h-full rounded-full transition-all duration-500 ${color}`} style={{ width: `${Math.round((value / max) * 100)}%` }} />
           </div>
-          <span className="w-8 shrink-0 text-right font-semibold text-[#14201e]">{value}</span>
+          <span className="w-8 shrink-0 text-right font-semibold text-[#211a1e]">{value}</span>
         </div>
       ))}
     </div>
@@ -112,7 +112,7 @@ function AiBox({ db, studyId }: { db: any; studyId: number }) {
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-bold uppercase tracking-wide text-teal-700">AI assist</span>
         <PriorityBadge priority={ai.priority} />
-        <span className="font-semibold text-[#14201e]">{ai.classification}</span>
+        <span className="font-semibold text-[#211a1e]">{ai.classification}</span>
       </div>
       <p className="mt-2 text-sm text-slate-700">{ai.key_findings}</p>
       <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-600">
@@ -150,7 +150,7 @@ function PatientHistory({ db, patient }: { db: any; patient: any }) {
         return (
           <div key={a.appointment_id} className="rounded-2xl border border-slate-200 p-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-[#14201e]">{examOf(db, a)?.exam_name ?? 'Exam'}</span>
+              <span className="font-semibold text-[#211a1e]">{examOf(db, a)?.exam_name ?? 'Exam'}</span>
               <StatusBadge status={a.status} />
               {ai && <PriorityBadge priority={ai.priority} />}
               {report && <Badge tone={report.status === 'final' ? 'green' : 'amber'}>report: {report.status}</Badge>}
@@ -188,7 +188,7 @@ function PatientFacts({ patient }: { patient: any }) {
         {facts.map(([label, value]) => (
           <div key={label} className="rounded-xl bg-slate-50 px-3 py-2">
             <div className="text-xs uppercase tracking-wide text-slate-400">{label}</div>
-            <div className="text-sm font-medium text-[#14201e]">{value}</div>
+            <div className="text-sm font-medium text-[#211a1e]">{value}</div>
           </div>
         ))}
       </div>
@@ -404,7 +404,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
           <div className="flex items-center gap-4">
             <Avatar name={profile.full_name} className="h-14 w-14 text-base" />
             <div>
-              <h1 className="text-[28px] font-bold leading-tight tracking-tight text-[#14201e]">{profile.full_name}</h1>
+              <h1 className="text-[34px] font-extrabold leading-[1.02] tracking-tight text-[#211a1e]">{profile.full_name}</h1>
               <p className="mt-0.5 text-sm text-slate-500">{`${home ? 'Doctor home · ' : ''}${profile.specialization} · Licence ${profile.license_no} · ${profile.phone}`}</p>
             </div>
           </div>
@@ -424,7 +424,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[216px_minmax(0,1fr)]">
-        <DashNav label="Doctor sections" active={tab} onSelect={(k) => setTab(k as (typeof TABS)[number])}
+        <DashNav dark label="Doctor sections" active={tab} onSelect={(k) => setTab(k as (typeof TABS)[number])}
           items={TABS.map(name => ({ key: name, label: name, badge: name === 'Pending Studies' ? pending.length : 0 }))} />
         <div className="min-w-0 space-y-6">
 
@@ -458,7 +458,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
                   return (
                     <div key={s.study_id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 p-3 text-sm">
                       {ai && <PriorityBadge priority={ai.priority} />}
-                      <span className="font-semibold text-[#14201e]">
+                      <span className="font-semibold text-[#211a1e]">
                         {a ? patientOfAppointment(db, a)?.full_name : 'Patient'}
                       </span>
                       <span className="text-slate-600">
@@ -614,8 +614,8 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
                   <ReportForm ctx={ctx} study={study} />
                 ) : (
                   <div className="space-y-2 text-sm text-slate-700">
-                    <p><span className="font-semibold text-[#14201e]">Findings:</span> {r.findings}</p>
-                    <p><span className="font-semibold text-[#14201e]">Impression:</span> {r.impression}</p>
+                    <p><span className="font-semibold text-[#211a1e]">Findings:</span> {r.findings}</p>
+                    <p><span className="font-semibold text-[#211a1e]">Impression:</span> {r.impression}</p>
                   </div>
                 )}
               </Card>
@@ -682,7 +682,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
                       selectedPatientId === p.patient_id
                         ? 'border-teal-500 bg-teal-50'
                         : 'border-slate-200 bg-white hover:border-teal-400'}`}>
-                    <span className="font-semibold text-[#14201e]">{p.full_name}</span>
+                    <span className="font-semibold text-[#211a1e]">{p.full_name}</span>
                     <span className="text-slate-500">
                       age {ageOf(p.date_of_birth)} · {p.gender} · {p.blood_type} · {p.phone}
                     </span>
@@ -726,7 +726,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
               </p>
               {patient && (
                 <>
-                  <h4 className="font-semibold text-[#14201e]">{patient.full_name}</h4>
+                  <h4 className="font-semibold text-[#211a1e]">{patient.full_name}</h4>
                   <PatientFacts patient={patient} />
                 </>
               )}
@@ -734,7 +734,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
               <AiBox db={db} studyId={detailStudy.study_id} />
               {patient && (
                 <>
-                  <h4 className="font-semibold text-[#14201e]">Patient history</h4>
+                  <h4 className="font-semibold text-[#211a1e]">Patient history</h4>
                   <PatientHistory db={db} patient={patient} />
                 </>
               )}

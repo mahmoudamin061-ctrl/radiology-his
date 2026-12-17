@@ -142,21 +142,21 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* ---------- Header ---------- */}
-      <header className="sticky top-0 z-30 border-b border-[#e3e6e0] bg-[#f6f7f4] text-[#14201e] print:hidden">
+      <header className="sticky top-0 z-30 border-b border-[#211a1e]/12 bg-[#f4f1ea]/95 text-[#211a1e] print:hidden">
         <div className="mx-auto max-w-7xl">
         <div className="flex items-center gap-3 px-4 py-3 sm:px-6">
           <button onClick={() => go('home')} className="flex items-center gap-3 text-left shrink-0" aria-label="RadFlow home">
             <LogoMark className="h-11 w-11 shrink-0" />
             <span>
               <Wordmark className="block text-xl" />
-              <span className="hidden text-[11px] font-medium leading-tight text-slate-500 min-[480px]:block max-lg:hidden xl:block">Radiology Hospital Information System</span>
+              <span className="hidden font-mono text-[10px] font-medium uppercase tracking-[.14em] leading-tight text-slate-500 min-[480px]:block max-lg:hidden xl:block">Radiology Hospital Information System</span>
             </span>
           </button>
 
           <nav className="ml-auto hidden items-center gap-0.5 text-[13px] lg:flex" aria-label="Main">
             {nav.map(([v, label]) => (
               <button key={v} onClick={() => go(v)} aria-current={view === v ? 'page' : undefined}
-                className={`min-h-[44px] whitespace-nowrap rounded-full px-3.5 py-2 transition-all duration-200 ${view === v ? 'bg-[#14201e] font-semibold text-white' : 'font-medium text-slate-600 hover:bg-white hover:text-[#14201e]'}`}>
+                className={`nav-link min-h-[44px] whitespace-nowrap rounded-full px-3.5 py-2 transition-all duration-200 ${view === v ? 'font-bold text-[#211a1e]' : 'font-medium text-slate-600 hover:text-[#211a1e]'}`}>
                 {label}
               </button>
             ))}
@@ -166,12 +166,12 @@ export default function App() {
                   <Avatar name={profile?.full_name ?? user.username} className="h-8 w-8 text-[11px]" />
                   {profile?.full_name ?? user.username} · {user.role}
                 </span>
-                <button onClick={signOut} className="min-h-[44px] whitespace-nowrap rounded-full border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-700 transition-all duration-200 hover:-translate-y-px hover:border-[#14201e] hover:text-[#14201e] active:scale-[.98]">Sign Out</button>
+                <button onClick={signOut} className="min-h-[44px] whitespace-nowrap btn-fill-ghost rounded-full border border-[#211a1e]/35 px-4 py-2 font-semibold text-slate-700 hover:-translate-y-px hover:border-[#211a1e] active:scale-[.97]">Sign Out</button>
               </>
             )}
           </nav>
 
-          <button className="ml-auto flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-[#14201e] transition active:scale-[.96] lg:hidden"
+          <button className="ml-auto flex h-11 w-11 items-center justify-center rounded-xl border border-[#211a1e]/25 bg-[#fffdf8] text-[#211a1e] transition active:scale-[.96] lg:hidden"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}
             onClick={() => setMenuOpen(o => !o)}>
             <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
@@ -182,10 +182,10 @@ export default function App() {
 
         {/* Mobile nav */}
         {menuOpen && (
-          <nav className="grid gap-1 border-t border-[#e3e6e0] px-4 py-3 text-sm lg:hidden" aria-label="Mobile">
+          <nav className="grid gap-1 border-t border-[#211a1e]/12 px-4 py-3 text-sm lg:hidden" aria-label="Mobile">
             {nav.map(([v, label]) => (
               <button key={v} onClick={() => go(v)} aria-current={view === v ? 'page' : undefined}
-                className={`min-h-[44px] rounded-xl px-4 py-2.5 text-left transition ${view === v ? 'bg-[#14201e] font-semibold text-white' : 'text-slate-600 hover:bg-white'}`}>
+                className={`min-h-[44px] rounded-xl px-4 py-2.5 text-left transition ${view === v ? 'bg-[#211a1e] font-semibold text-[#e9f056]' : 'text-slate-600 hover:bg-[#fffdf8]'}`}>
                 {label}
               </button>
             ))}
@@ -205,14 +205,14 @@ export default function App() {
           <div key={t.id}
             className={`fade-in rounded-2xl border px-4 py-3 text-sm font-semibold shadow-lift ${t.kind === 'error'
               ? 'border-red-200 bg-white text-red-900'
-               : 'border-[#e3e6e0] bg-[#14201e] text-white'}`}>
+               : 'border-[#351e28] bg-[#351e28] text-[#f4f1ea]'}`}>
             {t.msg}
           </div>
         ))}
       </div>
 
       {/* ---------- Routed screens ---------- */}
-      <main className="fade-in mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
+      <main className="fade-in mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:py-10">
         {loadError && (
           <div className="mb-6 rounded-2xl border border-red-200 bg-white px-4 py-3 text-sm font-semibold text-red-900 shadow-card" role="alert">
             {loadError}
@@ -254,7 +254,7 @@ export default function App() {
 
       {/* ---------- Footer ---------- */}
       <footer className="mt-16 px-3 pb-5 text-sm text-slate-300 print:hidden sm:px-5">
-        <div className="mx-auto max-w-7xl rounded-[24px] bg-[#14201e] shadow-card">
+        <div className="mx-auto max-w-7xl darkroom rounded-[26px] bg-[#351e28] shadow-lift">
         <div className="grid gap-8 px-6 py-10 sm:px-8 md:grid-cols-3">
           <div>
             <div className="mb-2 flex items-center gap-2.5">
@@ -268,7 +268,7 @@ export default function App() {
             </p>
           </div>
           <div>
-            <div className="font-bold text-white mb-2">Explore</div>
+            <div className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[.22em] text-[#aeb8a0]">Explore</div>
             <div className="grid gap-1">
               {nav.slice(0, 4).map(([v, label]) => (
                 <button key={v} className="min-h-[36px] text-left transition hover:translate-x-0.5 hover:text-white" onClick={() => go(v)}>{label}</button>
@@ -276,10 +276,10 @@ export default function App() {
             </div>
           </div>
           <div>
-            <div className="font-bold text-white mb-2">Team</div>
+            <div className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[.22em] text-[#aeb8a0]">Team</div>
             <p>Mahmoud Yossef — 4250196<br />Omar Ehab — 4250185<br />Abdelrahman Nagy — 4250207</p>
             <p className="text-slate-400 mt-1">Biomedical &amp; Healthcare Data Engineering, Cairo University</p>
-            <button className="mt-2 block font-semibold text-[#8cc6b6] underline-offset-2 transition hover:text-white hover:underline" onClick={() => go('team')}>
+            <button className="mt-2 block font-semibold text-[#aeb8a0] underline-offset-4 transition hover:text-white hover:underline" onClick={() => go('team')}>
               Project team
             </button>
             <button className="mt-3 rounded-full border border-white/25 px-3.5 py-1.5 font-semibold text-white transition-all duration-200 hover:-translate-y-px hover:border-white active:scale-[.98]" onClick={resetDemo}>

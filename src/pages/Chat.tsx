@@ -90,7 +90,7 @@ export function ChatPage({ ctx }: { ctx: Ctx }) {
       <div className="mb-4 flex flex-wrap gap-2">
         {SUGGESTIONS.map((q) => (
           <button key={q} type="button" disabled={sending} onClick={() => send(q)}
-            className="min-h-[44px] rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#14201e] transition-all duration-200 hover:-translate-y-px hover:border-[#14201e] hover:shadow-sm active:translate-y-0 active:scale-[.97] disabled:opacity-50">
+            className="min-h-[44px] btn-fill-ghost rounded-full border border-[#211a1e]/30 bg-transparent px-4 py-2 text-sm font-semibold text-[#211a1e] hover:-translate-y-px hover:border-[#211a1e] hover:shadow-sm active:translate-y-0 active:scale-[.97] disabled:opacity-50">
             {q}
           </button>
         ))}
@@ -106,8 +106,8 @@ export function ChatPage({ ctx }: { ctx: Ctx }) {
             <div key={m.message_id} className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                 m.sender === 'user'
-                  ? 'rounded-br-md bg-[#14201e] text-white'
-                  : 'rounded-bl-md border border-[#e3e6e0] bg-[#fafbf8] text-slate-800'}`}>
+                  ? 'rounded-br-md bg-[#211a1e] text-[#f4f1ea]'
+                  : 'rounded-bl-md border border-[#ddd7c8] bg-[#fffdf8] text-slate-800'}`}>
                 <p className={`mb-0.5 text-[11px] font-bold uppercase tracking-wide ${
                   m.sender === 'user' ? 'text-slate-300' : 'text-teal-700'}`}>
                   {m.sender === 'user' ? 'You' : 'RadFlow assistant'} · {m.sent_at}

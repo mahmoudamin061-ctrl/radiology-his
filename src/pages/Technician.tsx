@@ -306,7 +306,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
           <div className="flex items-center gap-4">
             <Avatar name={profile.full_name} className="h-14 w-14 text-base" />
             <div>
-              <h1 className="text-[28px] font-bold leading-tight tracking-tight text-[#14201e]">{profile.full_name}</h1>
+              <h1 className="text-[34px] font-extrabold leading-[1.02] tracking-tight text-[#211a1e]">{profile.full_name}</h1>
               <p className="mt-0.5 text-sm text-slate-500">{`Radiology technician · ${profile.shift} shift · ${profile.certification} · ${profile.phone}`}</p>
             </div>
           </div>
@@ -324,7 +324,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[216px_minmax(0,1fr)]">
-        <DashNav label="Technician sections" active={tab} onSelect={(k) => setTab(k as (typeof TABS)[number])}
+        <DashNav dark label="Technician sections" active={tab} onSelect={(k) => setTab(k as (typeof TABS)[number])}
           items={TABS.map(name => ({ key: name, label: name, badge: name === 'Worklist' ? worklist.length : 0 }))} />
         <div className="min-w-0 space-y-6">
 
@@ -400,7 +400,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   <div key={a.appointment_id}
                     className="rounded-2xl border border-slate-200 p-4 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-[#14201e]">{patient?.full_name ?? 'Patient'}</span>
+                      <span className="font-semibold text-[#211a1e]">{patient?.full_name ?? 'Patient'}</span>
                       <Badge tone="teal">{exam?.modality_type ?? '—'}</Badge>
                       <span className="font-medium">{exam?.exam_name ?? 'Exam'}</span>
                       <span className="text-slate-500">
@@ -530,7 +530,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   {maintenance.map((m: any) => (
                     <div key={m.maintenance_id} className="rounded-2xl border border-slate-200 p-3 text-sm">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-[#14201e]">
+                        <span className="font-semibold text-[#211a1e]">
                           {nameOf(db, 'equipment', 'equipment_id', m.equipment_id)}
                         </span>
                         <Badge tone="navy">{m.type}</Badge>
@@ -616,7 +616,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                     AI assist record created
                   </span>
                   <PriorityBadge priority={lastCreated.ai.priority} />
-                  <span className="font-semibold text-[#14201e]">{lastCreated.ai.classification}</span>
+                  <span className="font-semibold text-[#211a1e]">{lastCreated.ai.classification}</span>
                 </div>
                 <p className="mt-2">{lastCreated.ai.key_findings}</p>
                 <p className="mt-1 text-slate-500">

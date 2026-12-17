@@ -46,14 +46,19 @@ const FAQS: [string, string][] = [
 export function Faq() {
   const [open, setOpen] = useState<number | null>(0)
   return (
-    <div className="divide-y divide-[#eceee8] rounded-[20px] border border-[#e3e6e0] bg-white shadow-card">
+    <div className="divide-y divide-[#ebe7dc] rounded-[18px] border border-[#ddd7c8] bg-[#fffdf8] shadow-card">
       {FAQS.map(([q, a], i) => (
         <div key={q}>
           <button type="button" onClick={() => setOpen(open === i ? null : i)}
-            className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left font-semibold text-[#14201e] transition hover:bg-[#fafbf8] hover:text-teal-800"
+            className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left font-semibold text-[#211a1e] transition hover:bg-[#faf7ef] hover:text-teal-800"
             aria-expanded={open === i}>
             {q}
-            <span className={`text-teal-700 transition-transform duration-200 ${open === i ? 'rotate-45' : ''}`}>+</span>
+            <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-all duration-300 ${
+              open === i ? 'rotate-45 border-[#211a1e] bg-[#211a1e] text-[#e9f056]' : 'border-slate-300 text-teal-700'}`}>
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </span>
           </button>
           {open === i && <p className="px-5 pb-5 text-sm leading-relaxed text-slate-600">{a}</p>}
         </div>
@@ -99,17 +104,17 @@ function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
   return (
     <Card>
       <div className="flex items-start justify-between gap-3">
-        <h3 className="font-bold text-[#14201e]">{exam.exam_name}</h3>
+        <h3 className="font-bold text-[#211a1e]">{exam.exam_name}</h3>
         <Badge tone="teal">{exam.modality_type}</Badge>
       </div>
       <p className="mt-1 text-sm text-slate-500">{exam.description}</p>
-      <dl className="mt-3 space-y-1 text-sm text-slate-600">
+      <dl className="mt-3 space-y-1 text-sm tabular-nums text-slate-600">
         <div className="flex justify-between"><dt>Body part</dt><dd className="font-semibold">{exam.body_part || '—'}</dd></div>
         <div className="flex justify-between"><dt>Duration</dt><dd className="font-semibold">≈ {exam.duration_min} min</dd></div>
         <div className="flex justify-between border-t border-slate-100 pt-1">
-          <dt>Price</dt><dd className="text-base font-bold text-[#14201e]">{money(exam.price)}</dd></div>
+          <dt>Price</dt><dd className="font-mono text-base font-semibold text-[#211a1e]">{money(exam.price)}</dd></div>
       </dl>
-      <p className="mt-3 rounded-xl bg-[#f6f7f4] px-3 py-2 text-xs leading-relaxed text-slate-700">
+      <p className="mt-3 rounded-lg border-l-2 border-[#aeb8a0] bg-[#f4f1ea] px-3 py-2 text-xs leading-relaxed text-slate-700">
         <span className="font-bold">Preparation:</span> {exam.preparation || 'No special preparation.'}
       </p>
       <button type="button" className={`${btnCls} mt-4 w-full`} onClick={() => ctx.go(bookTarget(ctx, { examId: exam.exam_id }))}>
@@ -139,44 +144,67 @@ export function Home({ ctx }: { ctx: Ctx }) {
   ]
   return (
     <div className="space-y-14">
-      {/* ---- Hero: editorial split, text never sits over the photo ---- */}
-      <section className="overflow-hidden rounded-[24px] border border-[#e3e6e0] bg-white shadow-card">
-        <div className="grid lg:grid-cols-12">
-          <div className="flex flex-col justify-center px-6 py-12 sm:px-10 lg:col-span-7 lg:py-16 lg:pl-12 lg:pr-6">
-            <h1 className="max-w-xl text-4xl font-bold leading-[1.08] tracking-tight text-[#14201e] sm:text-5xl">
-              Book your scan, follow your study, read your doctor’s report — in one place.
+      {/* ---- Hero: broken-grid editorial — oversized type overlapping the
+           scan image, mono DICOM-style annotations, film-strip edge ---- */}
+      <section className="relative">
+        <span aria-hidden className="crosshair absolute -top-3 left-6 z-10 hidden lg:block" />
+        <div className="grid items-stretch lg:grid-cols-12">
+          <div className="relative z-10 flex flex-col justify-center py-10 sm:py-14 lg:col-span-7 lg:py-20 lg:pr-4">
+            <p className="mb-5 font-mono text-[11px] font-semibold uppercase tracking-[.28em] text-teal-700">
+              CT <span aria-hidden className="mx-1 text-[#7d8a6d]">/</span> MRI <span aria-hidden className="mx-1 text-[#7d8a6d]">/</span> Ultrasound <span aria-hidden className="mx-1 text-[#7d8a6d]">/</span> X-Ray
+            </p>
+            <h1 className="max-w-2xl text-[clamp(2.6rem,6.2vw,4.9rem)] font-extrabold leading-[.98] tracking-[-0.035em] text-[#211a1e]">
+              <span className="block overflow-hidden pb-1"><span className="block animate-line-up">Book your scan,</span></span>
+              <span className="block overflow-hidden pb-1"><span className="block animate-line-up [animation-delay:120ms]">follow your study,</span></span>
+              <span className="block overflow-hidden pb-2"><span className="block animate-line-up [animation-delay:240ms]">read your doctor’s{' '}
+                <em className="font-serif font-normal italic tracking-normal text-teal-700">report</em> — in one place.</span></span>
             </h1>
-            <p className="mt-4 max-w-lg text-base leading-relaxed text-slate-600">
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-slate-600">
               CT, MRI, X-Ray, Ultrasound and Mammography with transparent catalog prices,
               preparation guidance, and reports signed by our radiologists.
             </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <button type="button" className={`${btnCls} group`} onClick={() => ctx.go(bookTarget(ctx))}>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <button type="button" className={`${btnCls} group !py-3 !pl-6 !pr-2 text-[15px]`} onClick={() => ctx.go(bookTarget(ctx))}>
                 {ctx.user?.role === 'patient' ? 'Book an appointment' : 'Create a patient account'}
-                <span aria-hidden className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
+                <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e9f056] text-[#211a1e] transition-transform duration-300 group-hover:translate-x-1 group-hover:-rotate-45">→</span>
               </button>
-              <button type="button" onClick={() => ctx.go('exams')} className={btnGhost}>
+              <button type="button" onClick={() => ctx.go('exams')} className={`${btnGhost} !py-3 text-[15px]`}>
                 Browse exams &amp; prices
               </button>
             </div>
-            <ul className="mt-10 grid gap-2 border-t border-[#eceee8] pt-5 text-[13px] font-medium text-slate-600 sm:grid-cols-3">
+            <ul className="mt-12 grid gap-2 border-t border-[#211a1e]/15 pt-5 font-mono text-[11px] font-medium uppercase tracking-[.14em] text-slate-600 sm:grid-cols-3">
               {['Transparent catalog prices', 'No double-booking — doctor or machine', 'Doctor-signed reports online'].map(t => (
                 <li key={t}>{t}</li>
               ))}
             </ul>
           </div>
-          <div className="relative min-h-[280px] lg:col-span-5 lg:min-h-[520px]">
+          <div className="group relative min-h-[320px] overflow-hidden rounded-[22px] lg:col-span-5 lg:-ml-16 lg:min-h-[600px] lg:rounded-l-[120px]">
             <img src={heroCt} alt="CT scanner in the radiology department"
-              className="absolute inset-0 h-full w-full object-cover" />
+              className="hero-parallax absolute inset-0 h-full w-full object-cover grayscale-[35%] transition-[filter] duration-700 group-hover:grayscale-0" />
+            <span aria-hidden className="film-edge absolute inset-y-0 left-2 w-4 opacity-70" />
+            <span aria-hidden className="absolute right-4 top-4 rounded bg-black/55 px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-[.2em] text-[#d7efff]">CT · Axial</span>
             <img src={mriRoom} alt="" aria-hidden
-              className="absolute -left-12 bottom-10 hidden h-36 w-36 rounded-full border-4 border-white object-cover shadow-lift lg:block" />
+              className="absolute -left-2 bottom-14 hidden h-40 w-40 rounded-full border-[6px] border-[#f4f1ea] object-cover shadow-lift transition-transform duration-500 group-hover:scale-105 lg:block" />
           </div>
         </div>
       </section>
 
+      {/* ---- Modality marquee ticker ---- */}
+      <div aria-hidden className="relative -mx-4 overflow-hidden border-y border-[#211a1e]/15 py-3 sm:-mx-6">
+        <div className="flex w-max animate-marquee gap-0 whitespace-nowrap font-mono text-[13px] font-semibold uppercase tracking-[.3em] text-[#211a1e]/70 hover:[animation-play-state:paused]">
+          {[0, 1].map(n => (
+            <span key={n} className="flex">
+              {['CT', 'MRI', 'X-Ray', 'Ultrasound', 'Mammography', 'Doctor-signed reports', 'Transparent prices'].map(m => (
+                <span key={m} className="flex items-center">{m}<span className="mx-6 inline-block h-1.5 w-1.5 rotate-45 bg-[#7d8a6d]" /></span>
+              ))}
+            </span>
+          ))}
+        </div>
+      </div>
+
       {/* ---- Live department stats (computed from the tables) ---- */}
       <section>
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+        <div className="reveal grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5 [&>*:nth-child(even)]:xl:translate-y-4">
           <StatCard label="Exams in catalog" value={db.exam_catalog.length} />
           <StatCard label="Radiologists" value={db.doctors.length} />
           <StatCard label="Registered patients" value={db.public_stats?.patients ?? db.patients.length} />
@@ -185,36 +213,55 @@ export function Home({ ctx }: { ctx: Ctx }) {
         </div>
       </section>
 
-      {/* ---- Modalities ---- */}
-      <section>
-        <SectionTitle kicker="Modalities" title="Imaging services"
-          text="Every modality below is bookable online; only times with both a radiologist and a machine free are offered." />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {modalities.map((m, i) => (
+      {/* ---- Modalities: darkroom band, reactive bento tiles ---- */}
+      <section className="darkroom reveal -mx-4 rounded-[26px] px-5 py-10 shadow-lift sm:-mx-6 sm:px-8">
+        <p className="font-mono text-[11px] font-semibold uppercase tracking-[.22em] text-[#aeb8a0]">
+          <span aria-hidden className="mr-2">+</span>Modalities
+        </p>
+        <h2 className="mt-1.5 text-[30px] font-bold leading-[1.05] tracking-tight text-white">
+          Imaging <em className="font-serif font-normal italic text-[#d7efff]">services</em>
+        </h2>
+        <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-300">
+          Every modality below is bookable online; only times with both a radiologist and a machine free are offered.
+        </p>
+        <div className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {modalities.map((m, i) => {
+            const inCatalog = db.exam_catalog.filter((x: any) =>
+              m.name.toLowerCase().includes(String(x.modality_type).toLowerCase()) ||
+              String(x.modality_type).toLowerCase().includes(m.name.split(' ')[0].toLowerCase()))
+            const from = inCatalog.length ? Math.min(...inCatalog.map((x: any) => x.price)) : null
+            return (
             <button key={m.name} type="button" onClick={() => ctx.go('exams')}
-              className={`group overflow-hidden rounded-[20px] border border-[#e3e6e0] bg-white text-left shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-lift active:scale-[.99] ${i === 0 ? 'sm:col-span-2 xl:col-span-2' : ''}`}>
-              <span className="block overflow-hidden">
+              className={`group relative overflow-hidden rounded-[18px] border border-white/10 bg-white/[.04] text-left transition-all duration-300 hover:-translate-y-1 hover:border-[#aeb8a0]/60 active:scale-[.99] ${i === 0 ? 'sm:col-span-2 xl:col-span-2' : ''}`}>
+              <span className="relative block overflow-hidden">
                 <img loading="lazy" src={m.img} alt={`${m.name} imaging`}
-                  className={`${i === 0 ? 'h-52' : 'h-40'} w-full object-cover transition duration-500 group-hover:scale-[1.04]`} />
+                  className={`${i === 0 ? 'h-52' : 'h-40'} w-full object-cover grayscale transition duration-700 group-hover:scale-[1.05] group-hover:grayscale-0`} />
+                <span aria-hidden className="absolute left-3 top-3 rounded bg-black/55 px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-[.2em] text-[#d7efff]">
+                  {m.name.split(' ')[0]}
+                </span>
+                <span className="absolute inset-x-0 bottom-0 translate-y-full bg-[#14181a]/85 px-4 py-2.5 font-mono text-[11px] font-semibold uppercase tracking-[.16em] text-[#e9f056] transition-transform duration-300 group-hover:translate-y-0">
+                  {inCatalog.length} exam{inCatalog.length === 1 ? '' : 's'}{from !== null ? ` · from ${money(from)}` : ''}
+                </span>
               </span>
               <div className="p-4">
-                <h3 className="font-bold text-[#14201e] transition group-hover:text-teal-800">{m.name}</h3>
-                <p className="mt-1 text-sm text-slate-500">{m.text}</p>
-                <p className="mt-2 text-sm font-semibold text-teal-700">See exams <span aria-hidden className="inline-block transition-transform duration-200 group-hover:translate-x-0.5">→</span></p>
+                <h3 className="font-bold text-white">{m.name}</h3>
+                <p className="mt-1 text-sm text-slate-300">{m.text}</p>
+                <p className="mt-2 text-sm font-semibold text-[#aeb8a0]">See exams <span aria-hidden className="inline-block transition-transform duration-200 group-hover:translate-x-1">→</span></p>
               </div>
             </button>
-          ))}
+            )
+          })}
         </div>
       </section>
 
       {/* ---- How it works ---- */}
       <section>
         <SectionTitle kicker="How it works" title="From booking to report in four steps" />
-        <ol className="grid gap-x-8 sm:grid-cols-2 xl:grid-cols-4">
-          {steps.map(([t, text]) => (
-            <li key={t} className="border-t-2 border-[#14201e] py-5">
-              <span aria-hidden className="text-sm font-bold tabular-nums text-teal-700">{t.charAt(0).padStart(2, '0')}</span>
-              <h3 className="mt-2 font-bold text-[#14201e]">{t.slice(4)}</h3>
+        <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {steps.map(([t, text], i) => (
+            <li key={t} className={`reveal rounded-[18px] border border-[#ddd7c8] bg-[#fffdf8] p-5 shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-lift ${i % 2 ? 'xl:translate-y-5' : ''}`}>
+              <span aria-hidden className="font-serif text-5xl italic leading-none text-teal-700">{t.charAt(0).padStart(2, '0')}</span>
+              <h3 className="mt-3 font-bold text-[#211a1e]">{t.slice(4)}</h3>
               <p className="mt-1 text-sm leading-relaxed text-slate-500">{text}</p>
             </li>
           ))}
@@ -236,13 +283,13 @@ export function Home({ ctx }: { ctx: Ctx }) {
       {/* ---- Doctors preview ---- */}
       <section>
         <SectionTitle kicker="Our radiologists" title="Meet the doctors" />
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid items-stretch gap-4 md:grid-cols-3">
           {db.doctors.map((doc: any) => (
-            <Card key={doc.doctor_id}>
+            <Card key={doc.doctor_id} className="h-full">
               <div className="flex items-center gap-3">
                 <Avatar name={doc.full_name} className="h-12 w-12 text-sm" />
                 <div className="min-w-0">
-                  <h3 className="truncate font-bold text-[#14201e]">{doc.full_name}</h3>
+                  <h3 className="truncate font-bold text-[#211a1e]">{doc.full_name}</h3>
                   <p className="text-[13px] font-medium text-teal-700">{doc.specialization}</p>
                 </div>
               </div>
@@ -303,8 +350,8 @@ export function ExamsPage({ ctx }: { ctx: Ctx }) {
         <div className="flex flex-wrap gap-2">
           {['All', ...MODALITIES].map((m) => (
             <button key={m} type="button" onClick={() => setModality(m)}
-              className={`min-h-[40px] rounded-full px-4 py-1.5 text-sm font-semibold transition-all duration-200 active:scale-[.97] ${
-                modality === m ? 'bg-[#14201e] text-white' : 'border border-slate-300 bg-white text-slate-600 hover:border-[#14201e] hover:text-[#14201e]'}`}>
+              className={`min-h-[40px] rounded-full px-4 py-1.5 font-mono text-[12px] font-semibold uppercase tracking-[.1em] transition-all duration-300 active:scale-[.95] ${
+                modality === m ? 'bg-[#211a1e] text-[#e9f056] shadow-glow' : 'border border-[#211a1e]/25 bg-transparent text-slate-600 hover:-translate-y-px hover:border-[#211a1e] hover:text-[#211a1e]'}`}>
               {m}
             </button>
           ))}
@@ -349,7 +396,7 @@ export function DoctorsPage({ ctx }: { ctx: Ctx }) {
         <Empty title="No doctor matches your search"
           action={<button type="button" className={btnCls} onClick={() => setQ('')}>Clear search</button>} />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid items-stretch gap-4 lg:grid-cols-2">
           {doctors.map((doc: any) => {
             const sched = db.doctor_schedules
               .filter((s: any) => s.doctor_id === doc.doctor_id)
@@ -357,12 +404,12 @@ export function DoctorsPage({ ctx }: { ctx: Ctx }) {
             const upcoming = (db.busy_appointments ?? db.appointments).filter(
               (a: any) => a.doctor_id === doc.doctor_id && a.status === 'booked').length
             return (
-              <Card key={doc.doctor_id}>
+              <Card key={doc.doctor_id} className="flex h-full flex-col">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex items-center gap-3">
                     <Avatar name={doc.full_name} className="h-12 w-12 text-sm" />
                     <div>
-                      <h3 className="text-lg font-bold text-[#14201e]">{doc.full_name}</h3>
+                      <h3 className="text-lg font-bold text-[#211a1e]">{doc.full_name}</h3>
                       <p className="text-[13px] font-medium text-teal-700">{doc.specialization}</p>
                     </div>
                   </div>
@@ -375,13 +422,13 @@ export function DoctorsPage({ ctx }: { ctx: Ctx }) {
                   License <span className="font-semibold text-slate-700">{doc.license_no}</span> · Phone{' '}
                   <span className="font-semibold text-slate-700">{doc.phone}</span>
                 </p>
-                <div className="mt-3">
+                <div className="mb-4 mt-3">
                   {sched.length ? (
                     <Table head={['Day', 'Working hours']}
                       rows={sched.map((s: any) => [DAY_NAMES[s.day_of_week], `${s.start_time} – ${s.end_time}`])} />
                   ) : <Empty title="No weekly schedule published yet" />}
                 </div>
-                <button type="button" className={`${btnCls} mt-4`} onClick={() => ctx.go(bookTarget(ctx))}>
+                <button type="button" className={`${btnCls} mt-auto self-start`} onClick={() => ctx.go(bookTarget(ctx))}>
                   Book an appointment
                 </button>
               </Card>
@@ -412,7 +459,7 @@ export function ContactPage({ ctx }: { ctx: Ctx }) {
           {info.map(([label, value, sub]) => (
             <Card key={label}>
               <p className="text-[11px] font-bold uppercase tracking-[.16em] text-teal-700">{label}</p>
-              <p className="mt-1 font-bold text-[#14201e]">{value}</p>
+              <p className="mt-1 font-bold text-[#211a1e]">{value}</p>
               <p className="mt-0.5 text-sm text-slate-500">{sub}</p>
             </Card>
           ))}
@@ -464,12 +511,12 @@ export function TeamPage({ ctx: _ctx }: { ctx: Ctx }) {
                   {m.initials}
                 </span>
               )}
-              <p className="mt-3 font-bold text-[#14201e]">{m.name}</p>
+              <p className="mt-3 font-bold text-[#211a1e]">{m.name}</p>
               {m.role && <p className="mt-0.5 text-xs font-bold uppercase tracking-widest text-teal-600">{m.role}</p>}
               <p className="mt-0.5 text-sm text-slate-500">Student ID {m.id}</p>
               <a href={m.linkedin} target="_blank" rel="noreferrer"
                 aria-label={`${m.name} on LinkedIn`}
-                className="mt-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-[#14201e] transition-all duration-200 hover:-translate-y-px hover:border-[#14201e] active:scale-[.97]">
+                className="mt-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-[#211a1e] transition-all duration-200 hover:-translate-y-px hover:border-[#211a1e] active:scale-[.97]">
                 <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
                   <path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.47-.9 1.63-1.85 3.36-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45z" />
                 </svg>
