@@ -240,7 +240,7 @@ export function CirclesViz({ title, subtitle, items }: {
 }) {
   const [a, b, c] = items
   const circle = (item: { label: string; value: number; sub?: string }, cls: string, delay: number) => (
-    <div className={`animate-circle-pop group relative flex shrink-0 flex-col items-center justify-center rounded-full text-center transition-transform duration-300 hover:z-20 hover:scale-105 ${cls}`}
+    <div className={`animate-circle-pop group relative flex shrink-0 flex-col items-center justify-center rounded-full text-center transition-shadow duration-300 hover:z-20 hover:shadow-[0_18px_36px_-12px_rgba(37,99,235,.5)] ${cls}`}
       style={{ animationDelay: `${delay}ms` }} title={`${item.label}: ${item.value}`}>
       <span className="text-[20px] font-extrabold leading-none tabular-nums min-[1500px]:text-[24px]">
         <AnimatedNumber value={item.value} />

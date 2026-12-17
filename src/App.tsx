@@ -306,7 +306,7 @@ export default function App() {
               <LogoMark className="h-9 w-9" dark />
               <Wordmark className="text-lg" dark />
             </div>
-            <p className="leading-relaxed text-slate-400">
+            <p className="leading-relaxed text-[#dbeafe]">
               SBES150 Database Systems for Medical Data — Final Project, Phase 2.
               Sample department data; no real patient information. AI records assist
               the doctor and never diagnose.
@@ -323,7 +323,7 @@ export default function App() {
           <div>
             <div className="mb-2 text-[12px] font-bold uppercase tracking-[.18em] text-[#7dd3fc]">Team</div>
             <p>Mahmoud Yossef — 4250196<br />Omar Ehab — 4250185<br />Abdelrahman Nagy — 4250207</p>
-            <p className="text-slate-400 mt-1">Biomedical &amp; Healthcare Data Engineering, Cairo University</p>
+            <p className="text-[#dbeafe] mt-1">Biomedical &amp; Healthcare Data Engineering, Cairo University</p>
             <button className="mt-2 block font-semibold text-[#7dd3fc] underline-offset-4 transition hover:text-white hover:underline" onClick={() => go('team')}>
               Project team
             </button>
