@@ -261,15 +261,289 @@ function RingVisual({ stats }: { stats: [string, number][] }) {
   )
 }
 
+
+// ---------------------------------------------------------------------------
+// Imaging services — expanding modality panels (desktop) / tap accordion
+// (mobile). Hover, focus, click or the progress tabs activate a panel;
+// on desktop it also auto-advances while in view. All counts, prices and
+// exam names come from the live catalog passed in from Home.
+// ---------------------------------------------------------------------------
+type ModalityPanelData = {
+  name: string; img: string; text: string; pos: string; icon: string
+  exams: any[]; from: number | null
+}
+
+const MOD_ICONS: Record<string, ReactNode> = {
+  ct: (<><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="3" /></>),
+  mri: (<><path d="M6 4v7a6 6 0 0 0 12 0V4" /><path d="M6 4h4M14 4h4M6 8h4M14 8h4" /></>),
+  us: (<><path d="M4 18a8 8 0 0 1 16 0" /><path d="M7.5 18a4.5 4.5 0 0 1 9 0" /><circle cx="12" cy="18" r="1" fill="currentColor" /></>),
+  xray: (<><path d="M12 4v16M7 7c2 1.6 8 1.6 10 0M6.5 12c2.4 1.8 8.6 1.8 11 0M7 17c2-1.6 8-1.6 10 0" /></>),
+}
+
+function ModalityPanels({ panels, onSeeExams }: {
+  panels: ModalityPanelData[]; onSeeExams: () => void
+}) {
+  const [active, setActive] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const [inView, setInView] = useState(false)
+  const [isDesktop, setIsDesktop] = useState(false)
+  const [reduced, setReduced] = useState(false)
+  const [cycleKey, setCycleKey] = useState(0)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const imgRefs = useRef<(HTMLDivElement | null)[]>([])
+  const raf = useRef(0)
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+
+  const activate = (i: number) => {
+    setActive((cur) => {
+      if (cur !== i) setCycleKey((k) => k + 1)
+      return i
+    })
+  }
+
+  // Breakpoint + motion preference, live-updated.
+  useEffect(() => {
+    const desk = window.matchMedia('(min-width: 1024px)')
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => { setIsDesktop(desk.matches); setReduced(motion.matches) }
+    sync()
+    desk.addEventListener?.('change', sync)
+    motion.addEventListener?.('change', sync)
+    return () => {
+      desk.removeEventListener?.('change', sync)
+      motion.removeEventListener?.('change', sync)
+    }
+  }, [])
+
+  // Only auto-advance while the section is actually on screen.
+  useEffect(() => {
+    const el = rootRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') { setInView(true); return }
+    const io = new IntersectionObserver(
+      (entries) => setInView(entries[0].isIntersecting),
+      { threshold: 0.25 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
+  const running = isDesktop && inView && !paused && !reduced
+  useEffect(() => {
+    if (!running) return
+    const t = window.setInterval(() => {
+      if (document.hidden) return
+      setActive((cur) => (cur + 1) % panels.length)
+      setCycleKey((k) => k + 1)
+    }, 4500)
+    return () => window.clearInterval(t)
+  }, [running, panels.length])
+
+  // Resume restarts the progress fill so it stays in sync with the timer.
+  const resume = () => { setPaused(false); setCycleKey((k) => k + 1) }
+
+  // Gentle image parallax inside the active panel (transform only).
+  const onMove = (e: React.MouseEvent) => {
+    if (!isDesktop || reduced) return
+    const wrap = imgRefs.current[active]
+    if (!wrap) return
+    const r = wrap.getBoundingClientRect()
+    const x = (e.clientX - r.left) / r.width - 0.5
+    const y = (e.clientY - r.top) / r.height - 0.5
+    cancelAnimationFrame(raf.current)
+    raf.current = requestAnimationFrame(() => {
+      wrap.style.setProperty('--px', `${(x * -14).toFixed(1)}px`)
+      wrap.style.setProperty('--py', `${(y * -10).toFixed(1)}px`)
+    })
+  }
+  const resetParallax = () => {
+    cancelAnimationFrame(raf.current)
+    imgRefs.current.forEach((w) => {
+      w?.style.setProperty('--px', '0px')
+      w?.style.setProperty('--py', '0px')
+    })
+  }
+
+  const onTabKey = (e: React.KeyboardEvent, i: number) => {
+    let next: number | null = null
+    if (e.key === 'ArrowRight') next = (i + 1) % panels.length
+    else if (e.key === 'ArrowLeft') next = (i - 1 + panels.length) % panels.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = panels.length - 1
+    if (next === null) return
+    e.preventDefault()
+    activate(next)
+    tabRefs.current[next]?.focus()
+  }
+
+  return (
+    <div ref={rootRef}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => { resume(); resetParallax() }}
+      onFocus={() => setPaused(true)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) resume() }}
+      onTouchStart={() => setPaused(true)}>
+      <Reveal>
+        <div className="mod-panels" onMouseMove={onMove}>
+          {panels.map((m, i) => {
+            const isActive = i === active
+            const durations = m.exams.map((x: any) => x.duration_min).filter(Boolean)
+            const durRange = durations.length
+              ? (Math.min(...durations) === Math.max(...durations)
+                ? `≈ ${Math.min(...durations)} min`
+                : `${Math.min(...durations)}–${Math.max(...durations)} min`)
+              : null
+            return (
+              <article key={m.name} id={`mod-panel-${i}`} role="tabpanel"
+                aria-labelledby={`mod-tab-${i}`} aria-label={m.name}
+                onMouseEnter={() => { if (isDesktop) activate(i) }}
+                onClick={() => activate(i)}
+                className={`mod-panel group ${isActive ? 'is-active' : ''}`}>
+                {/* full-bleed image + parallax + scrim */}
+                <div ref={(el) => { imgRefs.current[i] = el }} aria-hidden className="mod-imgwrap">
+                  <img loading="lazy" src={m.img} alt="" style={{ objectPosition: m.pos }}
+                    className="mod-img" />
+                </div>
+                <span aria-hidden className="mod-scrim" />
+                {/* scan-line sweep on the active panel */}
+                <span aria-hidden className="mod-scanline" />
+                {/* HUD corner brackets */}
+                {['left-3 top-3 border-l-2 border-t-2 rounded-tl-xl',
+                  'right-3 top-3 border-r-2 border-t-2 rounded-tr-xl',
+                  'bottom-3 left-3 border-b-2 border-l-2 rounded-bl-xl',
+                  'bottom-3 right-3 border-b-2 border-r-2 rounded-br-xl'].map((c) => (
+                  <span key={c} aria-hidden className={`mod-corner ${c}`} />
+                ))}
+                {/* collapsed label: number, icon, vertical name */}
+                <div aria-hidden className="mod-rail">
+                  <span className="text-[12px] font-extrabold tabular-nums tracking-[.2em] text-cyan-200">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/95 text-[#2563eb] shadow-lift">
+                    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor"
+                      strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                      {MOD_ICONS[m.icon]}
+                    </svg>
+                  </span>
+                  <span className="mod-rail-name">{m.name}</span>
+                  <span className="mod-chevron" aria-hidden>
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor"
+                      strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </span>
+                </div>
+                {/* active content card */}
+                <div className="mod-content" aria-hidden={!isActive}>
+                  <p className="text-[12px] font-extrabold tabular-nums tracking-[.22em] text-[#2563eb]">
+                    {String(i + 1).padStart(2, '0')} · MODALITY
+                  </p>
+                  <h3 className="mt-1.5 text-[28px] font-extrabold leading-tight text-[#0f2a5c] sm:text-[34px]">
+                    {m.name}
+                  </h3>
+                  <p className="mt-1.5 max-w-md text-[15px] leading-relaxed text-slate-600">{m.text}</p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <span className="rounded-full bg-[#eff6ff] px-3 py-1.5 text-[12px] font-bold text-[#1d4ed8] ring-1 ring-[#c7dbfa]">
+                      {m.exams.length} exam{m.exams.length === 1 ? '' : 's'} in catalog
+                    </span>
+                    {m.from !== null && (
+                      <span className="rounded-full bg-[#eff6ff] px-3 py-1.5 text-[12px] font-bold text-[#1d4ed8] ring-1 ring-[#c7dbfa]">
+                        from {money(m.from)}
+                      </span>
+                    )}
+                    {durRange && (
+                      <span className="rounded-full bg-[#eff6ff] px-3 py-1.5 text-[12px] font-bold text-[#1d4ed8] ring-1 ring-[#c7dbfa]">
+                        {durRange}
+                      </span>
+                    )}
+                  </div>
+                  {m.exams.length > 0 ? (
+                    <ul className="mt-4 divide-y divide-[#e3ecfa] border-t border-[#e3ecfa]">
+                      {m.exams.slice(0, 3).map((x: any) => (
+                        <li key={x.exam_id} className="flex items-baseline justify-between gap-3 py-2">
+                          <span className="min-w-0 break-words text-sm font-semibold text-[#0f2a5c]">
+                            {x.exam_name}
+                            <span className="ml-2 whitespace-nowrap text-[12px] font-medium text-slate-500">
+                              ≈ {x.duration_min} min
+                            </span>
+                          </span>
+                          <span className="shrink-0 whitespace-nowrap text-sm font-extrabold tabular-nums text-[#1d4ed8]">
+                            {money(x.price)}
+                          </span>
+                        </li>
+                      ))}
+                      {m.exams.length > 3 && (
+                        <li className="py-2 text-[12px] font-semibold text-slate-500">
+                          +{m.exams.length - 3} more in the catalog
+                        </li>
+                      )}
+                    </ul>
+                  ) : (
+                    <p className="mt-4 border-t border-[#e3ecfa] pt-3 text-sm text-slate-500">
+                      Exams for this modality are being added to the catalog.
+                    </p>
+                  )}
+                  <button type="button" tabIndex={isActive ? 0 : -1} onClick={onSeeExams}
+                    className={`${btnCls} group/cta mt-4 !px-6 !py-3`}>
+                    See exams
+                    <span aria-hidden className="transition-transform duration-300 group-hover/cta:translate-x-1">→</span>
+                  </button>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      </Reveal>
+
+      {/* progress segments double as keyboard tabs */}
+      <div role="tablist" aria-label="Imaging services"
+        className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+        {panels.map((m, i) => (
+          <button key={m.name} ref={(el) => { tabRefs.current[i] = el }}
+            type="button" role="tab" id={`mod-tab-${i}`}
+            aria-selected={i === active} aria-controls={`mod-panel-${i}`}
+            onClick={() => activate(i)} onKeyDown={(e) => onTabKey(e, i)}
+            className={`rounded-2xl px-3.5 py-3 text-left transition-all duration-300 ${
+              i === active
+                ? 'bg-white shadow-card ring-1 ring-[#c7dbfa]'
+                : 'bg-white/55 ring-1 ring-transparent hover:bg-white hover:ring-[#e3ecfa]'}`}>
+            <span className="flex items-baseline justify-between gap-2">
+              <span className={`min-w-0 break-words text-[13px] font-bold leading-tight ${
+                i === active ? 'text-[#0f2a5c]' : 'text-slate-500'}`}>{m.name}</span>
+              <span className="shrink-0 text-[11px] font-extrabold tabular-nums text-[#2563eb]">
+                {String(i + 1).padStart(2, '0')}
+              </span>
+            </span>
+            <span aria-hidden className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-[#dbeafe]">
+              {i === active && (
+                <span key={cycleKey}
+                  className={`mod-progress block h-full rounded-full bg-gradient-to-r from-[#2563eb] to-[#06b6d4] ${running ? '' : 'is-paused'}`} />
+              )}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function Home({ ctx }: { ctx: Ctx }) {
   const { db } = ctx
   const featured = db.exam_catalog.slice(0, 3)
   const modalities = [
-    { name: 'CT', img: heroCt, text: 'Fast cross-section imaging for head, chest and abdomen.' },
-    { name: 'MRI', img: mriRoom, text: 'Detailed soft-tissue imaging without ionising radiation.' },
-    { name: 'Ultrasound', img: ultrasound, text: 'Real-time imaging for abdomen, pelvis and pregnancy.' },
-    { name: 'X-Ray & Mammography', img: xrayRoom, text: 'Chest, bone and breast screening, read by our radiologists.' },
+    { name: 'CT', img: heroCt, pos: '68% 50%', icon: 'ct', text: 'Fast cross-section imaging for head, chest and abdomen.' },
+    { name: 'MRI', img: mriRoom, pos: '60% 50%', icon: 'mri', text: 'Detailed soft-tissue imaging without ionising radiation.' },
+    { name: 'Ultrasound', img: ultrasound, pos: '66% 50%', icon: 'us', text: 'Real-time imaging for abdomen, pelvis and pregnancy.' },
+    { name: 'X-Ray & Mammography', img: xrayRoom, pos: '68% 50%', icon: 'xray', text: 'Chest, bone and breast screening, read by our radiologists.' },
   ]
+  const modalityPanels: ModalityPanelData[] = modalities.map((m) => {
+    const exams = db.exam_catalog
+      .filter((x: any) =>
+        m.name.toLowerCase().includes(String(x.modality_type).toLowerCase()) ||
+        String(x.modality_type).toLowerCase().includes(m.name.split(' ')[0].toLowerCase()))
+      .slice()
+      .sort((a: any, b: any) => a.price - b.price)
+    return { ...m, exams, from: exams.length ? Math.min(...exams.map((x: any) => x.price)) : null }
+  })
   const steps = [
     ['1 · Book', 'Register as a patient and pick an exam, date, time and reason — a radiologist and machine are assigned automatically.'],
     ['2 · Scan', 'The technician performs your study on the booked machine and uploads the images.'],
@@ -468,45 +742,13 @@ export function Home({ ctx }: { ctx: Ctx }) {
         </section>
       </Reveal>
 
-      {/* ---- Modalities bento (pin 2): unequal cards, live counts ---- */}
+      {/* ---- Imaging services: expanding modality panels ---- */}
       <section>
         <Reveal variant="left">
           <SectionTitle kicker="Modalities" title="Imaging services"
             text="Every modality below is bookable online; only times with both a radiologist and a machine free are offered." />
         </Reveal>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {modalities.map((m, i) => {
-            const inCatalog = db.exam_catalog.filter((x: any) =>
-              m.name.toLowerCase().includes(String(x.modality_type).toLowerCase()) ||
-              String(x.modality_type).toLowerCase().includes(m.name.split(' ')[0].toLowerCase()))
-            const from = inCatalog.length ? Math.min(...inCatalog.map((x: any) => x.price)) : null
-            const wide = i === 0 || i === 3
-            return (
-              <Reveal key={m.name} delay={i * 110} className={wide ? 'lg:col-span-2' : ''}>
-                <button type="button" onClick={() => ctx.go('exams')}
-                  className="group block h-full w-full overflow-hidden rounded-[28px] border border-[#e3ecfa] bg-white text-left shadow-card transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lift active:scale-[.99]">
-                  <span className="relative block overflow-hidden">
-                    <img loading="lazy" src={m.img} alt={`${m.name} imaging`}
-                      className={`w-full object-cover transition duration-700 group-hover:scale-[1.05] ${wide ? 'h-52 sm:h-60' : 'h-52 sm:h-60'}`} />
-                    <span aria-hidden className="absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-[#2563eb] shadow-lift transition-transform duration-300 group-hover:scale-110">
-                      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                        <circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="3" />
-                      </svg>
-                    </span>
-                    <span className="absolute bottom-4 left-4 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-bold text-[#1d4ed8] shadow-lift">
-                      {inCatalog.length} exam{inCatalog.length === 1 ? '' : 's'}{from !== null ? ` · from ${money(from)}` : ''}
-                    </span>
-                  </span>
-                  <span className="block p-6">
-                    <span className="block text-lg font-bold text-[#0f2a5c]">{m.name}</span>
-                    <span className="mt-1 block text-sm leading-relaxed text-slate-500">{m.text}</span>
-                    <span className="mt-3.5 block text-sm font-bold text-[#2563eb]">See exams <span aria-hidden className="inline-block transition-transform duration-200 group-hover:translate-x-1">→</span></span>
-                  </span>
-                </button>
-              </Reveal>
-            )
-          })}
-        </div>
+        <ModalityPanels panels={modalityPanels} onSeeExams={() => ctx.go('exams')} />
       </section>
 
       {/* ---- Care pathway: circular bubbles on a dotted path (pin 3) ---- */}
