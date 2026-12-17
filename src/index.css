@@ -42,9 +42,18 @@ textarea {
   outline: none;
 }
 
+/* Form fields: no ring/glow/double outline on click or focus — only the
+   subtle 1px border tint from .inputCls (see ui.tsx). */
+input:focus,
+select:focus,
+textarea:focus,
 input:focus-visible,
 select:focus-visible,
-textarea:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 button:focus-visible,
 a:focus-visible {
   outline: 2px solid #2563eb;
@@ -143,6 +152,40 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .animate-bell-pulse { animation: bell-pulse .55s cubic-bezier(.22,1,.36,1) both; }
 @keyframes circle-pop { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: scale(1); } }
 .animate-circle-pop { animation: circle-pop .7s cubic-bezier(.22,1.4,.36,1) both; }
+
+/* Pipeline flow (replaces the overlapping circles): a gradient track with
+   travelling pulse dots and gently breathing nodes — constant subtle
+   motion, no hover movement. */
+.flow-track {
+  background: linear-gradient(90deg, rgba(56,189,248,.35), rgba(37,99,235,.55), rgba(45,212,191,.45));
+}
+.flow-dash {
+  background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.85) 0 7px, transparent 7px 16px);
+  background-size: 32px 100%;
+  animation: flow-dash-move 1.6s linear infinite;
+}
+@keyframes flow-dash-move { to { background-position: 32px 0; } }
+.flow-dot {
+  animation: flow-dot-travel 3.6s cubic-bezier(.45,.05,.55,.95) infinite;
+  will-change: left, opacity;
+}
+@keyframes flow-dot-travel {
+  0% { left: 16.66%; opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { left: 83.33%; opacity: 0; }
+}
+.flow-node { animation: flow-breathe 3.4s ease-in-out infinite; will-change: transform; }
+@keyframes flow-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+.flow-halo { animation: flow-halo-pulse 3.4s ease-in-out infinite; will-change: transform, opacity; }
+@keyframes flow-halo-pulse {
+  0% { transform: scale(.92); opacity: .55; }
+  55% { transform: scale(1.22); opacity: 0; }
+  100% { transform: scale(.92); opacity: 0; }
+}
 
 /* ---------- Homepage: 3D ring hero + scroll reveals (pin references) ---------- */
 
@@ -489,6 +532,7 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   .fade-in, .stagger > *, .reveal, .chart-line, .chart-area, .chart-dot,
   .animate-fade-up, .animate-grow-bar, .animate-grow-x, .animate-pop, .animate-float,
   .animate-view-in, .animate-toast-in, .animate-bell-pulse, .animate-circle-pop,
+  .flow-dash, .flow-dot, .flow-node, .flow-halo,
   .hero-line > span, .hero-fade, .hero-ring-in, .ring-float, .ring-spin,
   .doodle-underline {
     animation: none !important;
@@ -700,6 +744,8 @@ table, thead, tbody, tr, td, th, span, p, h1, h2, h3, li, label {
 
 /* form controls */
 .dark input, .dark select, .dark textarea { color-scheme: dark; }
+/* subtle 1px focus tint in dark too — no ring/glow (see base focus rules) */
+.dark .focus\:border-\[\#93c5fd\]:focus { border-color: #5b7db3; }
 .dark select option { background-color: #20242e; color: #eceef2; }
 
 /* shadows: softer, darker */
@@ -785,23 +831,43 @@ button.shadow-glow:hover, a.shadow-glow:hover {
 .mod-chip { box-shadow: inset 0 0 0 1px #c7dbfa, 0 4px 10px -7px rgba(37,99,235,.4); }
 
 /* ---------- Badges / tags: explicit tones, readable in both modes ----------
-   Each tone carries its own tinted background, bright text and a small
-   shadow in the same hue — never gray-on-gray in dark mode. */
-.badge { --glow: 100 116 139; box-shadow: 0 3px 9px -5px rgb(var(--glow) / .45); }
-.badge-slate { --glow: 100 116 139; background: #e8f0fc; color: #47648c; }
-.badge-teal  { --glow: 13 148 136;  background: #ccfbf1; color: #0f766e; }
-.badge-navy  { --glow: 37 99 235;   background: #dbeafe; color: #1e40af; }
-.badge-sky   { --glow: 14 165 233;  background: #e0f2fe; color: #0369a1; }
-.badge-green { --glow: 16 185 129;  background: #d1fae5; color: #047857; }
-.badge-amber { --glow: 245 158 11;  background: #fef3c7; color: #b45309; }
-.badge-rose  { --glow: 244 63 94;   background: #ffe4e6; color: #be123c; }
+   Flat tinted pills — no shadow/glow. Distinct hues per status:
+   scheduled sky, booked violet, reported/completed green, pending amber,
+   cancelled rose — never gray-on-gray in dark mode. */
+.badge { box-shadow: none; }
+.badge-slate { background: #e8f0fc; color: #47648c; }
+.badge-teal  { background: #ccfbf1; color: #0f766e; }
+.badge-navy  { background: #dbeafe; color: #1e40af; }
+.badge-sky   { background: #e0f2fe; color: #0369a1; }
+.badge-violet { background: #ede9fe; color: #6d28d9; }
+.badge-green { background: #d1fae5; color: #047857; }
+.badge-amber { background: #fef3c7; color: #b45309; }
+.badge-rose  { background: #ffe4e6; color: #be123c; }
 .dark .badge-slate { background: rgba(148,163,184,.22); color: #cbd5e1; }
 .dark .badge-teal  { background: rgba(20,184,166,.24);  color: #5eead4; }
 .dark .badge-navy  { background: rgba(59,130,246,.30);  color: #bfdbfe; }
 .dark .badge-sky   { background: rgba(14,165,233,.28);  color: #7dd3fc; }
+.dark .badge-violet { background: rgba(139,92,246,.30); color: #c4b5fd; }
 .dark .badge-green { background: rgba(16,185,129,.26);  color: #6ee7b7; }
 .dark .badge-amber { background: rgba(245,158,11,.26);  color: #fcd34d; }
 .dark .badge-rose  { background: rgba(244,63,94,.28);   color: #fda4af; }
+
+/* ---------- Chart tooltips: neutral card, readable in both modes ----------
+   (a small dot in the hovered bar/segment colour carries the hue). */
+.chart-tip {
+  background: #ffffff; color: #0f2a5c;
+  border: 1px solid #d7e3f5;
+  box-shadow: 0 6px 18px -8px rgba(15,23,42,.28);
+}
+.dark .chart-tip {
+  background: #2a303c; color: #eceef2;
+  border-color: #3d4659;
+  box-shadow: 0 6px 18px -8px rgba(0,0,0,.65);
+}
+.chart-tip-rect { fill: #ffffff; stroke: #d7e3f5; }
+.dark .chart-tip-rect { fill: #2a303c; stroke: #3d4659; }
+.chart-tip-text { fill: #0f2a5c; }
+.dark .chart-tip-text { fill: #eceef2; }
 
 /* date chips in upcoming/activity lists: blue tint, readable in dark */
 .chip-date { background: #dbeafe; color: #1d4ed8; box-shadow: 0 3px 9px -5px rgba(37,99,235,.4); }

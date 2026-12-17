@@ -19,7 +19,7 @@ function AuthShell({ title, text, children }: { title: string; text: string; chi
   return (
     /* Fill the viewport below the sticky header so only navbar + panel
        show initially; the footer sits below the fold until scroll. */
-    <div className="flex min-h-[calc(100svh-69px)] items-center justify-center py-10">
+    <div className="flex min-h-[calc(100svh-69px)] items-center justify-center py-14 sm:py-16">
       <div className="animate-fade-up mx-auto w-full max-w-md">
         <SectionTitle title={title} text={text} />
         <div className="glow-c glow-blue rounded-3xl bg-gradient-to-br from-[#2563eb] via-[#38bdf8] to-[#2dd4bf] p-[1.5px]">
@@ -168,7 +168,9 @@ export function RegisterPage({ ctx, onLogin }: { ctx: Ctx; onLogin: (user: any) 
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
+    /* Generous vertical rhythm: clear air below the navbar and between
+       the form card and the footer (auth views get no main padding). */
+    <div className="mx-auto max-w-2xl py-12 sm:py-16 lg:py-20">
       <SectionTitle title="Create your patient account"
         text="Book appointments, follow your studies and read your doctor’s reports. Doctor, technician and admin accounts are created by the department admin." />
       <Card>

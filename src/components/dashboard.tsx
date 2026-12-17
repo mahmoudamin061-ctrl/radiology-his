@@ -5,7 +5,7 @@
 // Supabase Realtime postgres_changes + a 30s polling fallback trigger a
 // reload, and newly appearing items surface as toasts + a bell badge.
 // ============================================================================
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
 import { isSoundMuted, playNotificationSound, setSoundMuted } from '../lib/sound'
 import { AnimatedNumber, Avatar, Badge, Card, Empty, StatusBadge, btnCls } from './ui'
@@ -187,7 +187,7 @@ export function NotificationBell({ items, tables, channelKey, reload, onNavigate
                     </span>
                     <span className="mt-0.5 block text-[13px] leading-snug text-slate-500">{item.text}</span>
                   </span>
-                  <span className="shrink-0 text-[11px] font-semibold text-slate-400">{relativeTime(item.time)}</span>
+                  <span className="shrink-0 pt-0.5 text-[10px] font-medium tabular-nums text-slate-400">{relativeTime(item.time)}</span>
                 </button>
               ))}
           </div>
@@ -254,33 +254,93 @@ export function ShortcutTile({ title, summary, count, onClick }: {
 }
 
 /**
- * FundFlow-style overlapping circles for a headline metric trio: the middle
- * (gradient) circle is the hero number, flanked by two soft circles.
+ * Animated pipeline flow for a headline metric trio: three nodes on a
+ * gradient track, pulse dots travelling left -> right, dashed flow line
+ * and gently breathing node rings. Constant subtle motion (disabled
+ * under prefers-reduced-motion), no hover movement. Middle node is the
+ * hero number; labels sit under the nodes so nothing is clipped.
  */
 export function CirclesViz({ title, subtitle, items }: {
   title: string; subtitle?: string
   items: { label: string; value: number; sub?: string }[]
 }) {
-  const [a, b, c] = items
-  const circle = (item: { label: string; value: number; sub?: string }, cls: string, delay: number, labelCls = '') => (
-    <div className={`animate-circle-pop relative flex shrink-0 flex-col items-center justify-center rounded-full text-center ${cls}`}
-      style={{ animationDelay: `${delay}ms` }} title={`${item.label}: ${item.value}`}>
-      <span className="text-[20px] font-extrabold leading-none tabular-nums min-[1500px]:text-[24px]">
-        <AnimatedNumber value={item.value} />
-      </span>
-      <span className={`mt-1 max-w-[88%] px-1 text-[10px] font-semibold leading-tight opacity-80 min-[1500px]:text-[11px] ${labelCls}`}>{item.label}</span>
-      {item.sub && <span className="text-[10px] leading-tight opacity-60">{item.sub}</span>}
-    </div>
-  )
+  const tones = [
+    { node: 'circle-pale glow-c glow-sky', halo: 'bg-sky-400/35' },
+    { node: 'bg-gradient-to-br from-[#2563eb] via-[#3b82f6] to-[#06b6d4] text-white shadow-glow', halo: 'bg-blue-500/35' },
+    { node: 'circle-mint glow-c glow-green', halo: 'bg-emerald-400/35' },
+  ]
   return (
     <Card title={title} subtitle={subtitle}>
-      <div className="flex items-center justify-center px-1 py-4">
-        {a && circle(a, 'circle-pale glow-c glow-sky z-0 h-[84px] w-[84px] min-[480px]:h-[104px] min-[480px]:w-[104px] min-[1500px]:h-[124px] min-[1500px]:w-[124px]', 0, 'pr-3.5')}
-        {b && circle(b, 'z-10 -mx-2.5 h-[112px] w-[112px] bg-gradient-to-br from-[#2563eb] via-[#3b82f6] to-[#06b6d4] text-white shadow-glow ring-8 ring-white min-[480px]:-mx-3 min-[480px]:h-[136px] min-[480px]:w-[136px] min-[1500px]:-mx-4 min-[1500px]:h-[156px] min-[1500px]:w-[156px]', 120)}
-        {c && circle(c, 'circle-mint glow-c glow-green z-0 h-[84px] w-[84px] min-[480px]:h-[104px] min-[480px]:w-[104px] min-[1500px]:h-[124px] min-[1500px]:w-[124px]', 240, 'pl-3.5')}
+      <div className="relative px-1 pb-2 pt-6">
+        {/* track through the node centres (nodes sit in 3 equal columns) */}
+        <div aria-hidden className="flow-track absolute left-[16.66%] right-[16.66%] top-[66px] h-[5px] -translate-y-1/2 overflow-hidden rounded-full min-[480px]:top-[74px]">
+          <span className="flow-dash absolute inset-0" />
+        </div>
+        {/* travelling pulse dots */}
+        {[0, 1.2, 2.4].map(delay => (
+          <span key={delay} aria-hidden
+            className="flow-dot absolute top-[66px] z-10 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_3px_rgba(37,99,235,.35),0_2px_6px_rgba(37,99,235,.5)] min-[480px]:top-[74px]"
+            style={{ animationDelay: `${delay}s` }} />
+        ))}
+        <div className="relative grid grid-cols-3">
+          {items.slice(0, 3).map((item, i) => {
+            const hero = i === 1
+            return (
+              <div key={item.label} className="flex min-w-0 flex-col items-center text-center"
+                title={`${item.label}: ${item.value}`}>
+                <span className="relative flex h-[84px] items-center justify-center min-[480px]:h-[100px]">
+                  <span aria-hidden className={`flow-halo absolute rounded-full ${tones[i].halo} ${hero ? 'h-[84px] w-[84px] min-[480px]:h-[100px] min-[480px]:w-[100px]' : 'h-[72px] w-[72px] min-[480px]:h-[84px] min-[480px]:w-[84px]'}`}
+                    style={{ animationDelay: `${i * 0.55}s` }} />
+                  <span className={`flow-node relative z-10 flex flex-col items-center justify-center rounded-full ${tones[i].node} ${hero ? 'h-[84px] w-[84px] min-[480px]:h-[100px] min-[480px]:w-[100px]' : 'h-[72px] w-[72px] min-[480px]:h-[84px] min-[480px]:w-[84px]'}`}
+                    style={{ animationDelay: `${i * 0.55}s` }}>
+                    <span className={`font-extrabold leading-none tabular-nums ${hero ? 'text-[26px] min-[480px]:text-[30px]' : 'text-[21px] min-[480px]:text-[24px]'}`}>
+                      <AnimatedNumber value={item.value} />
+                    </span>
+                  </span>
+                </span>
+                <span className="mt-3 max-w-full px-1 text-[12px] font-bold leading-tight text-[#0f2a5c] min-[480px]:text-[13px]">
+                  {item.label}
+                </span>
+                {item.sub && <span className="mt-0.5 text-[11px] leading-tight text-slate-400">{item.sub}</span>}
+                {i < 2 && (
+                  <span aria-hidden className="pointer-events-none absolute top-[42px] hidden text-[#93c5fd] min-[480px]:top-[50px] sm:block"
+                    style={{ left: `${33.33 * (i + 1)}%`, transform: 'translate(-50%,-50%)' }}>
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m9 5 7 7-7 7" />
+                    </svg>
+                  </span>
+                )}
+              </div>
+            )
+          })}
+        </div>
       </div>
     </Card>
   )
+}
+
+/**
+ * Fluid curve through points: Catmull-Rom spline as cubic Beziers, with
+ * control points clamped to [minY, maxY] so the line never overshoots
+ * the chart area. Shared by the health card and the admin trend chart.
+ */
+export function smoothPath(coords: readonly (readonly [number, number])[], minY: number, maxY: number): string {
+  if (!coords.length) return ''
+  if (coords.length === 1) return `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`
+  const clampY = (y: number) => Math.min(maxY, Math.max(minY, y))
+  let d = `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`
+  for (let i = 0; i < coords.length - 1; i++) {
+    const p0 = coords[Math.max(0, i - 1)]
+    const p1 = coords[i]
+    const p2 = coords[i + 1]
+    const p3 = coords[Math.min(coords.length - 1, i + 2)]
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6
+    const c1y = clampY(p1[1] + (p2[1] - p0[1]) / 6)
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6
+    const c2y = clampY(p2[1] - (p3[1] - p1[1]) / 6)
+    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`
+  }
+  return d
 }
 
 /**
@@ -295,8 +355,9 @@ export function HealthCard({ title, pct, label, series, onClick }: {
   const W = 320, H = 92, P = 8
   const step = (W - P * 2) / (pts.length - 1)
   const coords = pts.map((v, i) => [P + i * step, H - P - (v / max) * (H - P * 2)] as const)
-  const line = coords.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+  const line = smoothPath(coords, P - 2, H - P + 2)
   const area = `${line} L${(W - P).toFixed(1)},${H} L${P},${H} Z`
+  const gradId = `health-area-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const inner = (
     <>
       <span aria-hidden className="absolute -right-10 -top-14 h-44 w-44 rounded-full bg-white/15 transition-transform duration-500 group-hover:scale-125" />
@@ -318,15 +379,27 @@ export function HealthCard({ title, pct, label, series, onClick }: {
         )}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="relative mt-3 w-full" role="img" aria-label={`${title}: ${Math.round(pct)}%`}>
-        <path d={area} fill="rgba(255,255,255,.18)" className="chart-area" />
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.38" />
+            <stop offset="55%" stopColor="#ffffff" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+        <path d={area} fill={`url(#${gradId})`} className="chart-area" />
         <path d={line} fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
           pathLength={1} className="chart-line" style={{ filter: 'drop-shadow(0 2px 3px rgba(255,255,255,.35))' }} />
-        {coords.map(([x, y], i) => (
-          <circle key={i} cx={x} cy={y} r={i === coords.length - 1 ? 4.5 : 3} fill="#fff"
-            className="chart-dot" style={{ animationDelay: `${0.5 + i * 0.09}s` }}>
-            <title>{pts[i]}</title>
-          </circle>
-        ))}
+        {coords.map(([x, y], i) => {
+          const last = i === coords.length - 1
+          return (
+            <g key={i} className="chart-dot" style={{ animationDelay: `${0.5 + i * 0.09}s` }}>
+              {last && <circle cx={x} cy={y} r="8" fill="rgba(255,255,255,.28)" />}
+              <circle cx={x} cy={y} r={last ? 4.5 : 3} fill="#fff" stroke="#2563eb" strokeWidth="1.6">
+                <title>{pts[i]}</title>
+              </circle>
+            </g>
+          )
+        })}
       </svg>
     </>
   )
@@ -369,9 +442,9 @@ export function ActivityRail({ title, subtitle, items, emptyText, actionLabel, o
                     <span className="block text-sm font-bold leading-snug text-[#0f2a5c]">{item.title}</span>
                     {item.sub && <span className="mt-0.5 block text-xs leading-snug text-slate-500">{item.sub}</span>}
                   </span>
-                  <span className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="flex shrink-0 flex-col items-end gap-1.5">
                     {item.status && <StatusBadge status={item.status} />}
-                    {item.time && <span className="text-[11px] font-semibold text-slate-400">{relativeTime(item.time)}</span>}
+                    {item.time && <span className="pr-1 text-[10px] font-medium leading-none tabular-nums text-slate-400">{relativeTime(item.time)}</span>}
                   </span>
                 </>
               )

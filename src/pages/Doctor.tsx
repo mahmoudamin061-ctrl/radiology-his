@@ -319,6 +319,17 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
   const [schedEnd, setSchedEnd] = useState('13:00')
   const [schedError, setSchedError] = useState('')
   const [printReportId, setPrintReportId] = useState<number | null>(null)
+  // Opening a report form (inline expand) smooth-scrolls it into view.
+  useEffect(() => {
+    if (selectedStudyId == null || tab !== 'Pending Studies') return
+    const raf = requestAnimationFrame(() => {
+      document.getElementById(`report-form-${selectedStudyId}`)?.scrollIntoView({
+        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'start',
+      })
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [selectedStudyId, tab])
 
   const myAppts = useMemo(
     () => db.appointments
@@ -453,7 +464,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
       <div>
         <WelcomeBanner
           title={<span className="flex items-center gap-4"><Avatar name={profile.full_name} className="h-14 w-14 text-base ring-4 ring-white/25" />{profile.full_name}</span>}
-          text={`${home ? 'Doctor home · ' : ''}${profile.specialization} · Licence ${profile.license_no} · ${profile.phone}`}
+          text={`${home ? 'Welcome back · ' : ''}${profile.specialization} · Licence ${profile.license_no} · ${profile.phone}`}
           action={<>
             <NotificationBell items={notifItems} tables={['appointments', 'studies', 'reports']}
               channelKey={`doctor-${profile.doctor_id}`} reload={ctx.reload}
@@ -606,7 +617,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
                   <Gallery db={db} studyId={s.study_id} />
                   <AiBox db={db} studyId={s.study_id} />
                   {open && (
-                    <div className="border-t border-slate-100 pt-4">
+                    <div id={`report-form-${s.study_id}`} className="scroll-mt-28 border-t border-slate-100 pt-4">
                       <ReportForm ctx={ctx} study={s}
                         onDone={() => setSelectedStudyId(null)} />
                     </div>

@@ -9,7 +9,7 @@
 // through core.js inside ctx.update(...) so foreign-key and demo-account
 // protections are enforced and their errors are shown, never swallowed.
 // ============================================================================
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   TABLES, MODALITIES, today, computeStats, usageCount, aiOfStudy, reportOfStudy,
   patientOfAppointment, examOf, profileOf, cancelAppointment, saveExam, deleteExam,
@@ -18,12 +18,12 @@ import {
 } from '../lib/core'
 import {
   Card, Field, inputCls, btnCls, btnGhost, btnDanger, btnRow, btnRowGhost, btnRowDanger, Empty, Badge, StatCard,
-  Table, money, fmtDate, nameOf, ApptTable, PriorityBadge, StatusBadge, Modal, DashNav,
+  Table, money, fmtDate, nameOf, ApptTable, PriorityBadge, StatusBadge, DashNav,
   WelcomeBanner, AnimatedNumber, tabSlug,
 } from '../components/ui'
 import { accessToken } from '../lib/supabase'
 import {
-  NotificationBell, ViewShell, ShortcutTile, CirclesViz, HealthCard,
+  NotificationBell, ViewShell, ShortcutTile, CirclesViz, HealthCard, smoothPath,
   ActivityRail, UpcomingList, QuickAction, Capped, type NotifItem,
 } from '../components/dashboard'
 
@@ -60,12 +60,14 @@ function BarChart({ data, format = (v: number) => String(v) }: {
     'from-[#6366f1] to-[#38bdf8] glow-purple', 'from-[#0ea5e9] to-[#818cf8] glow-sky',
     'from-[#0891b2] to-[#34d399] glow-green', 'from-[#3b82f6] to-[#06b6d4] glow-cyan',
   ]
+  const dotColors = ['#2563eb', '#06b6d4', '#6366f1', '#0ea5e9', '#0891b2', '#3b82f6']
   if (!data.length) return <p className="text-sm text-slate-500">No data yet.</p>
   return (
     <div className="flex h-48 items-end gap-3 pt-6">
       {data.map(([label, value], i) => (
         <div key={label} className="group relative flex min-w-0 flex-1 flex-col items-center gap-1.5">
-          <span className="pointer-events-none absolute -top-6 z-10 whitespace-nowrap rounded-full bg-[#0f2a5c] px-2.5 py-1 text-[11px] font-bold text-white opacity-0 shadow-lift transition-all duration-200 group-hover:-translate-y-1 group-hover:opacity-100">
+          <span className="chart-tip pointer-events-none absolute -top-6 z-10 flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold opacity-0 transition-all duration-200 group-hover:-translate-y-1 group-hover:opacity-100">
+            <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: dotColors[i % dotColors.length] }} />
             {label}: {format(value)}
           </span>
           <span className="text-xs font-bold tabular-nums text-[#0f2a5c] transition-transform duration-200 group-hover:-translate-y-0.5">{format(value)}</span>
@@ -186,7 +188,7 @@ function TrendChart({ trend }: { trend: { date: string; count: number }[] }) {
     pad + i * step,
     height - 36 - ((height - 78) * p.count) / max,
   ] as const)
-  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+  const line = smoothPath(pts, 14, height - 36)
   const area = `${line} L${pts[pts.length - 1][0].toFixed(1)},${height - 36} L${pts[0][0].toFixed(1)},${height - 36} Z`
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img"
@@ -219,9 +221,10 @@ function TrendChart({ trend }: { trend: { date: string; count: number }[] }) {
           </circle>
           {hover === i && (
             <g className="pointer-events-none">
-              <rect x={pts[i][0] - 52} y={pts[i][1] - 42} width="104" height="26" rx="13" fill="#0f2a5c" />
-              <text x={pts[i][0]} y={pts[i][1] - 25} textAnchor="middle" fontSize="11"
-                fontWeight="700" fill="#ffffff">{p.count} · {p.date.slice(5)}</text>
+              <rect x={pts[i][0] - 52} y={pts[i][1] - 42} width="104" height="26" rx="13" className="chart-tip-rect" />
+              <circle cx={pts[i][0] - 38} cy={pts[i][1] - 29} r="3.5" fill="#2563eb" />
+              <text x={pts[i][0] + 6} y={pts[i][1] - 25} textAnchor="middle" fontSize="11"
+                fontWeight="700" className="chart-tip-text">{p.count} · {p.date.slice(5)}</text>
             </g>
           )}
           <text x={pts[i][0]} y={height - 18} textAnchor="middle" fontSize="10.5"
@@ -427,6 +430,20 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
   // Studies & reports tab
   const [studySearch, setStudySearch] = useState('')
   const [viewReportId, setViewReportId] = useState<number | null>(null)
+  // Findings panel lives at the top of the tab; every "View findings"
+  // click (even re-clicking the same report) smooth-scrolls to it.
+  const [viewReportNonce, setViewReportNonce] = useState(0)
+  const findingsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (viewReportId == null) return
+    const raf = requestAnimationFrame(() => {
+      findingsRef.current?.scrollIntoView({
+        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'start',
+      })
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [viewReportId, viewReportNonce])
   // Exams tab
   const [examForm, setExamForm] = useState({ ...blankExam })
   const [examSearch, setExamSearch] = useState('')
@@ -667,7 +684,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
     <div className="space-y-6">
       <div>
         <WelcomeBanner title={home ? "Admin home" : "Department administration"}
-          text="Live numbers from the 16 Phase 1 tables — nothing here is hard-coded"
+          text="Today's bookings, studies and reports across the department."
           action={<>
             <NotificationBell items={notifItems}
               tables={['appointments', 'studies', 'reports', 'contact_messages', 'maintenance']}
@@ -926,6 +943,58 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       {/* --------------------------- Studies & reports ------------------------- */}
       {tab === 'Studies & Reports' && (
         <div className="space-y-6">
+          {/* Findings panel: opened from the reports table below, the page
+              smooth-scrolls up to it (scroll-mt clears the sticky navbar). */}
+          {viewReport && (() => {
+            const study = db.studies.find((s: any) => s.study_id === viewReport.study_id)
+            const a = study ? apptOfStudy(db, study) : undefined
+            const patient = a ? patientOfAppointment(db, a) : undefined
+            const ai = study ? aiOfStudy(db, study.study_id) : undefined
+            return (
+              <div ref={findingsRef} className="animate-pop scroll-mt-28">
+                <Card title={`Report #${viewReport.report_id} — ${patient?.full_name ?? 'Patient'}`}
+                  action={
+                    <button type="button" onClick={() => setViewReportId(null)} aria-label="Close findings"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-[#eff6ff] hover:text-[#1d4ed8]">
+                      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+                        <path d="M6 6l12 12M18 6L6 18" />
+                      </svg>
+                    </button>
+                  }>
+                  <div className="space-y-3 text-sm text-slate-700">
+                    <p>
+                      {a ? examOf(db, a)?.exam_name : 'Study'} · study #{viewReport.study_id} ·{' '}
+                      doctor {nameOf(db, 'doctors', 'doctor_id', viewReport.doctor_id)} ·{' '}
+                      {fmtDate(viewReport.report_date)}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Badge tone={viewReport.status === 'final' ? 'green' : 'amber'}>
+                        {viewReport.status}
+                      </Badge>
+                      {ai && <PriorityBadge priority={ai.priority} />}
+                    </div>
+                    <div>
+                      <p className="font-semibold text-[#0f2a5c]">Findings</p>
+                      <p>{viewReport.findings}</p>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-[#0f2a5c]">Impression</p>
+                      <p>{viewReport.impression}</p>
+                    </div>
+                    {ai && (
+                      <p className="rounded-xl border border-teal-100 bg-teal-50/60 px-3 py-2">
+                        AI assist: {ai.classification} — {ai.key_findings}
+                        {ai.confidence != null && Number.isFinite(Number(ai.confidence))
+                          ? <> ({Math.round(Number(ai.confidence) * 100)}% confidence; assist only, not a diagnosis)</>
+                          : <> (assist only, not a diagnosis)</>}
+                      </p>
+                    )}
+                    <button className={btnGhost} onClick={() => setViewReportId(null)}>Close</button>
+                  </div>
+                </Card>
+              </div>
+            )
+          })()}
           <Card title="Studies & reports"
             subtitle="One search covers both tables — patient, exam, doctor or impression">
             <input className={`${inputCls} max-w-md`} value={studySearch}
@@ -974,7 +1043,8 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                     <span key="dr" className="whitespace-nowrap">{nameOf(db, 'doctors', 'doctor_id', r.doctor_id)}</span>,
                     <Badge key="st" tone={r.status === 'final' ? 'green' : 'amber'}>{r.status}</Badge>,
                     <span key="d" className="whitespace-nowrap">{fmtDate(r.report_date)}</span>,
-                    <button key="view" className={btnRowGhost} onClick={() => setViewReportId(r.report_id)}>
+                    <button key="view" className={btnRowGhost}
+                      onClick={() => { setViewReportId(r.report_id); setViewReportNonce(n => n + 1) }}>
                       View findings
                     </button>,
                   ]
@@ -1375,48 +1445,6 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
         </div>
       )}
 
-      {/* --------------------------- Report view modal ------------------------- */}
-      {viewReport && (() => {
-        const study = db.studies.find((s: any) => s.study_id === viewReport.study_id)
-        const a = study ? apptOfStudy(db, study) : undefined
-        const patient = a ? patientOfAppointment(db, a) : undefined
-        const ai = study ? aiOfStudy(db, study.study_id) : undefined
-        return (
-          <Modal title={`Report #${viewReport.report_id} — ${patient?.full_name ?? 'Patient'}`}
-            onClose={() => setViewReportId(null)}>
-            <div className="space-y-3 text-sm text-slate-700">
-              <p>
-                {a ? examOf(db, a)?.exam_name : 'Study'} · study #{viewReport.study_id} ·{' '}
-                doctor {nameOf(db, 'doctors', 'doctor_id', viewReport.doctor_id)} ·{' '}
-                {fmtDate(viewReport.report_date)}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Badge tone={viewReport.status === 'final' ? 'green' : 'amber'}>
-                  {viewReport.status}
-                </Badge>
-                {ai && <PriorityBadge priority={ai.priority} />}
-              </div>
-              <div>
-                <p className="font-semibold text-[#0f2a5c]">Findings</p>
-                <p>{viewReport.findings}</p>
-              </div>
-              <div>
-                <p className="font-semibold text-[#0f2a5c]">Impression</p>
-                <p>{viewReport.impression}</p>
-              </div>
-              {ai && (
-                <p className="rounded-xl border border-teal-100 bg-teal-50/60 px-3 py-2">
-                  AI assist: {ai.classification} — {ai.key_findings}
-                  {ai.confidence != null && Number.isFinite(Number(ai.confidence))
-                    ? <> ({Math.round(Number(ai.confidence) * 100)}% confidence; assist only, not a diagnosis)</>
-                    : <> (assist only, not a diagnosis)</>}
-                </p>
-              )}
-              <button className={btnGhost} onClick={() => setViewReportId(null)}>Close</button>
-            </div>
-          </Modal>
-        )
-      })()}
         </ViewShell>
       </div>
     </div>

@@ -649,7 +649,8 @@ export function Home({ ctx }: { ctx: Ctx }) {
                       <div key={m.name} tabIndex={0} role="img"
                         aria-label={`${m.name}: ${m.count} exams, ${share}% of the catalog`}
                         className="group relative flex min-w-0 flex-col items-center gap-2 outline-none">
-                        <span aria-hidden className="pointer-events-none absolute -top-2 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#0f2a5c] px-2.5 py-1 text-[11px] font-bold text-white opacity-0 shadow-lift transition-all duration-300 group-hover:-translate-y-1.5 group-hover:opacity-100 group-focus-visible:-translate-y-1.5 group-focus-visible:opacity-100">
+                        <span aria-hidden className="chart-tip pointer-events-none absolute -top-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold opacity-0 transition-all duration-300 group-hover:-translate-y-1.5 group-hover:opacity-100 group-focus-visible:-translate-y-1.5 group-focus-visible:opacity-100">
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-[#2563eb]" />
                           {m.count} exams · {share}%
                         </span>
                         <span className="text-sm font-extrabold tabular-nums text-[#0f2a5c]">

@@ -46,9 +46,10 @@ export const tabSlug = (label: string) =>
 // ---------------------------------------------------------------------------
 // Class-name constants — one source of truth for form controls and buttons.
 // ---------------------------------------------------------------------------
+/* Focus = subtle 1px border tint only: no ring, glow or outline. */
 export const inputCls =
   'min-h-[44px] w-full rounded-xl border border-[#d7e3f5] bg-white px-3.5 py-2.5 text-sm text-slate-900 ' +
-  'transition-all duration-200 placeholder:text-slate-400 hover:border-[#a9c3ea] focus:border-[#2563eb] focus:ring-4 focus:ring-[#2563eb]/15 disabled:bg-slate-50'
+  'outline-none transition-colors duration-200 placeholder:text-slate-400 hover:border-[#a9c3ea] focus:border-[#93c5fd] disabled:bg-slate-50'
 /* Unified button system (colours/borders/shadows in index.css .btn-*):
    primary = blue-cyan gradient + small blue shadow; ghost = neutral 1px
    border + blue text + neutral shadow; danger = red fill + red shadow.
@@ -166,7 +167,7 @@ export function Empty({ title, text, action }: { title: string; text?: string; a
 
 /** Small soft-tinted pill label. Tones map to the department palette. */
 export function Badge({ tone = 'slate', children }: {
-  tone?: 'slate' | 'teal' | 'navy' | 'green' | 'amber' | 'rose' | 'sky'; children: ReactNode
+  tone?: 'slate' | 'teal' | 'navy' | 'green' | 'amber' | 'rose' | 'sky' | 'violet'; children: ReactNode
 }) {
   return (
     <span className={`badge badge-${tone} inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize leading-none`}>
@@ -273,10 +274,37 @@ export function StatCard({ label, value, sub }: { label: string; value: ReactNod
   )
 }
 
+/** Live date + clock chip for the dashboard banner (updates every 15s,
+ *  so the minute flips promptly). Glass style, readable on the gradient
+ *  in both modes. */
+function BannerClock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 15000)
+    return () => clearInterval(t)
+  }, [])
+  const date = now.toLocaleDateString('en-GB', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  })
+  const time = now.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })
+  return (
+    <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-white/25 bg-white/15 px-4 py-2.5 backdrop-blur-md"
+      aria-label={`Today is ${date}, current time ${time}`}>
+      <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-blue-100" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" />
+      </svg>
+      <span className="leading-tight">
+        <span className="block text-[13px] font-bold">{date}</span>
+        <span className="block text-xs font-medium text-blue-100 tabular-nums">{time}</span>
+      </span>
+    </div>
+  )
+}
+
 /**
  * Gradient welcome banner at the top of each dashboard (reference style):
- * greeting + summary on the left, soft decorative circles and an optional
- * action/avatar slot on the right.
+ * greeting + summary on the left, live date/time chip in the middle,
+ * soft decorative circles and an optional action/avatar slot on the right.
  */
 export function WelcomeBanner({ title, text, action }: {
   title: ReactNode; text?: ReactNode; action?: ReactNode
@@ -288,11 +316,12 @@ export function WelcomeBanner({ title, text, action }: {
         <span className="absolute -bottom-28 right-40 h-56 w-56 rounded-full bg-cyan-300/20" />
         <span className="absolute right-24 top-6 hidden h-16 w-16 rounded-full border-[10px] border-white/15 lg:block" />
       </span>
-      <div className="relative flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0">
+      <div className="relative flex flex-wrap items-center gap-x-5 gap-y-4">
+        <div className="min-w-0 flex-1 basis-64">
           <h1 className="text-[24px] font-extrabold leading-tight tracking-tight sm:text-[27px]">{title}</h1>
           {text && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-blue-100">{text}</p>}
         </div>
+        <BannerClock />
         {action && <div className="relative z-20 flex shrink-0 flex-wrap items-center gap-3">{action}</div>}
       </div>
     </div>
@@ -502,7 +531,7 @@ export function PriorityBadge({ priority }: { priority?: string }) {
 /** Generic status pill: appointments, studies, reports, equipment, inbox… */
 export function StatusBadge({ status }: { status?: string }) {
   const tones: Record<string, string> = {
-    booked: 'sky', completed: 'green', cancelled: 'rose',
+    booked: 'violet', completed: 'green', cancelled: 'rose',
     performed: 'amber', reported: 'green',
     final: 'green', draft: 'amber',
     active: 'green', maintenance: 'rose', inactive: 'slate',
