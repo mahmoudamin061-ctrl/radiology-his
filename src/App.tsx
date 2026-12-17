@@ -41,6 +41,15 @@ export default function App() {
   const [view, setView] = useState('home')
   const [toasts, setToasts] = useState<Toast[]>([])
   const [menuOpen, setMenuOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
+
+  // Navbar glass strengthens once the page scrolls under it.
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
   const [bookIntent, setBookIntent] = useState<any>(null)
   const dbRef = useRef(db)
   dbRef.current = db
@@ -142,10 +151,13 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* ---------- Header ---------- */}
-      <header className="sticky top-0 z-30 border-b border-[#e3ecfa] bg-white/95 text-[#0f2a5c] shadow-[0_8px_30px_-24px_rgba(37,99,235,.45)] backdrop-blur print:hidden">
+      <header className={`sticky top-0 z-40 border-b text-[#0f2a5c] backdrop-blur-xl backdrop-saturate-150 transition-all duration-500 print:hidden ${
+          scrolled
+            ? 'border-[#c7dbfa]/80 bg-white/85 shadow-[0_18px_44px_-24px_rgba(15,42,92,.45)]'
+            : 'border-white/50 bg-white/65 shadow-[0_8px_30px_-24px_rgba(37,99,235,.35)]'}`}>
         <div className="mx-auto max-w-[1600px]">
         <div className="flex items-center gap-4 px-4 py-3 sm:px-6 lg:px-8">
-          <button onClick={() => go('home')} className="flex items-center gap-3 text-left shrink-0" aria-label="RadFlow home">
+          <button onClick={() => go('home')} className="flex min-w-0 items-center gap-3 text-left" aria-label="RadFlow home">
             <LogoMark className="h-11 w-11 shrink-0" />
             <span>
               <Wordmark className="block text-xl" />
@@ -174,7 +186,7 @@ export default function App() {
             )}
           </nav>
 
-          <button className="ml-auto flex h-11 w-11 items-center justify-center rounded-2xl border border-[#c7dbfa] bg-white text-[#1d4ed8] shadow-sm transition active:scale-[.96] lg:hidden"
+          <button className="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#c7dbfa] bg-white/80 text-[#1d4ed8] shadow-sm backdrop-blur transition active:scale-[.96] lg:hidden"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}
             onClick={() => setMenuOpen(o => !o)}>
             <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
@@ -185,7 +197,7 @@ export default function App() {
 
         {/* Mobile nav */}
         {menuOpen && (
-          <nav className="grid gap-1 border-t border-[#e3ecfa] bg-white px-4 py-3 text-sm lg:hidden" aria-label="Mobile">
+          <nav className="grid gap-1 border-t border-white/60 bg-white/90 px-4 py-3 text-sm backdrop-blur-xl backdrop-saturate-150 lg:hidden" aria-label="Mobile">
             {nav.map(([v, label]) => (
               <button key={v} onClick={() => go(v)} aria-current={view === v ? 'page' : undefined}
                 className={`min-h-[44px] rounded-2xl px-4 py-2.5 text-left transition-all duration-300 ${view === v ? 'bg-gradient-to-r from-[#2563eb] to-[#06b6d4] font-semibold text-white shadow-glow' : 'text-slate-600 hover:bg-[#eff6ff] hover:text-[#1d4ed8]'}`}>

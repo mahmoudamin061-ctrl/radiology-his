@@ -312,7 +312,7 @@ export function ProfilePage({ ctx }: { ctx: Ctx }) {
           {user.role === 'admin' && <span>Administrator — full department access; no clinical profile row.</span>}
         </div>
         {user.role === 'patient' && (
-          <div className="mt-4 grid grid-cols-3 gap-4">
+          <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-4">
             <StatCard label="Appointments" value={myAppts.length} />
             <StatCard label="Studies" value={myStudies.length} />
             <StatCard label="Final reports" value={myReports.length} />

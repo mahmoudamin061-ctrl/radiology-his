@@ -97,7 +97,7 @@ export function Card({ title, subtitle, children, action, className = '', dark =
   className?: string; dark?: boolean
 }) {
   return (
-    <section className={`min-w-0 rounded-3xl border p-6 transition-shadow duration-300 sm:p-7 ${dark
+    <section className={`min-w-0 rounded-3xl border p-5 transition-shadow duration-300 sm:p-7 ${dark
       ? 'border-transparent bg-gradient-to-br from-[#0b2a5b] via-[#154a99] to-[#0e7490] text-white shadow-lift'
       : 'border-[#e3ecfa] bg-white shadow-card hover:shadow-lift'} ${className}`}>
       {(title || action) && (
@@ -232,33 +232,33 @@ export function StatCard({ label, value, sub }: { label: string; value: ReactNod
   const gradient = hashOf(label) % 4 === 0
   if (gradient) {
     return (
-      <div className="group relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-[#2563eb] via-[#1d6fe0] to-[#06b6d4] p-5 text-white shadow-glow transition-all duration-300 hover:-translate-y-1 hover:shadow-lift">
+      <div className="group relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-[#2563eb] via-[#1d6fe0] to-[#06b6d4] p-4 text-white sm:p-5 shadow-glow transition-all duration-300 hover:-translate-y-1 hover:shadow-lift">
         <span aria-hidden className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/15 transition-transform duration-500 group-hover:scale-125" />
         <span aria-hidden className="absolute -bottom-14 right-10 h-28 w-28 rounded-full bg-white/10" />
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[13px] font-semibold leading-snug text-blue-100">{label}</div>
-            <div className="mt-1.5 text-[28px] font-extrabold leading-none tabular-nums tracking-tight">
+            <div className="mt-1.5 text-2xl font-extrabold sm:text-[28px] leading-none tabular-nums tracking-tight">
               <AnimatedNumber value={value} />
             </div>
             {sub && <div className="mt-2 text-xs text-blue-100/85">{sub}</div>}
           </div>
-          <StatChip label={label} light />
+          <span className="hidden shrink-0 min-[420px]:block"><StatChip label={label} light /></span>
         </div>
       </div>
     )
   }
   return (
-    <div className="group min-w-0 rounded-3xl border border-[#e3ecfa] bg-white p-5 shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-lift">
+    <div className="group min-w-0 rounded-3xl border border-[#e3ecfa] bg-white p-4 shadow-card sm:p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-lift">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-[13px] font-semibold leading-snug text-slate-500">{label}</div>
-          <div className="mt-1.5 text-[28px] font-extrabold leading-none tabular-nums tracking-tight text-[#0f2a5c]">
+          <div className="mt-1.5 text-2xl font-extrabold sm:text-[28px] leading-none tabular-nums tracking-tight text-[#0f2a5c]">
             <AnimatedNumber value={value} />
           </div>
           {sub && <div className="mt-2 text-xs text-slate-400">{sub}</div>}
         </div>
-        <StatChip label={label} />
+        <span className="hidden shrink-0 min-[420px]:block"><StatChip label={label} /></span>
       </div>
     </div>
   )
@@ -273,7 +273,7 @@ export function WelcomeBanner({ title, text, action }: {
   title: ReactNode; text?: ReactNode; action?: ReactNode
 }) {
   return (
-    <div className="animate-fade-up relative z-40 rounded-3xl bg-gradient-to-r from-[#1d4ed8] via-[#2563eb] to-[#06b6d4] px-6 py-5 text-white shadow-glow sm:px-7">
+    <div className="animate-fade-up relative z-40 rounded-3xl bg-gradient-to-r from-[#1d4ed8] via-[#2563eb] to-[#06b6d4] px-5 py-5 text-white shadow-glow sm:px-7">
       <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
         <span className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-white/10" />
         <span className="absolute -bottom-28 right-40 h-56 w-56 rounded-full bg-cyan-300/20" />
@@ -423,7 +423,7 @@ export function Table({ head, rows }: { head: ReactNode[]; rows: ReactNode[][] }
   const shown = expanded ? rows : rows.slice(0, CAP)
   return (
     <div>
-    <div className="overflow-x-auto rounded-2xl border border-[#e3ecfa] bg-white [scrollbar-gutter:stable]">
+    <div className="max-w-full overflow-x-auto rounded-2xl border border-[#e3ecfa] bg-white [scrollbar-gutter:stable]">
       <table className="w-full min-w-[680px] divide-y divide-[#e8f0fc] text-[13px] tabular-nums">
         <thead className="bg-[#f4f8ff] text-left">
           <tr>{head.map((h, i) => <th key={i} className="whitespace-nowrap px-3.5 py-3 text-[11px] font-bold uppercase tracking-[.12em] text-slate-500">{h}</th>)}</tr>

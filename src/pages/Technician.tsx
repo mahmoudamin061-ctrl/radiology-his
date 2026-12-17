@@ -358,7 +358,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       {tab === 'Home' && (
         <div className="grid items-start gap-8 min-[1400px]:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0 space-y-8">
-            <div className="stagger grid grid-cols-2 gap-6 xl:grid-cols-4">
+            <div className="stagger grid grid-cols-2 gap-4 sm:gap-6 xl:grid-cols-4">
               <StatCard label="Waiting worklist" value={worklist.length} sub="booked, not yet performed" />
               <StatCard label="Studies I performed" value={myStudies.length} sub="all time" />
               <StatCard label="Images I uploaded" value={myImageCount} sub="across my studies" />

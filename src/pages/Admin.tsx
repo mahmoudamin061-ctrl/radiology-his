@@ -677,7 +677,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       {tab === 'Overview' && (
         <div className="grid items-start gap-8 min-[1400px]:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0 space-y-8">
-            <div className="stagger grid grid-cols-2 gap-6 xl:grid-cols-4">
+            <div className="stagger grid grid-cols-2 gap-4 sm:gap-6 xl:grid-cols-4">
               <StatCard label="Revenue (booked + completed)" value={money(stats.revenue)}
                 sub="cancelled appointments excluded" />
               <StatCard label="Appointments" value={stats.appointments} sub={`${stats.patients} patients · ${stats.doctors} doctors`} />
@@ -738,7 +738,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       {/* ------------------------------- Analytics ------------------------------ */}
       {tab === 'Analytics' && (
         <div className="space-y-8">
-          <div className="stagger grid grid-cols-2 gap-6 md:grid-cols-4">
+          <div className="stagger grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-4">
             <StatCard label="Revenue (booked + completed)" value={money(stats.revenue)}
               sub="cancelled appointments excluded" />
             <StatCard label="Completed revenue" value={money(stats.completedRevenue)}
@@ -749,7 +749,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               sub="waiting in the inbox" />
           </div>
 
-          <div className="stagger grid grid-cols-2 gap-6 md:grid-cols-4">
+          <div className="stagger grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-4">
             <StatCard label="Patients" value={stats.patients} />
             <StatCard label="Doctors" value={stats.doctors} />
             <StatCard label="Technicians" value={stats.technicians} />

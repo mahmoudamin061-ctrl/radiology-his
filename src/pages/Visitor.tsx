@@ -106,7 +106,7 @@ function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
   return (
     <Card>
       <div className="flex items-start justify-between gap-3">
-        <h3 className="font-bold text-[#0f2a5c]">{exam.exam_name}</h3>
+        <h3 className="min-w-0 break-words font-bold text-[#0f2a5c]">{exam.exam_name}</h3>
         <Badge tone="teal">{exam.modality_type}</Badge>
       </div>
       <p className="mt-1 text-sm text-slate-500">{exam.description}</p>
@@ -250,8 +250,8 @@ function RingVisual({ stats }: { stats: [string, number][] }) {
       {/* floating live-data chips */}
       {stats.map(([label, value], k) => (
         <div key={label} style={{ animationDelay: `${k * 1100}ms` }}
-          className={`animate-float absolute z-10 rounded-2xl border border-[#e3ecfa] bg-white px-4 py-3 shadow-lift ${chipPos[k]}`}>
-          <div className="text-xl font-extrabold tabular-nums leading-none text-[#0f2a5c]">
+          className={`animate-float absolute z-10 max-w-[46%] rounded-2xl border border-[#e3ecfa] bg-white px-3 py-2 shadow-lift sm:px-4 sm:py-3 ${chipPos[k]}`}>
+          <div className="text-lg font-extrabold tabular-nums leading-none text-[#0f2a5c] sm:text-xl">
             <AnimatedNumber value={value} />
           </div>
           <div className="mt-1 text-[11px] font-semibold leading-tight text-slate-500">{label}</div>
@@ -295,6 +295,8 @@ export function Home({ ctx }: { ctx: Ctx }) {
       String(x.modality_type).toLowerCase().includes(m.name.split(' ')[0].toLowerCase())).length,
   }))
   const maxCount = Math.max(1, ...modalityCounts.map((m) => m.count))
+  const totalExams = Math.max(1, db.exam_catalog.length)
+  const maxBand = Math.max(1, ...bandStats.map(([, v]) => v))
 
   return (
     <div className="space-y-20 sm:space-y-24">
@@ -351,44 +353,75 @@ export function Home({ ctx }: { ctx: Ctx }) {
         </section>
 
         {/* ---- Wide interface card overlapping the hero's lower edge (pin 2) ---- */}
-        <Reveal variant="zoom" className="relative z-10 mx-auto -mt-16 max-w-5xl px-1 sm:-mt-20">
-          <div className="overflow-hidden rounded-[28px] border border-[#e3ecfa] bg-white shadow-lift">
-            <div className="flex items-center gap-2 border-b border-[#e8f0fc] bg-[#f7faff] px-6 py-3.5">
-              <span aria-hidden className="h-3 w-3 rounded-full bg-[#bfdbfe]" />
-              <span aria-hidden className="h-3 w-3 rounded-full bg-[#93c5fd]" />
-              <span aria-hidden className="h-3 w-3 rounded-full bg-[#38bdf8]" />
-              <span className="ml-3 text-[13px] font-bold text-[#0f2a5c]">Department at a glance</span>
+        <Reveal variant="zoom" className="relative z-10 mx-auto -mt-16 w-full min-w-0 max-w-5xl px-0 sm:-mt-20 sm:px-1">
+          <div className="w-full min-w-0 overflow-hidden rounded-[28px] border border-[#e3ecfa] bg-white shadow-lift">
+            <div className="flex items-center gap-2 border-b border-[#e8f0fc] bg-[#f7faff] px-5 py-3.5 sm:px-6">
+              <span aria-hidden className="h-3 w-3 shrink-0 rounded-full bg-[#bfdbfe]" />
+              <span aria-hidden className="h-3 w-3 shrink-0 rounded-full bg-[#93c5fd]" />
+              <span aria-hidden className="h-3 w-3 shrink-0 rounded-full bg-[#38bdf8]" />
+              <span className="ml-3 min-w-0 text-[13px] font-bold text-[#0f2a5c]">Department at a glance</span>
             </div>
-            <div className="grid gap-8 p-6 sm:p-8 md:grid-cols-2">
-              <div>
+            <div className="grid min-w-0 gap-8 p-5 sm:p-8 md:grid-cols-2">
+              <div className="flex min-w-0 flex-col">
                 <p className="text-[12px] font-bold uppercase tracking-[.16em] text-[#2563eb]">Exams by modality</p>
-                <div className="mt-5 flex h-36 items-end gap-5 sm:gap-7">
-                  {modalityCounts.map((m, k) => (
-                    <div key={m.name} className="flex min-w-0 flex-1 flex-col items-center gap-2.5">
-                      <span className="text-sm font-extrabold tabular-nums text-[#0f2a5c]">{m.count}</span>
-                      <span className="flex h-24 w-full max-w-[52px] items-end overflow-hidden rounded-t-2xl bg-[#eef4ff]">
-                        <span className="mini-bar block w-full rounded-t-2xl bg-gradient-to-t from-[#2563eb] to-[#38bdf8]"
-                          style={{ height: `${Math.max(10, (m.count / maxCount) * 100)}%`, transitionDelay: `${k * 130}ms` }} />
-                      </span>
-                      <span className="text-center text-[11px] font-semibold leading-tight text-slate-500">{m.name}</span>
-                    </div>
-                  ))}
+                <div className="relative mt-5 grid min-h-[228px] flex-1 grid-cols-4 items-stretch gap-2.5 sm:gap-5 md:min-h-[252px]">
+                  {/* animated baseline + grid */}
+                  <span aria-hidden className="chart-baseline absolute inset-x-0 bottom-9 h-px bg-[#c7dbfa]" />
+                  <span aria-hidden className="absolute inset-x-0 bottom-[38%] border-t border-dashed border-[#e3ecfa]" />
+                  <span aria-hidden className="absolute inset-x-0 bottom-[68%] border-t border-dashed border-[#e3ecfa]" />
+                  {modalityCounts.map((m, k) => {
+                    const share = Math.round((m.count / totalExams) * 100)
+                    return (
+                      <div key={m.name} tabIndex={0} role="img"
+                        aria-label={`${m.name}: ${m.count} exams, ${share}% of the catalog`}
+                        className="group relative flex min-w-0 flex-col items-center gap-2 outline-none">
+                        <span aria-hidden className="pointer-events-none absolute -top-2 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#0f2a5c] px-2.5 py-1 text-[11px] font-bold text-white opacity-0 shadow-lift transition-all duration-300 group-hover:-translate-y-1.5 group-hover:opacity-100 group-focus-visible:-translate-y-1.5 group-focus-visible:opacity-100">
+                          {m.count} exams · {share}%
+                        </span>
+                        <span className="text-sm font-extrabold tabular-nums text-[#0f2a5c]">
+                          <AnimatedNumber value={m.count} />
+                        </span>
+                        <span className="relative flex w-full max-w-[54px] flex-1 items-end overflow-hidden rounded-t-[20px] bg-[#eef4ff] transition-shadow duration-300 group-hover:shadow-glow">
+                          <span className="mini-bar relative block w-full overflow-hidden rounded-t-[20px] bg-gradient-to-t from-[#1d4ed8] via-[#2563eb] to-[#38bdf8]"
+                            style={{ height: `${Math.max(10, (m.count / maxCount) * 100)}%`, transitionDelay: `${k * 140}ms` }}>
+                            <span aria-hidden className="bar-shine absolute inset-0" style={{ animationDelay: `${600 + k * 220}ms` }} />
+                            <span aria-hidden className="bar-cap absolute left-1/2 top-1.5 h-2 w-2 -translate-x-1/2 rounded-full bg-white/90" />
+                          </span>
+                        </span>
+                        <span className="w-full break-words text-center text-[10px] font-semibold leading-tight text-slate-500 sm:text-[11px]">{m.name}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+                {/* share strip fills the column and mirrors the bars */}
+                <div className="mt-5">
+                  <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#eef4ff]" role="img"
+                    aria-label={`Catalog share: ${modalityCounts.map((m) => `${m.name} ${Math.round((m.count / totalExams) * 100)}%`).join(', ')}`}>
+                    {modalityCounts.map((m, k) => (
+                      <span key={m.name} aria-hidden
+                        className={`share-seg h-full ${['bg-[#1d4ed8]', 'bg-[#2563eb]', 'bg-[#0ea5e9]', 'bg-[#38bdf8]'][k % 4]}`}
+                        style={{ width: `${(m.count / totalExams) * 100}%`, transitionDelay: `${300 + k * 140}ms` }} />
+                    ))}
+                  </div>
+                  <p className="mt-2.5 text-[12px] font-semibold text-slate-500">
+                    <AnimatedNumber value={db.exam_catalog.length} /> exams across {modalityCounts.length} modalities
+                  </p>
                 </div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-[12px] font-bold uppercase tracking-[.16em] text-[#2563eb]">Featured exams</p>
                 <ul className="mt-4 divide-y divide-[#e8f0fc]">
                   {featured.map((x: any) => (
-                    <li key={x.exam_id} className="flex items-center justify-between gap-4 py-3">
+                    <li key={x.exam_id} className="flex items-center justify-between gap-3 py-3 sm:gap-4">
                       <span className="min-w-0">
-                        <span className="block truncate font-bold text-[#0f2a5c]">{x.exam_name}</span>
+                        <span className="block break-words text-[15px] font-bold leading-snug text-[#0f2a5c] sm:text-base">{x.exam_name}</span>
                         <span className="text-[13px] text-slate-500">{x.modality_type} · ≈ {x.duration_min} min</span>
                       </span>
-                      <span className="shrink-0 font-extrabold tabular-nums text-[#1d4ed8]">{money(x.price)}</span>
+                      <span className="shrink-0 whitespace-nowrap text-[15px] font-extrabold tabular-nums text-[#1d4ed8] sm:text-base">{money(x.price)}</span>
                     </li>
                   ))}
                 </ul>
-                <button type="button" className={`${btnGhost} mt-3`} onClick={() => ctx.go('exams')}>
+                <button type="button" className={`${btnGhost} mt-3 max-w-full`} onClick={() => ctx.go('exams')}>
                   View all {db.exam_catalog.length} exams
                 </button>
               </div>
@@ -399,17 +432,38 @@ export function Home({ ctx }: { ctx: Ctx }) {
 
       {/* ---- Solid blue stats band (pin 3), live numbers count up ---- */}
       <Reveal>
-        <section className="rounded-[28px] bg-[#1d4ed8] px-6 py-10 shadow-glow sm:px-10">
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3 xl:grid-cols-5">
-            {bandStats.map(([label, value, sub]) => (
-              <div key={label} className="min-w-0 text-center xl:text-left">
-                <dd className="text-4xl font-extrabold tabular-nums tracking-tight text-white sm:text-[42px]">
-                  <AnimatedNumber value={value} />
-                </dd>
-                <dt className="mt-1.5 text-[13px] font-semibold leading-snug text-blue-100">{label}</dt>
-                {sub && <p className="text-xs text-blue-200/90">{sub}</p>}
-              </div>
-            ))}
+        <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#1e40af] via-[#1d4ed8] to-[#0369a1] px-4 py-7 shadow-glow sm:px-8 sm:py-9">
+          <span aria-hidden className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-cyan-300/20" />
+          <span aria-hidden className="absolute -bottom-28 left-1/3 h-56 w-56 rounded-full bg-white/10" />
+          <dl className="relative grid grid-cols-2 gap-3.5 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
+            {bandStats.map(([label, value, sub], i) => {
+              const frac = Math.max(0.08, value / maxBand)
+              const C = 2 * Math.PI * 15.5
+              return (
+                <div key={label} style={{ transitionDelay: `${i * 110}ms` }}
+                  className={`stat-tile group min-w-0 rounded-3xl bg-white/10 px-4 py-5 ring-1 ring-white/15 backdrop-blur-sm transition-all duration-300 hover:-translate-y-1 hover:bg-white/15 hover:ring-white/30 ${i === bandStats.length - 1 ? 'col-span-2 md:col-span-1' : ''}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <dd className="min-w-0 text-[34px] font-extrabold leading-none tabular-nums tracking-tight text-white sm:text-[40px]">
+                      <AnimatedNumber value={value} />
+                    </dd>
+                    <svg viewBox="0 0 36 36" aria-hidden className="h-9 w-9 shrink-0 -rotate-90">
+                      <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="3.5" />
+                      <circle cx="18" cy="18" r="15.5" fill="none" stroke="#7dd3fc" strokeWidth="3.5"
+                        strokeLinecap="round" strokeDasharray={C} className="stat-arc"
+                        style={{ ['--arc' as any]: `${C * (1 - frac)}`, transitionDelay: `${250 + i * 130}ms` }} />
+                    </svg>
+                  </div>
+                  <dt className="mt-2.5 text-[13px] font-semibold leading-snug text-blue-100">{label}</dt>
+                  {sub && <p className="text-xs text-blue-200/90">{sub}</p>}
+                  <span aria-hidden className="mt-3 flex items-end gap-1">
+                    {[0.35, 0.55, 0.45, 0.75, 1].map((h, j) => (
+                      <span key={j} className="stat-spark w-1.5 rounded-full bg-cyan-300/80 transition-all duration-300 group-hover:bg-cyan-200"
+                        style={{ height: `${6 + h * 14 * frac}px`, transitionDelay: `${350 + i * 110 + j * 70}ms` }} />
+                    ))}
+                  </span>
+                </div>
+              )
+            })}
           </dl>
         </section>
       </Reveal>
@@ -579,7 +633,7 @@ export function ExamsPage({ ctx }: { ctx: Ctx }) {
       <SectionTitle kicker="Exam catalog" title="Exams, prices & preparation"
         text="Search the catalog, filter by modality, and check preparation before you book." />
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <input className={`${inputCls} max-w-xs`} value={q} onChange={(e) => setQ(e.target.value)}
+        <input className={`${inputCls} w-full sm:max-w-xs`} value={q} onChange={(e) => setQ(e.target.value)}
           placeholder="Search exam, body part…" aria-label="Search exams" />
         <div className="flex flex-wrap gap-2">
           {['All', ...MODALITIES].map((m) => (
@@ -590,9 +644,9 @@ export function ExamsPage({ ctx }: { ctx: Ctx }) {
             </button>
           ))}
         </div>
-        <label className="ml-auto flex items-center gap-2 text-sm text-slate-600">
+        <label className="flex flex-wrap items-center gap-2 text-sm text-slate-600 sm:ml-auto">
           Sort
-          <select className={`${inputCls} w-auto`} value={sort} onChange={(e) => setSort(e.target.value)}>
+          <select className={`${inputCls} w-auto max-w-full`} value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="name">Name (A–Z)</option>
             <option value="price-asc">Price (low → high)</option>
             <option value="price-desc">Price (high → low)</option>
@@ -624,7 +678,7 @@ export function DoctorsPage({ ctx }: { ctx: Ctx }) {
     <div>
       <SectionTitle kicker="Radiologists" title="Our doctors & their working hours"
         text="Bookings are only accepted inside these hours — the system checks every appointment against this schedule." />
-      <input className={`${inputCls} mb-5 max-w-sm`} value={q} onChange={(e) => setQ(e.target.value)}
+      <input className={`${inputCls} mb-5 w-full sm:max-w-sm`} value={q} onChange={(e) => setQ(e.target.value)}
         placeholder="Search by name or specialization…" aria-label="Search doctors" />
       {doctors.length === 0 ? (
         <Empty title="No doctor matches your search"
@@ -640,9 +694,9 @@ export function DoctorsPage({ ctx }: { ctx: Ctx }) {
             return (
               <Card key={doc.doctor_id} className="flex h-full flex-col">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <Avatar name={doc.full_name} className="h-12 w-12 text-sm" />
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="text-lg font-bold text-[#0f2a5c]">{doc.full_name}</h3>
                       <p className="text-[13px] font-medium text-teal-700">{doc.specialization}</p>
                     </div>
@@ -693,7 +747,7 @@ export function ContactPage({ ctx }: { ctx: Ctx }) {
           {info.map(([label, value, sub]) => (
             <Card key={label}>
               <p className="text-[11px] font-bold uppercase tracking-[.16em] text-teal-700">{label}</p>
-              <p className="mt-1 font-bold text-[#0f2a5c]">{value}</p>
+              <p className="mt-1 break-words font-bold text-[#0f2a5c]">{value}</p>
               <p className="mt-0.5 text-sm text-slate-500">{sub}</p>
             </Card>
           ))}

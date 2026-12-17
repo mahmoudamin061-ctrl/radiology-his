@@ -252,9 +252,9 @@ export function CirclesViz({ title, subtitle, items }: {
   return (
     <Card title={title} subtitle={subtitle}>
       <div className="flex items-center justify-center px-1 py-4">
-        {a && circle(a, 'z-0 h-[104px] w-[104px] bg-[#dbeafe] text-[#1e40af] min-[1500px]:h-[124px] min-[1500px]:w-[124px]', 0)}
-        {b && circle(b, 'z-10 -mx-3 h-[136px] w-[136px] bg-gradient-to-br from-[#2563eb] via-[#3b82f6] to-[#06b6d4] text-white shadow-glow ring-8 ring-white min-[1500px]:-mx-4 min-[1500px]:h-[156px] min-[1500px]:w-[156px]', 120)}
-        {c && circle(c, 'z-0 h-[104px] w-[104px] bg-[#ccfbf1] text-[#115e59] min-[1500px]:h-[124px] min-[1500px]:w-[124px]', 240)}
+        {a && circle(a, 'z-0 h-[84px] w-[84px] bg-[#dbeafe] text-[#1e40af] min-[480px]:h-[104px] min-[480px]:w-[104px] min-[1500px]:h-[124px] min-[1500px]:w-[124px]', 0)}
+        {b && circle(b, 'z-10 -mx-2.5 h-[112px] w-[112px] bg-gradient-to-br from-[#2563eb] via-[#3b82f6] to-[#06b6d4] text-white shadow-glow ring-8 ring-white min-[480px]:-mx-3 min-[480px]:h-[136px] min-[480px]:w-[136px] min-[1500px]:-mx-4 min-[1500px]:h-[156px] min-[1500px]:w-[156px]', 120)}
+        {c && circle(c, 'z-0 h-[84px] w-[84px] bg-[#ccfbf1] text-[#115e59] min-[480px]:h-[104px] min-[480px]:w-[104px] min-[1500px]:h-[124px] min-[1500px]:w-[124px]', 240)}
       </div>
     </Card>
   )
