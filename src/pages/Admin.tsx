@@ -56,9 +56,9 @@ function BarChart({ data, format = (v: number) => String(v) }: {
 }) {
   const max = Math.max(1, ...data.map(([, v]) => v))
   const gradients = [
-    'from-[#2563eb] to-[#38bdf8]', 'from-[#06b6d4] to-[#2dd4bf]',
-    'from-[#6366f1] to-[#38bdf8]', 'from-[#0ea5e9] to-[#818cf8]',
-    'from-[#0891b2] to-[#34d399]', 'from-[#3b82f6] to-[#06b6d4]',
+    'from-[#2563eb] to-[#38bdf8] glow-blue', 'from-[#06b6d4] to-[#2dd4bf] glow-teal',
+    'from-[#6366f1] to-[#38bdf8] glow-purple', 'from-[#0ea5e9] to-[#818cf8] glow-sky',
+    'from-[#0891b2] to-[#34d399] glow-green', 'from-[#3b82f6] to-[#06b6d4] glow-cyan',
   ]
   if (!data.length) return <p className="text-sm text-slate-500">No data yet.</p>
   return (
@@ -69,7 +69,7 @@ function BarChart({ data, format = (v: number) => String(v) }: {
             {label}: {format(value)}
           </span>
           <span className="text-xs font-bold tabular-nums text-[#0f2a5c] transition-transform duration-200 group-hover:-translate-y-0.5">{format(value)}</span>
-          <div className={`w-full max-w-12 origin-bottom animate-grow-bar rounded-t-xl bg-gradient-to-t shadow-sm transition-all duration-300 group-hover:brightness-110 ${gradients[i % gradients.length]}`}
+          <div className={`bar-glow w-full max-w-12 origin-bottom animate-grow-bar rounded-t-xl bg-gradient-to-t transition-all duration-300 group-hover:brightness-110 ${gradients[i % gradients.length]}`}
             style={{ height: `${Math.max(8, Math.round((value / max) * 118))}px`, animationDelay: `${i * 80}ms` }}
             title={`${label}: ${format(value)}`} />
           <span className="w-full break-words text-center text-[11px] font-medium capitalize leading-tight text-slate-500" title={label}>
@@ -97,8 +97,8 @@ function HBarChart({ data }: { data: [string, number][]; color?: string }) {
               <span className="ml-2 text-xs text-slate-400">{Math.round((value / max) * 100)}%</span>
             </span>
           </div>
-          <div className="h-3 w-full overflow-hidden rounded-full bg-[#e3ecfa]">
-            <div className="h-full origin-left animate-grow-x rounded-full bg-gradient-to-r from-[#2563eb] to-[#06b6d4] transition-all duration-300 group-hover:brightness-110"
+          <div className="h-3 w-full rounded-full bg-[#e3ecfa]">
+            <div className="bar-glow glow-blue h-full origin-left animate-grow-x rounded-full bg-gradient-to-r from-[#2563eb] to-[#06b6d4] transition-all duration-300 group-hover:brightness-110"
               style={{ width: `${Math.max(value ? 4 : 0, Math.round((value / max) * 100))}%`, animationDelay: `${i * 80}ms` }} />
           </div>
         </div>
@@ -139,7 +139,7 @@ function AiPriorityChart({ counts }: { counts: Record<string, number> }) {
                 strokeDasharray={`${on ? Math.max(0, len - 3) : 0} ${C}`}
                 strokeDashoffset={-offset}
                 className="cursor-pointer transition-all duration-700"
-                style={{ opacity: hover && hover !== label ? 0.3 : 1 }}
+                style={{ opacity: hover && hover !== label ? 0.3 : 1, filter: `drop-shadow(0 2px 3px ${stroke}59)` }}
                 onMouseEnter={() => setHover(label)} onMouseLeave={() => setHover(null)}>
                 <title>{`${label}: ${value} (${Math.round((value / denom) * 100)}%)`}</title>
               </circle>
@@ -159,7 +159,7 @@ function AiPriorityChart({ counts }: { counts: Record<string, number> }) {
         {rows.map(([label, stroke]) => (
           <li key={label} onMouseEnter={() => setHover(label)} onMouseLeave={() => setHover(null)}
             className={`flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-1.5 transition-all duration-200 ${hover === label ? 'bg-[#eff6ff] shadow-sm' : ''}`}>
-            <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: stroke }} />
+            <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: stroke, boxShadow: `0 2px 5px -2px ${stroke}99` }} />
             <span className="capitalize text-slate-600">{label}</span>
             <span className="ml-auto font-bold tabular-nums text-[#0f2a5c]">{counts[label] ?? 0}</span>
             <span className="w-10 text-right text-xs tabular-nums text-slate-400">
@@ -207,7 +207,7 @@ function TrendChart({ trend }: { trend: { date: string; count: number }[] }) {
           stroke="#e3ecfa" strokeDasharray="3 5" />
       ))}
       <path className="chart-area" d={area} fill="url(#trend-area)" />
-      <path className="chart-line" d={line} pathLength={1} fill="none" stroke="url(#trend-line)"
+      <path className="chart-line line-glow glow-blue" d={line} pathLength={1} fill="none" stroke="url(#trend-line)"
         strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
       {trend.map((p, i) => (
         <g key={p.date} className="chart-dot" style={{ animationDelay: `${500 + i * 70}ms` }}
@@ -238,7 +238,7 @@ function TrendChart({ trend }: { trend: { date: string; count: number }[] }) {
  *  blue shades narrowing stage by stage, widths animate in. */
 function PipelineFunnel({ stages }: { stages: [string, number][] }) {
   const max = Math.max(1, ...stages.map(([, v]) => v))
-  const shades = ['from-[#1d4ed8] to-[#2563eb]', 'from-[#2563eb] to-[#0ea5e9]', 'from-[#06b6d4] to-[#2dd4bf]']
+  const shades = ['from-[#1d4ed8] to-[#2563eb] glow-blue', 'from-[#2563eb] to-[#0ea5e9] glow-sky', 'from-[#06b6d4] to-[#2dd4bf] glow-teal']
   return (
     <div className="space-y-4 py-1">
       {stages.map(([label, value], i) => (
@@ -252,8 +252,8 @@ function PipelineFunnel({ stages }: { stages: [string, number][] }) {
               {Math.round((value / max) * 100)}%
             </span>
           </div>
-          <div className="h-9 w-full overflow-hidden rounded-2xl bg-[#eef4ff]">
-            <div className={`h-full origin-left animate-grow-x rounded-2xl bg-gradient-to-r transition-all duration-300 group-hover:brightness-110 ${shades[i % shades.length]}`}
+          <div className="h-9 w-full rounded-2xl bg-[#eef4ff]">
+            <div className={`bar-glow h-full origin-left animate-grow-x rounded-2xl bg-gradient-to-r transition-all duration-300 group-hover:brightness-110 ${shades[i % shades.length]}`}
               style={{ width: `${Math.max(value ? 10 : 0, Math.round((value / max) * 100))}%`, animationDelay: `${i * 140}ms` }} />
           </div>
         </div>
@@ -1270,9 +1270,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             {[['all', 'All'], ['unread', 'Unread'], ['read', 'Read'], ['resolved', 'Resolved']]
               .map(([value, label]) => (
                 <button key={value} onClick={() => setInboxFilter(value)}
-                  className={inboxFilter === value
-                    ? 'rounded-full bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white'
-                    : 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:border-teal-500'}>
+                  className={`chip-btn rounded-full px-3.5 py-1.5 text-sm ${inboxFilter === value ? 'chip-btn-active' : ''}`}>
                   {label}
                   {value === 'unread' && stats.unreadContacts > 0 && ` (${stats.unreadContacts})`}
                 </button>
@@ -1334,10 +1332,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {TABLES.map(table => (
                 <button key={table} onClick={() => setPreviewTable(table)}
-                  className={`rounded-2xl border p-3 text-left ${
-                    previewTable === table
-                      ? 'border-teal-500 bg-teal-50'
-                      : 'border-slate-200 bg-white hover:border-teal-400'}`}>
+                  className={`select-card rounded-2xl border p-3 text-left transition-all duration-200 ${previewTable === table ? 'is-selected' : ''}`}>
                   <span className="flex items-center justify-between gap-2">
                     <span className="text-sm font-semibold text-[#0f2a5c]">{table}</span>
                     <Badge tone="navy">{db[table].length} rows</Badge>

@@ -49,26 +49,23 @@ export const tabSlug = (label: string) =>
 export const inputCls =
   'min-h-[44px] w-full rounded-xl border border-[#d7e3f5] bg-white px-3.5 py-2.5 text-sm text-slate-900 ' +
   'transition-all duration-200 placeholder:text-slate-400 hover:border-[#a9c3ea] focus:border-[#2563eb] focus:ring-4 focus:ring-[#2563eb]/15 disabled:bg-slate-50'
-/* Primary: blue -> cyan gradient pill, shine sweep + lift on hover. */
-export const btnCls =
-  'btn-shine group/btn inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#2563eb] to-[#06b6d4] px-5 py-2.5 text-sm ' +
-  'font-semibold text-white shadow-glow transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50'
-export const btnGhost =
-  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[#c7dbfa] bg-white px-5 py-2.5 ' +
-  'text-sm font-semibold text-[#1d4ed8] shadow-[0_0_0_1px_rgba(37,99,235,.08),0_4px_12px_-7px_rgba(37,99,235,.35)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#2563eb] hover:bg-[#eff6ff] hover:shadow-[0_6px_16px_-8px_rgba(37,99,235,.45),0_0_10px_-4px_rgba(56,189,248,.35)] active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50'
-export const btnDanger =
-  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#e11d48] to-[#f43f5e] px-5 py-2.5 text-sm ' +
-  'font-semibold text-white shadow-[0_6px_16px_-8px_rgba(225,29,72,.5),0_0_10px_-4px_rgba(244,63,94,.38)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_-8px_rgba(225,29,72,.6),0_0_12px_-4px_rgba(244,63,94,.45)] active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50'
+/* Unified button system (colours/borders/shadows in index.css .btn-*):
+   primary = blue-cyan gradient + small blue shadow; ghost = neutral 1px
+   border + blue text + neutral shadow; danger = red fill + red shadow.
+   Row variants share the same language at compact size. */
+const btnBase =
+  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold ' +
+  'transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed'
+export const btnCls = 'btn-shine btn-primary group/btn ' + btnBase
+export const btnGhost = 'btn-ghost ' + btnBase
+export const btnDanger = 'btn-danger ' + btnBase
 /* Compact uniform row/table actions: same height/padding/font/radius. */
 const btnRowBase =
   'inline-flex h-8 min-h-[32px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] ' +
   'font-semibold transition-all duration-300 hover:-translate-y-px active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50'
-export const btnRow =
-  btnRowBase + ' bg-gradient-to-r from-[#2563eb] to-[#06b6d4] text-white shadow-glow'
-export const btnRowGhost =
-  btnRowBase + ' border border-[#c7dbfa] bg-white text-[#1d4ed8] shadow-[0_3px_10px_-6px_rgba(37,99,235,.35)] hover:border-[#2563eb] hover:bg-[#eff6ff]'
-export const btnRowDanger =
-  btnRowBase + ' bg-gradient-to-r from-[#e11d48] to-[#f43f5e] text-white shadow-[0_5px_14px_-7px_rgba(225,29,72,.5),0_0_8px_-3px_rgba(244,63,94,.38)]'
+export const btnRow = btnRowBase + ' btn-primary'
+export const btnRowGhost = btnRowBase + ' btn-ghost'
+export const btnRowDanger = btnRowBase + ' btn-danger'
 
 // ---------------------------------------------------------------------------
 // Formatting / lookup helpers
@@ -244,7 +241,7 @@ export function StatCard({ label, value, sub }: { label: string; value: ReactNod
   const gradient = hashOf(label) % 4 === 0
   if (gradient) {
     return (
-      <div className="group relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-[#2563eb] via-[#1d6fe0] to-[#06b6d4] p-4 text-white sm:p-5 shadow-glow transition-all duration-300 hover:-translate-y-1 hover:shadow-lift">
+      <div className="group relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-[#2563eb] via-[#1d6fe0] to-[#06b6d4] p-4 text-white sm:p-5 glow-c glow-blue glow-hover transition-all duration-300 hover:-translate-y-1">
         <span aria-hidden className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/15 transition-transform duration-500 group-hover:scale-125" />
         <span aria-hidden className="absolute -bottom-14 right-10 h-28 w-28 rounded-full bg-white/10" />
         <div className="relative flex items-start justify-between gap-3">
@@ -306,9 +303,9 @@ export function WelcomeBanner({ title, text, action }: {
 export function ProgressBar({ value, max, className = '' }: { value: number; max: number; className?: string }) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0
   return (
-    <div className={`h-2.5 overflow-hidden rounded-full bg-[#e3ecfa] ${className}`} role="progressbar"
+    <div className={`h-2.5 rounded-full bg-[#e3ecfa] ${className}`} role="progressbar"
       aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}>
-      <div className="h-full origin-left animate-grow-x rounded-full bg-gradient-to-r from-[#2563eb] to-[#06b6d4]"
+      <div className="bar-glow glow-blue h-full origin-left animate-grow-x rounded-full bg-gradient-to-r from-[#2563eb] to-[#06b6d4]"
         style={{ width: `${pct}%` }} />
     </div>
   )
@@ -336,7 +333,7 @@ export function ProgressRing({ value, max, label }: { value: number; max: number
             </linearGradient>
           </defs>
           <circle cx="42" cy="42" r={R} fill="none" stroke="#e3ecfa" strokeWidth="9" />
-          <circle cx="42" cy="42" r={R} fill="none" stroke="url(#ring-grad)" strokeWidth="9"
+          <circle cx="42" cy="42" r={R} fill="none" stroke="url(#ring-grad)" strokeWidth="9" className="line-glow glow-blue"
             strokeLinecap="round" strokeDasharray={C}
             strokeDashoffset={on ? C * (1 - pct) : C}
             style={{ transition: 'stroke-dashoffset 1.1s cubic-bezier(.22,1,.36,1)' }} />
@@ -452,7 +449,7 @@ export function Table({ head, rows, compact = false }: { head: ReactNode[]; rows
     </div>
     {rows.length > CAP && (
       <button type="button" onClick={() => setExpanded(e => !e)}
-        className="mt-3 inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#c7dbfa] bg-white px-4 py-2 text-sm font-semibold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#eff6ff] hover:shadow-card active:scale-[.97]">
+        className="btn-ghost mt-3 inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all duration-300 hover:-translate-y-0.5 active:scale-[.97]">
         {expanded ? 'Show less' : `View all ${rows.length} rows`}
         <span aria-hidden className={`transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`}>▾</span>
       </button>

@@ -655,8 +655,8 @@ export function Home({ ctx }: { ctx: Ctx }) {
                         <span className="text-sm font-extrabold tabular-nums text-[#0f2a5c]">
                           <AnimatedNumber value={m.count} />
                         </span>
-                        <span className="relative flex w-full max-w-[54px] flex-1 items-end overflow-hidden rounded-t-[20px] bg-[#eef4ff] transition-shadow duration-300 group-hover:shadow-glow">
-                          <span className="mini-bar relative block w-full overflow-hidden rounded-t-[20px] bg-gradient-to-t from-[#1d4ed8] via-[#2563eb] to-[#38bdf8]"
+                        <span className="relative flex w-full max-w-[54px] flex-1 items-end rounded-t-[20px] bg-[#eef4ff]">
+                          <span className="mini-bar bar-glow glow-blue relative block w-full overflow-hidden rounded-t-[20px] bg-gradient-to-t from-[#1d4ed8] via-[#2563eb] to-[#38bdf8]"
                             style={{ height: `${Math.max(10, (m.count / maxCount) * 100)}%`, transitionDelay: `${k * 140}ms` }}>
                             <span aria-hidden className="bar-shine absolute inset-0" style={{ animationDelay: `${600 + k * 220}ms` }} />
                             <span aria-hidden className="bar-cap absolute left-1/2 top-1.5 h-2 w-2 -translate-x-1/2 rounded-full bg-white/90" />
@@ -669,11 +669,11 @@ export function Home({ ctx }: { ctx: Ctx }) {
                 </div>
                 {/* share strip fills the column and mirrors the bars */}
                 <div className="mt-5">
-                  <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#eef4ff]" role="img"
+                  <div className="bar-glow glow-blue flex h-3 w-full overflow-hidden rounded-full bg-[#eef4ff]" role="img"
                     aria-label={`Catalog share: ${modalityCounts.map((m) => `${m.name} ${Math.round((m.count / totalExams) * 100)}%`).join(', ')}`}>
                     {modalityCounts.map((m, k) => (
                       <span key={m.name} aria-hidden
-                        className={`share-seg h-full ${['bg-[#1d4ed8]', 'bg-[#2563eb]', 'bg-[#0ea5e9]', 'bg-[#38bdf8]'][k % 4]}`}
+                        className={`share-seg h-full ${['bg-[#1d4ed8] glow-blue', 'bg-[#2563eb] glow-blue', 'bg-[#0ea5e9] glow-sky', 'bg-[#38bdf8] glow-sky'][k % 4]}`}
                         style={{ width: `${(m.count / totalExams) * 100}%`, transitionDelay: `${300 + k * 140}ms` }} />
                     ))}
                   </div>
@@ -775,7 +775,7 @@ export function Home({ ctx }: { ctx: Ctx }) {
               <Reveal key={t} variant="zoom" delay={i * 150}>
                 <li className="group flex h-full flex-col items-center px-2 text-center">
                   <span aria-hidden
-                    className="animate-float flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-full border-[5px] border-white bg-gradient-to-br from-[#2563eb] to-[#06b6d4] text-[26px] font-extrabold text-white shadow-lift transition-transform duration-300 group-hover:scale-110"
+                    className="animate-float glow-c glow-blue flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-full border-[5px] border-white bg-gradient-to-br from-[#2563eb] to-[#06b6d4] text-[26px] font-extrabold text-white transition-transform duration-300 group-hover:scale-110"
                     style={{ animationDelay: `${i * 700}ms` }}>
                     {t.charAt(0)}
                   </span>
@@ -794,7 +794,7 @@ export function Home({ ctx }: { ctx: Ctx }) {
           <SectionTitle title="Featured exams"
             text="Prices, durations and preparation for each exam." />
         </Reveal>
-        <div className="grid gap-5 md:grid-cols-3 [&>div>section]:h-full [&>div>section]:transition-all [&>div>section]:duration-300 [&>div>section:hover]:-translate-y-1 [&>div>section:hover]:shadow-lift">
+        <div className="card-grid-hover grid gap-5 md:grid-cols-3 [&>div>section]:h-full">
           {featured.map((x: any, i: number) => (
             <Reveal key={x.exam_id} delay={i * 110} className="h-full">
               <ExamCard ctx={ctx} exam={x} />
@@ -895,8 +895,7 @@ export function ExamsPage({ ctx }: { ctx: Ctx }) {
           {['All', ...MODALITIES].map((m) => (
             <button key={m} type="button" onClick={() => setModality([m])}
               aria-pressed={modality.includes(m)}
-              className={`min-h-[40px] rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all duration-300 active:scale-[.95] ${
-                modality.includes(m) ? 'bg-gradient-to-r from-[#2563eb] to-[#06b6d4] text-white shadow-glow' : 'border border-[#c7dbfa] bg-white text-slate-600 shadow-sm hover:-translate-y-px hover:border-[#2563eb] hover:text-[#1d4ed8]'}`}>
+              className={`chip-btn min-h-[40px] rounded-full px-4 py-1.5 text-[13px] ${modality.includes(m) ? 'chip-btn-active' : ''}`}>
               {m}
             </button>
           ))}
@@ -915,7 +914,7 @@ export function ExamsPage({ ctx }: { ctx: Ctx }) {
           text="Try a different search word or modality."
           action={<button type="button" className={btnCls} onClick={clear}>Clear filters</button>} />
       ) : (
-        <div className="stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3 [&>section]:transition-all [&>section]:duration-300 [&>section:hover]:-translate-y-1 [&>section:hover]:shadow-lift">
+        <div className="card-grid-hover stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {exams.map((x: any) => <ExamCard key={x.exam_id} ctx={ctx} exam={x} />)}
         </div>
       )}

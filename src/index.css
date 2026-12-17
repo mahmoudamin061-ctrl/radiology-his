@@ -883,3 +883,215 @@ button.shadow-glow:hover, a.shadow-glow:hover {
 .toast-fill .toast-icon { background: rgba(255, 255, 255, .22); color: #ffffff; }
 .toast-fill .toast-close { color: rgba(255, 255, 255, .8); }
 .toast-fill .toast-close:hover { background: rgba(255, 255, 255, .22); color: #ffffff; }
+
+/* ---------- Shadow + button consistency system ----------
+   One rule everywhere, both modes: a shadow takes the colour of the
+   object casting it and stays small/proportionate. Neutral (white/gray)
+   surfaces get a soft slate shadow in light mode and a deep neutral
+   shadow in dark mode — never a blue halo. Coloured objects (gradient
+   buttons/cards, chips, badges, circles, chart lines) get a small
+   shadow in their own hue via --glow. */
+
+/* neutral card hover lift (exam/doctor/shortcut/stat/chart cards) */
+.card-grid-hover > section,
+.card-grid-hover > div > section {
+  transition: transform .3s cubic-bezier(.22,1,.36,1), box-shadow .3s ease;
+}
+.card-grid-hover > section:hover,
+.card-grid-hover > div > section:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 2px 6px rgba(15,23,42,.06), 0 14px 28px -20px rgba(15,23,42,.24);
+}
+.dark .card-grid-hover > section:hover,
+.dark .card-grid-hover > div > section:hover {
+  box-shadow: 0 2px 6px rgba(0,0,0,.35), 0 16px 30px -22px rgba(0,0,0,.65);
+}
+/* dark hover variants must not fall back to the light (blue-tinted) lift */
+.dark .hover\:shadow-lift:hover,
+.dark .group:hover .group-hover\:shadow-lift {
+  box-shadow: 0 2px 6px rgba(0,0,0,.35), 0 16px 30px -22px rgba(0,0,0,.65);
+}
+.dark .hover\:shadow-card:hover,
+.dark .group:hover .group-hover\:shadow-card {
+  box-shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 26px -20px rgba(0,0,0,.55);
+}
+.dark .hover\:shadow-sm:hover { box-shadow: 0 1px 2px rgba(0,0,0,.45); }
+
+/* coloured-object glow, restrained (overrides earlier larger values) */
+.glow-c {
+  box-shadow: 0 4px 12px -6px rgb(var(--glow) / .38), 0 0 8px -4px rgb(var(--glow) / .28);
+}
+button.glow-c:hover, a.glow-c:hover, .glow-hover:hover {
+  box-shadow: 0 6px 16px -7px rgb(var(--glow) / .46), 0 0 10px -4px rgb(var(--glow) / .34);
+}
+.dark .glow-c {
+  box-shadow: 0 4px 12px -6px rgb(var(--glow) / .42), 0 0 8px -4px rgb(var(--glow) / .30);
+}
+.dark button.glow-c:hover, .dark a.glow-c:hover, .dark .glow-hover:hover {
+  box-shadow: 0 6px 16px -7px rgb(var(--glow) / .52), 0 0 10px -4px rgb(var(--glow) / .38);
+}
+button.shadow-glow:hover, a.shadow-glow:hover {
+  box-shadow: 0 6px 16px -7px rgba(37,99,235,.46), 0 0 10px -4px rgba(56,189,248,.34);
+}
+.dark .shadow-glow {
+  box-shadow: 0 4px 12px -6px rgba(37,99,235,.42), 0 0 8px -4px rgba(56,189,248,.30);
+}
+.dark button.shadow-glow:hover, .dark a.shadow-glow:hover {
+  box-shadow: 0 6px 16px -7px rgba(37,99,235,.52), 0 0 10px -4px rgba(56,189,248,.38);
+}
+/* modality chips sit on a frosted card: neutral shadow, blue text */
+.mod-chip { box-shadow: inset 0 0 0 1px #c7dbfa, 0 3px 8px -6px rgba(15,23,42,.25); }
+
+/* statistics lines/bars: very subtle shadow in the line's own colour */
+.bar-glow { box-shadow: 0 3px 8px -4px rgb(var(--glow, 37 99 235) / .45); }
+.line-glow { filter: drop-shadow(0 2px 3px rgb(var(--glow, 37 99 235) / .38)); }
+.share-seg { box-shadow: inset 0 -3px 5px rgb(var(--glow, 37 99 235) / .35); }
+.stat-arc { filter: drop-shadow(0 1px 2px rgba(125,211,252,.55)); }
+.stat-spark { box-shadow: 0 2px 5px -2px rgba(103,232,249,.55); }
+.mod-progress { box-shadow: 0 2px 6px -3px rgba(37,99,235,.5); }
+
+/* ---------- Unified buttons ----------
+   primary: blue-cyan gradient, transparent 1px border, small blue shadow
+   ghost:   card bg, 1px neutral border, blue text, neutral shadow;
+            hover tints border+bg blue the same way everywhere
+   danger:  red gradient, transparent border, small red shadow
+   row variants (ui.tsx) reuse these at compact size. */
+.btn-primary {
+  background: linear-gradient(90deg, #2563eb, #06b6d4);
+  color: #ffffff;
+  border: 1px solid transparent;
+  box-shadow: 0 4px 12px -6px rgba(37,99,235,.42), 0 0 8px -4px rgba(56,189,248,.30);
+}
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 0 6px 16px -7px rgba(37,99,235,.5), 0 0 10px -4px rgba(56,189,248,.36);
+}
+.btn-ghost {
+  background: #ffffff;
+  color: #1d4ed8;
+  border: 1px solid #c7dbfa;
+  box-shadow: 0 2px 8px -6px rgba(15,23,42,.22);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+  box-shadow: 0 4px 12px -8px rgba(15,23,42,.28);
+}
+.dark .btn-ghost {
+  background: #20242e;
+  color: #8ab4f8;
+  border-color: #3d4659;
+  box-shadow: 0 2px 8px -6px rgba(0,0,0,.5);
+}
+.dark .btn-ghost:hover:not(:disabled) {
+  background: #262b36;
+  border-color: #5b7fb8;
+  color: #aecbf5;
+  box-shadow: 0 4px 12px -8px rgba(0,0,0,.6);
+}
+.btn-danger {
+  background: linear-gradient(90deg, #e11d48, #f43f5e);
+  color: #ffffff;
+  border: 1px solid transparent;
+  box-shadow: 0 4px 12px -6px rgba(225,29,72,.45), 0 0 8px -4px rgba(244,63,94,.32);
+}
+.btn-danger:hover:not(:disabled) {
+  box-shadow: 0 6px 16px -7px rgba(225,29,72,.54), 0 0 10px -4px rgba(244,63,94,.4);
+}
+.btn-primary:disabled, .btn-ghost:disabled, .btn-danger:disabled {
+  opacity: .5;
+  box-shadow: none;
+  transform: none;
+}
+/* navy pill (rail actions): navy object, neutral shadow, blue on hover */
+.btn-navy {
+  background: #0f2a5c;
+  color: #ffffff;
+  border: 1px solid transparent;
+  box-shadow: 0 3px 10px -6px rgba(15,23,42,.4);
+}
+.btn-navy:hover { background: #2563eb; box-shadow: 0 4px 12px -6px rgba(37,99,235,.45); }
+.dark .btn-navy { background: #2b303c; border-color: #3d4659; }
+.dark .btn-navy:hover { background: #2563eb; border-color: transparent; }
+/* icon buttons (theme toggle, burger): same ghost language */
+.btn-icon {
+  background: rgba(255,255,255,.8);
+  color: #1d4ed8;
+  border: 1px solid #c7dbfa;
+  box-shadow: 0 2px 8px -6px rgba(15,23,42,.22);
+}
+.btn-icon:hover { background: #eff6ff; border-color: #93c5fd; }
+.dark .btn-icon {
+  background: rgba(32,36,46,.85);
+  color: #8ab4f8;
+  border-color: #3d4659;
+  box-shadow: 0 2px 8px -6px rgba(0,0,0,.5);
+}
+.dark .btn-icon:hover { background: #262b36; border-color: #5b7fb8; }
+
+/* filter/suggestion/slot chips: one pill language everywhere */
+.chip-btn {
+  background: #ffffff;
+  color: #47648c;
+  border: 1px solid #c7dbfa;
+  font-weight: 600;
+  box-shadow: 0 2px 8px -6px rgba(15,23,42,.2);
+  transition: all .25s cubic-bezier(.22,1,.36,1);
+}
+.chip-btn:hover:not(:disabled) {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+  transform: translateY(-1px);
+}
+.chip-btn:active:not(:disabled) { transform: scale(.96); }
+.chip-btn-active {
+  background: linear-gradient(90deg, #2563eb, #06b6d4);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 12px -6px rgba(37,99,235,.42), 0 0 8px -4px rgba(56,189,248,.3);
+}
+.chip-btn-active:hover:not(:disabled) {
+  background: linear-gradient(90deg, #2563eb, #06b6d4);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 6px 16px -7px rgba(37,99,235,.5), 0 0 10px -4px rgba(56,189,248,.36);
+}
+.dark .chip-btn {
+  background: #20242e;
+  color: #a7adb9;
+  border-color: #3d4659;
+  box-shadow: 0 2px 8px -6px rgba(0,0,0,.5);
+}
+.dark .chip-btn:hover:not(:disabled) {
+  background: #262b36;
+  border-color: #5b7fb8;
+  color: #aecbf5;
+}
+.dark .chip-btn-active {
+  background: linear-gradient(90deg, #2563eb, #06b6d4);
+  color: #ffffff;
+  border-color: transparent;
+}
+.dark .chip-btn-active:hover:not(:disabled) { color: #ffffff; }
+
+/* selectable cards (patient lookup, database tables): neutral at rest,
+   blue border/tint + small blue shadow only when selected */
+.select-card {
+  background: #ffffff;
+  border-color: #d7e3f5;
+  box-shadow: 0 1px 2px rgba(15,23,42,.04);
+}
+.select-card:hover { border-color: #a9c3ea; box-shadow: 0 4px 12px -10px rgba(15,23,42,.25); }
+.select-card.is-selected {
+  background: #eff6ff;
+  border-color: #2563eb;
+  box-shadow: 0 4px 12px -8px rgba(37,99,235,.4);
+}
+.dark .select-card { background: #20242e; border-color: #2e3442; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.dark .select-card:hover { border-color: #5b6a84; box-shadow: 0 4px 12px -10px rgba(0,0,0,.6); }
+.dark .select-card.is-selected {
+  background: #262b36;
+  border-color: #5b7fb8;
+  box-shadow: 0 4px 12px -8px rgba(37,99,235,.45);
+}

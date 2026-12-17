@@ -140,7 +140,7 @@ export function NotificationBell({ items, tables, channelKey, reload, onNavigate
           <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" /><path d="M13.7 20a2 2 0 0 1-3.4 0" />
         </svg>
         {unread > 0 && (
-          <span key={pulse} className="animate-bell-pulse absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[11px] font-extrabold text-white shadow">
+          <span key={pulse} className="animate-bell-pulse absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[11px] font-extrabold text-white glow-c glow-rose">
             {unread > 99 ? '99+' : unread}
           </span>
         )}
@@ -320,7 +320,7 @@ export function HealthCard({ title, pct, label, series, onClick }: {
       <svg viewBox={`0 0 ${W} ${H}`} className="relative mt-3 w-full" role="img" aria-label={`${title}: ${Math.round(pct)}%`}>
         <path d={area} fill="rgba(255,255,255,.18)" className="chart-area" />
         <path d={line} fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
-          pathLength={1} className="chart-line" />
+          pathLength={1} className="chart-line" style={{ filter: 'drop-shadow(0 2px 3px rgba(255,255,255,.35))' }} />
         {coords.map(([x, y], i) => (
           <circle key={i} cx={x} cy={y} r={i === coords.length - 1 ? 4.5 : 3} fill="#fff"
             className="chart-dot" style={{ animationDelay: `${0.5 + i * 0.09}s` }}>
@@ -330,7 +330,7 @@ export function HealthCard({ title, pct, label, series, onClick }: {
       </svg>
     </>
   )
-  const cls = 'group relative block w-full overflow-hidden rounded-3xl bg-gradient-to-br from-[#1d4ed8] via-[#2563eb] to-[#06b6d4] p-6 text-left text-white shadow-glow transition-all duration-300 hover:-translate-y-1 hover:shadow-lift'
+  const cls = 'group relative block w-full overflow-hidden rounded-3xl bg-gradient-to-br from-[#1d4ed8] via-[#2563eb] to-[#06b6d4] p-6 text-left text-white glow-c glow-blue glow-hover transition-all duration-300 hover:-translate-y-1'
   return onClick
     ? <button type="button" onClick={onClick} className={cls}>{inner}</button>
     : <section className={cls}>{inner}</section>
@@ -349,7 +349,7 @@ export function ActivityRail({ title, subtitle, items, emptyText, actionLabel, o
     <Card title={title} subtitle={subtitle}
       action={actionLabel && onAction
         ? <button type="button" onClick={onAction}
-            className="rounded-full bg-[#0f2a5c] px-3.5 py-1.5 text-xs font-bold text-white transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#2563eb] active:scale-95">
+            className="btn-navy rounded-full px-3.5 py-1.5 text-xs font-bold transition-all duration-300 hover:-translate-y-0.5 active:scale-95">
             {actionLabel}
           </button>
         : undefined}>
@@ -402,7 +402,7 @@ export function UpcomingList({ title, subtitle, items, emptyText, actionLabel, o
     <Card title={title} subtitle={subtitle}
       action={actionLabel && onAction
         ? <button type="button" onClick={onAction}
-            className="rounded-full bg-[#0f2a5c] px-3.5 py-1.5 text-xs font-bold text-white transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#2563eb] active:scale-95">
+            className="btn-navy rounded-full px-3.5 py-1.5 text-xs font-bold transition-all duration-300 hover:-translate-y-0.5 active:scale-95">
             {actionLabel}
           </button>
         : undefined}>
@@ -478,7 +478,7 @@ export function Capped({ children, cap = 6 }: { children: ReactNode; cap?: numbe
       {expanded ? items : items.slice(0, cap)}
       <div className="col-span-full">
         <button type="button" onClick={() => setExpanded(e => !e)}
-          className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#c7dbfa] bg-white px-4 py-2 text-sm font-semibold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#eff6ff] hover:shadow-card active:scale-[.97]">
+          className="btn-ghost inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all duration-300 hover:-translate-y-0.5 active:scale-[.97]">
           {expanded ? 'Show less' : `View all ${items.length}`}
           <span aria-hidden className={`transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`}>▾</span>
         </button>

@@ -85,7 +85,7 @@ export default function App() {
     <button type="button" onClick={toggleDark}
       aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       aria-pressed={dark} title={dark ? 'Light mode' : 'Dark mode'}
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#c7dbfa] bg-white/80 text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-px hover:bg-[#eff6ff] active:scale-[.96]">
+      className="btn-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-all duration-300 hover:-translate-y-px active:scale-[.96]">
       {dark ? (
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden>
           <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
@@ -272,8 +272,8 @@ export default function App() {
       {/* ---------- Header ---------- */}
       <header className={`sticky top-0 z-40 border-b text-[#0f2a5c] backdrop-blur-xl backdrop-saturate-150 transition-all duration-500 print:hidden ${
           scrolled
-            ? 'border-[#c7dbfa]/80 bg-white/85 shadow-[0_12px_30px_-22px_rgba(15,42,92,.35)]'
-            : 'border-white/50 bg-white/65 shadow-[0_6px_20px_-18px_rgba(37,99,235,.28)]'}`}>
+            ? 'border-[#c7dbfa]/80 bg-white/85 shadow-[0_10px_24px_-20px_rgba(15,23,42,.30)]'
+            : 'border-white/50 bg-white/65 shadow-[0_6px_18px_-16px_rgba(15,23,42,.22)]'}`}>
         <div className="mx-auto max-w-[1600px]">
         <div className="flex items-center gap-4 px-4 py-3 sm:px-6 lg:px-8">
           <button onClick={() => go('home')} className="flex min-w-0 items-center gap-3 text-left" aria-label="RadFlow home">
@@ -298,13 +298,13 @@ export default function App() {
                     <span className="block text-[11px] font-semibold capitalize text-slate-500">{user.role}</span>
                   </span>
                 </span>
-                <button onClick={signOut} className="ml-2 min-h-[44px] shrink-0 whitespace-nowrap rounded-full border border-[#0f2a5c]/35 px-4 py-2 font-semibold text-slate-700 transition-all duration-300 hover:-translate-y-px hover:border-[#0f2a5c] hover:bg-[#eff6ff] active:scale-[.97]">Sign Out</button>
+                <button onClick={signOut} className="btn-ghost ml-2 min-h-[44px] shrink-0 whitespace-nowrap rounded-full px-4 py-2 font-semibold transition-all duration-300 hover:-translate-y-px active:scale-[.97]">Sign Out</button>
               </>
             )}
           </nav>
 
           <span className="ml-auto shrink-0 lg:hidden">{themeToggle}</span>
-          <button className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#c7dbfa] bg-white/80 text-[#1d4ed8] shadow-sm backdrop-blur transition active:scale-[.96] lg:hidden"
+          <button className="btn-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl backdrop-blur transition active:scale-[.96] lg:hidden"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}
             onClick={() => setMenuOpen(o => !o)}>
             <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
@@ -361,7 +361,7 @@ export default function App() {
       {/* ---------- Routed screens ---------- */}
       <main key={view} className={`fade-in mx-auto w-full max-w-[1600px] flex-1 px-4 sm:px-6 lg:px-8 ${authView ? 'py-0 lg:py-0' : 'py-8 lg:py-10'}`}>
         {loadError && (
-          <div className="mb-6 rounded-3xl border border-rose-200 bg-white px-4 py-3 text-sm font-semibold text-rose-900 shadow-card" role="alert">
+          <div className="glow-c glow-rose mb-6 rounded-3xl border border-rose-200 bg-white px-4 py-3 text-sm font-semibold text-rose-900" role="alert">
             {loadError}
           </div>
         )}

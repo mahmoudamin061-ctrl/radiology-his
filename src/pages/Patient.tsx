@@ -58,7 +58,7 @@ function AutoSlotPicker({ examId, date, value, onPick, excludeAppointmentId }: {
     <div className="flex flex-wrap gap-2">
       {slots.map(t => (
         <button key={t} type="button" onClick={() => onPick(t)}
-          className={`rounded-xl px-3.5 py-2 text-sm font-semibold transition ${value === t ? 'bg-teal-600 text-white shadow' : 'border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100'}`}>
+          className={`chip-btn rounded-xl px-3.5 py-2 text-sm ${value === t ? 'chip-btn-active' : ''}`}>
           {t}
         </button>))}
     </div>)
@@ -412,8 +412,8 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                             {ai.confidence != null && Number.isFinite(Number(ai.confidence)) && (
                               <>
                                 <span className="font-semibold">Confidence {Math.round(Number(ai.confidence) * 100)}%</span>
-                                <div className="h-2 min-w-[80px] flex-1 overflow-hidden rounded-full bg-slate-200">
-                                  <div className="h-full rounded-full bg-teal-500" style={{ width: `${Math.round(Number(ai.confidence) * 100)}%` }} />
+                                <div className="h-2 min-w-[80px] flex-1 rounded-full bg-slate-200">
+                                  <div className="bar-glow glow-sky h-full rounded-full bg-teal-500" style={{ width: `${Math.round(Number(ai.confidence) * 100)}%` }} />
                                 </div>
                               </>
                             )}

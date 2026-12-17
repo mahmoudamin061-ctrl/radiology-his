@@ -36,10 +36,12 @@ export default {
       },
       borderRadius: { '2xl': '1.125rem', '3xl': '1.5rem' },
       boxShadow: {
-        card: '0 1px 2px rgba(15,42,92,.04), 0 12px 26px -20px rgba(37,99,235,.20)',
-        lift: '0 4px 10px rgba(15,42,92,.05), 0 20px 36px -24px rgba(37,99,235,.30)',
-        glow: '0 6px 16px -8px rgba(37,99,235,.45), 0 0 10px -4px rgba(56,189,248,.35)',
-        neon: '0 5px 14px -7px rgba(37,99,235,.42), 0 0 8px -3px rgba(56,189,248,.32)',
+        /* neutral surfaces: soft slate shadow, never blue */
+        card: '0 1px 2px rgba(15,23,42,.05), 0 8px 20px -16px rgba(15,23,42,.18)',
+        lift: '0 2px 6px rgba(15,23,42,.06), 0 14px 28px -20px rgba(15,23,42,.24)',
+        /* genuinely blue objects only, small and proportionate */
+        glow: '0 4px 12px -6px rgba(37,99,235,.38), 0 0 8px -4px rgba(56,189,248,.28)',
+        neon: '0 4px 10px -6px rgba(37,99,235,.34), 0 0 7px -3px rgba(56,189,248,.26)',
       },
       keyframes: {
         'fade-up': {

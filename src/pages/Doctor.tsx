@@ -73,8 +73,8 @@ function Bars({ data }: { data: [string, number][]; color?: string }) {
               <span className="ml-2 text-xs text-slate-400">{Math.round((value / max) * 100)}%</span>
             </span>
           </div>
-          <div className="h-3 w-full overflow-hidden rounded-full bg-[#e3ecfa]">
-            <div className="h-full origin-left animate-grow-x rounded-full bg-gradient-to-r from-[#2563eb] to-[#06b6d4] transition-all duration-300 group-hover:brightness-110"
+          <div className="h-3 w-full rounded-full bg-[#e3ecfa]">
+            <div className="bar-glow glow-blue h-full origin-left animate-grow-x rounded-full bg-gradient-to-r from-[#2563eb] to-[#06b6d4] transition-all duration-300 group-hover:brightness-110"
               style={{ width: `${Math.max(value ? 4 : 0, Math.round((value / max) * 100))}%`, animationDelay: `${i * 80}ms` }} />
           </div>
         </div>
@@ -119,8 +119,8 @@ function AiBox({ db, studyId }: { db: any; studyId: number }) {
   if (!ai) return <p className="text-sm text-slate-500">No AI-assist record for this study.</p>
   const hasConfidence = ai.confidence != null && Number.isFinite(Number(ai.confidence))
   const pct = hasConfidence ? Math.round(Number(ai.confidence) * 100) : null
-  const barColor = ai.priority === 'critical' ? 'bg-red-500'
-    : ai.priority === 'abnormal' ? 'bg-amber-500' : 'bg-teal-500'
+  const barColor = ai.priority === 'critical' ? 'bg-red-500 glow-rose'
+    : ai.priority === 'abnormal' ? 'bg-amber-500 glow-amber' : 'bg-teal-500 glow-sky'
   return (
     <div className="rounded-2xl border border-teal-100 bg-teal-50/60 p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -133,8 +133,8 @@ function AiBox({ db, studyId }: { db: any; studyId: number }) {
         {pct != null && (
           <>
             <span className="shrink-0">Confidence {pct}%</span>
-            <div className="h-2.5 min-w-[80px] flex-1 overflow-hidden rounded bg-white">
-              <div className={`h-full rounded ${barColor}`} style={{ width: `${pct}%` }} />
+            <div className="h-2.5 min-w-[80px] flex-1 rounded bg-white">
+              <div className={`bar-glow h-full rounded ${barColor}`} style={{ width: `${pct}%` }} />
             </div>
           </>
         )}
@@ -545,9 +545,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
               {[['all', 'All'], ['today', 'Today'], ['upcoming', 'Upcoming'],
                 ['completed', 'Completed'], ['cancelled', 'Cancelled']].map(([value, label]) => (
                 <button key={value} onClick={() => setApptFilter(value)}
-                  className={apptFilter === value
-                    ? 'rounded-full bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white'
-                    : 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:border-teal-500'}>
+                  className={`chip-btn rounded-full px-3.5 py-1.5 text-sm ${apptFilter === value ? 'chip-btn-active' : ''}`}>
                   {label}
                 </button>
               ))}
@@ -727,10 +725,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
               <div className="space-y-2">
                 {foundPatients.map((p: any) => (
                   <button key={p.patient_id} onClick={() => setSelectedPatientId(p.patient_id)}
-                    className={`flex w-full flex-wrap items-center gap-2 rounded-2xl border p-3 text-left text-sm ${
-                      selectedPatientId === p.patient_id
-                        ? 'border-teal-500 bg-teal-50'
-                        : 'border-slate-200 bg-white hover:border-teal-400'}`}>
+                    className={`select-card flex w-full flex-wrap items-center gap-2 rounded-2xl border p-3 text-left text-sm transition-all duration-200 ${selectedPatientId === p.patient_id ? 'is-selected' : ''}`}>
                     <span className="font-semibold text-[#0f2a5c]">{p.full_name}</span>
                     <span className="text-slate-500">
                       age {ageOf(p.date_of_birth)} · {p.gender} · {p.blood_type} · {p.phone}
