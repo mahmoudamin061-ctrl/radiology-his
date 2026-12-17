@@ -208,7 +208,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
             <button type="button" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => setTab('book')}>Book a scan</button>
           </>} />
 
-        <div className="grid items-start gap-6 lg:grid-cols-[216px_minmax(0,1fr)]">
+        <div className="grid items-start gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
           <DashNav label="Patient sections" active={tab} onSelect={(k) => setTab(k as Tab)}
             items={TABS.map(([key, label]) => ({ key, label }))}
             extra={<>
@@ -219,15 +219,15 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
 
         {/* ============================ OVERVIEW ============================ */}
         {tab === 'overview' && (
-          <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1fr)_340px]">
-            <div className="min-w-0 space-y-7">
-              <div className="stagger grid grid-cols-2 gap-5 xl:grid-cols-4">
+          <div className="grid items-start gap-8 min-[1400px]:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="min-w-0 space-y-8">
+              <div className="stagger grid grid-cols-2 gap-6 xl:grid-cols-4">
                 <StatCard label="Upcoming appointments" value={upcoming.length} />
                 <StatCard label="Completed visits" value={completed.length} />
                 <StatCard label="Studies performed" value={myStudies.length} />
                 <StatCard label="Reports ready" value={finalReports.length} sub="final, doctor-signed" />
               </div>
-              <div className="stagger grid gap-7 lg:grid-cols-2">
+              <div className="stagger grid gap-8 lg:grid-cols-2">
                 <CirclesViz title="Your care at a glance" subtitle="Visits, studies and signed reports"
                   items={[
                     { label: 'Completed visits', value: completed.length },
@@ -240,7 +240,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                   series={[completed.length, myStudies.length, finalReports.length]}
                   onClick={() => setTab('reports')} />
               </div>
-              <div className="stagger grid gap-5 sm:grid-cols-2">
+              <div className="stagger grid gap-6 sm:grid-cols-2">
                 <ShortcutTile title="Book Appointment" summary="Pick an exam, date and free slot" onClick={() => setTab('book')} />
                 <ShortcutTile title="My Appointments" summary={`${upcoming.length} upcoming · ${completed.length} completed`} count={upcoming.length} onClick={() => setTab('appointments')} />
                 <ShortcutTile title="My Studies" summary={`${myStudies.length} studies with images and AI assist`} onClick={() => setTab('studies')} />
@@ -249,7 +249,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                 <ShortcutTile title="My profile" summary="Your details and account information" onClick={() => ctx.go('profile')} />
               </div>
             </div>
-            <div className="stagger space-y-7">
+            <div className="stagger space-y-8">
               <ActivityRail title="Notifications" subtitle="Live from your appointments, studies and reports"
                 emptyText="Book your first scan and updates will appear here."
                 actionLabel="Book a scan" onAction={() => setTab('book')}

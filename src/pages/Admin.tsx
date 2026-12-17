@@ -70,7 +70,7 @@ function BarChart({ data, format = (v: number) => String(v) }: {
           <div className={`w-full max-w-12 origin-bottom animate-grow-bar rounded-t-xl bg-gradient-to-t shadow-sm transition-all duration-300 group-hover:brightness-110 group-hover:shadow-glow ${gradients[i % gradients.length]}`}
             style={{ height: `${Math.max(8, Math.round((value / max) * 118))}px`, animationDelay: `${i * 80}ms` }}
             title={`${label}: ${format(value)}`} />
-          <span className="w-full truncate text-center text-xs font-medium capitalize text-slate-500" title={label}>
+          <span className="w-full break-words text-center text-[11px] font-medium capitalize leading-tight text-slate-500" title={label}>
             {label}
           </span>
         </div>
@@ -85,16 +85,20 @@ function HBarChart({ data }: { data: [string, number][]; color?: string }) {
   const max = Math.max(1, ...data.map(([, v]) => v))
   if (!data.length) return <p className="text-sm text-slate-500">No data yet.</p>
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {data.map(([label, value], i) => (
-        <div key={label} className="group flex items-center gap-3 text-sm" title={`${label}: ${value}`}>
-          <span className="w-36 shrink-0 truncate font-medium text-slate-600" title={label}>{label}</span>
-          <div className="h-3.5 flex-1 overflow-hidden rounded-full bg-[#e3ecfa]">
-            <div className="h-full origin-left animate-grow-x rounded-full bg-gradient-to-r from-[#2563eb] to-[#06b6d4] transition-all duration-300 group-hover:brightness-110"
-              style={{ width: `${Math.round((value / max) * 100)}%`, animationDelay: `${i * 80}ms` }} />
+        <div key={label} className="group text-sm" title={`${label}: ${value}`}>
+          <div className="mb-1.5 flex items-baseline justify-between gap-3">
+            <span className="min-w-0 font-medium leading-snug text-slate-600">{label}</span>
+            <span className="shrink-0 tabular-nums">
+              <span className="font-bold text-[#0f2a5c]">{value}</span>
+              <span className="ml-2 text-xs text-slate-400">{Math.round((value / max) * 100)}%</span>
+            </span>
           </div>
-          <span className="w-8 shrink-0 text-right font-bold tabular-nums text-[#0f2a5c]">{value}</span>
-          <span className="w-10 shrink-0 text-right text-xs tabular-nums text-slate-400">{Math.round((value / max) * 100)}%</span>
+          <div className="h-3 w-full overflow-hidden rounded-full bg-[#e3ecfa]">
+            <div className="h-full origin-left animate-grow-x rounded-full bg-gradient-to-r from-[#2563eb] to-[#06b6d4] transition-all duration-300 group-hover:brightness-110"
+              style={{ width: `${Math.max(value ? 4 : 0, Math.round((value / max) * 100))}%`, animationDelay: `${i * 80}ms` }} />
+          </div>
         </div>
       ))}
     </div>
@@ -234,19 +238,22 @@ function PipelineFunnel({ stages }: { stages: [string, number][] }) {
   const max = Math.max(1, ...stages.map(([, v]) => v))
   const shades = ['from-[#1d4ed8] to-[#2563eb]', 'from-[#2563eb] to-[#0ea5e9]', 'from-[#06b6d4] to-[#2dd4bf]']
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-4 py-1">
       {stages.map(([label, value], i) => (
-        <div key={label} className="group flex items-center gap-3" title={`${label}: ${value}`}>
-          <div className="flex flex-1 justify-center">
-            <div className={`flex min-h-[46px] origin-center animate-grow-x items-center justify-center gap-2 rounded-2xl bg-gradient-to-r px-4 text-white shadow-glow transition-all duration-300 group-hover:brightness-110 ${shades[i % shades.length]}`}
-              style={{ width: `${Math.max(34, Math.round((value / max) * 100))}%`, animationDelay: `${i * 140}ms` }}>
-              <span className="text-lg font-extrabold tabular-nums leading-none"><AnimatedNumber value={value} /></span>
-              <span className="whitespace-nowrap text-[12px] font-semibold text-blue-100">{label}</span>
-            </div>
+        <div key={label} className="group" title={`${label}: ${value}`}>
+          <div className="mb-1.5 flex items-baseline justify-between gap-3">
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span className="text-xl font-extrabold tabular-nums leading-none text-[#0f2a5c]"><AnimatedNumber value={value} /></span>
+              <span className="whitespace-nowrap text-sm font-semibold text-slate-600">{label}</span>
+            </span>
+            <span className="shrink-0 text-xs font-bold tabular-nums text-slate-400">
+              {Math.round((value / max) * 100)}%
+            </span>
           </div>
-          <span className="w-12 shrink-0 text-right text-xs font-bold tabular-nums text-slate-400">
-            {Math.round((value / max) * 100)}%
-          </span>
+          <div className="h-9 w-full overflow-hidden rounded-2xl bg-[#eef4ff]">
+            <div className={`h-full origin-left animate-grow-x rounded-2xl bg-gradient-to-r shadow-glow transition-all duration-300 group-hover:brightness-110 ${shades[i % shades.length]}`}
+              style={{ width: `${Math.max(value ? 10 : 0, Math.round((value / max) * 100))}%`, animationDelay: `${i * 140}ms` }} />
+          </div>
         </div>
       ))}
     </div>
@@ -661,16 +668,16 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             <button className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => ctx.go('exams')}>Public exam catalog</button></>} />
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[216px_minmax(0,1fr)]">
+      <div className="grid items-start gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
         <DashNav dark label="Admin sections" active={tab} onSelect={(k) => setTab(k as (typeof TABS)[number])}
           items={TABS.map(name => ({ key: name, label: name, badge: tabBadges[name] || 0 }))} />
         <ViewShell viewKey={tab}>
 
       {/* ------------------------------- Overview ------------------------------ */}
       {tab === 'Overview' && (
-        <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="min-w-0 space-y-7">
-            <div className="stagger grid grid-cols-2 gap-5 xl:grid-cols-4">
+        <div className="grid items-start gap-8 min-[1400px]:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="min-w-0 space-y-8">
+            <div className="stagger grid grid-cols-2 gap-6 xl:grid-cols-4">
               <StatCard label="Revenue (booked + completed)" value={money(stats.revenue)}
                 sub="cancelled appointments excluded" />
               <StatCard label="Appointments" value={stats.appointments} sub={`${stats.patients} patients · ${stats.doctors} doctors`} />
@@ -679,7 +686,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               <StatCard label="Unread contact messages" value={stats.unreadContacts}
                 sub="waiting in the inbox" />
             </div>
-            <div className="stagger grid gap-7 lg:grid-cols-2">
+            <div className="stagger grid gap-8 lg:grid-cols-2">
               <CirclesViz title="Department pipeline" subtitle="Appointments become studies, studies become signed reports"
                 items={[
                   { label: 'Appointments', value: stats.appointments },
@@ -692,7 +699,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 series={stats.bookingsTrend.map((p: any) => p.count)}
                 onClick={() => setTab('Analytics')} />
             </div>
-            <div className="stagger grid gap-5 sm:grid-cols-2">
+            <div className="stagger grid gap-6 sm:grid-cols-2">
               <ShortcutTile title="Analytics" summary="Charts, funnel, trend and equipment usage" onClick={() => setTab('Analytics')} />
               <ShortcutTile title="Appointments" summary={`${stats.appointments} total · search and manage`} onClick={() => setTab('Appointments')} />
               <ShortcutTile title="Studies & Reports" summary={`${stats.studies} studies · ${stats.pendingReports} pending reports`} count={stats.pendingReports} onClick={() => setTab('Studies & Reports')} />
@@ -703,7 +710,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               <ShortcutTile title="Database" summary="Browse the 16 Phase 1 tables" onClick={() => setTab('Database')} />
             </div>
           </div>
-          <div className="stagger space-y-7">
+          <div className="stagger space-y-8">
             <ActivityRail title="Recent activity" subtitle="Latest appointments, messages and alerts"
               emptyText="Bookings and messages will appear here."
               actionLabel="Analytics" onAction={() => setTab('Analytics')}
@@ -730,8 +737,8 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
 
       {/* ------------------------------- Analytics ------------------------------ */}
       {tab === 'Analytics' && (
-        <div className="space-y-7">
-          <div className="stagger grid grid-cols-2 gap-5 md:grid-cols-4">
+        <div className="space-y-8">
+          <div className="stagger grid grid-cols-2 gap-6 md:grid-cols-4">
             <StatCard label="Revenue (booked + completed)" value={money(stats.revenue)}
               sub="cancelled appointments excluded" />
             <StatCard label="Completed revenue" value={money(stats.completedRevenue)}
@@ -742,7 +749,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               sub="waiting in the inbox" />
           </div>
 
-          <div className="stagger grid grid-cols-2 gap-4 md:grid-cols-4">
+          <div className="stagger grid grid-cols-2 gap-6 md:grid-cols-4">
             <StatCard label="Patients" value={stats.patients} />
             <StatCard label="Doctors" value={stats.doctors} />
             <StatCard label="Technicians" value={stats.technicians} />
@@ -756,7 +763,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               sub="all records, all machines" />
           </div>
 
-          <div className="stagger grid gap-7 lg:grid-cols-3 [&>section:nth-child(3)]:lg:col-span-2 [&>section:nth-child(7)]:lg:col-span-2">
+          <div className="stagger grid items-start gap-8 lg:grid-cols-2 [&>section:nth-child(3)]:lg:col-span-2 [&>section:nth-child(7)]:lg:col-span-2">
             <Card title="Appointments by status" subtitle="Booked, completed and cancelled visits">
               <BarChart data={Object.entries(stats.byStatus) as [string, number][]} />
             </Card>
@@ -788,7 +795,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             </Card>
           </div>
 
-          <div className="stagger grid gap-7 lg:grid-cols-3">
+          <div className="stagger grid items-start gap-8 lg:grid-cols-2">
             <Card title="Maintenance alerts" subtitle="Open work and machines that cannot be booked"
               action={<button className={btnGhost} onClick={() => setTab('Equipment & Maintenance')}>Equipment & maintenance</button>}>
               {db.maintenance.filter((m: any) => m.status !== 'done').length === 0 &&
@@ -810,7 +817,25 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               action={<button className={btnGhost} onClick={() => setTab('Appointments')}>Manage</button>}>
               {sortedAppts.length === 0
                 ? <Empty title="No appointments" text="Bookings will appear here." />
-                : <ApptTable db={db} showMachine appts={sortedAppts.slice(0, 5)} />}
+                : <ul className="divide-y divide-[#eef4ff]">
+                    {sortedAppts.slice(0, 5).map((a: any) => (
+                      <li key={a.appointment_id} className="flex items-center gap-3.5 py-3 first:pt-0 last:pb-0">
+                        <span className="shrink-0 rounded-xl bg-[#dbeafe] px-2.5 py-1.5 text-center text-[11px] font-extrabold leading-tight text-[#1d4ed8]">
+                          {fmtDate(a.appt_date).replace(/^\w+, /, '')}
+                          <span className="block font-semibold text-[#2563eb]/70">{a.appt_time}</span>
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-bold leading-snug text-[#0f2a5c]">
+                            {patientOfAppointment(db, a)?.full_name ?? 'Patient'}
+                          </span>
+                          <span className="mt-0.5 block text-xs leading-snug text-slate-500">
+                            {nameOf(db, 'doctors', 'doctor_id', a.doctor_id)} · {examOf(db, a)?.exam_name ?? ''} · {nameOf(db, 'equipment', 'equipment_id', a.equipment_id)}
+                          </span>
+                        </span>
+                        <StatusBadge status={a.status} />
+                      </li>
+                    ))}
+                  </ul>}
             </Card>
             <Card title="Pending reports" subtitle="Studies without a final report"
               action={<button className={btnGhost} onClick={() => setTab('Studies & Reports')}>View studies</button>}>
@@ -912,11 +937,11 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   const report = reportOfStudy(db, s.study_id)
                   return [
                     `#${s.study_id}`,
-                    a ? patientOfAppointment(db, a)?.full_name ?? '—' : '—',
+                    <span key="p" className="whitespace-nowrap font-medium text-slate-800">{a ? patientOfAppointment(db, a)?.full_name ?? '—' : '—'}</span>,
                     a ? examOf(db, a)?.exam_name ?? '—' : '—',
-                    nameOf(db, 'equipment', 'equipment_id', s.equipment_id),
-                    nameOf(db, 'technicians', 'technician_id', s.technician_id),
-                    fmtDate(s.study_date),
+                    <span key="m" className="whitespace-nowrap">{nameOf(db, 'equipment', 'equipment_id', s.equipment_id)}</span>,
+                    <span key="t" className="whitespace-nowrap">{nameOf(db, 'technicians', 'technician_id', s.technician_id)}</span>,
+                    <span key="d" className="whitespace-nowrap">{fmtDate(s.study_date)}</span>,
                     <StatusBadge key="st" status={s.status} />,
                     ai ? <PriorityBadge key="ai" priority={ai.priority} /> : '—',
                     report ? report.status : 'awaiting',
@@ -937,10 +962,10 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   const a = study ? apptOfStudy(db, study) : undefined
                   return [
                     `#${r.report_id}`,
-                    a ? patientOfAppointment(db, a)?.full_name ?? '—' : '—',
-                    nameOf(db, 'doctors', 'doctor_id', r.doctor_id),
+                    <span key="p" className="whitespace-nowrap font-medium text-slate-800">{a ? patientOfAppointment(db, a)?.full_name ?? '—' : '—'}</span>,
+                    <span key="dr" className="whitespace-nowrap">{nameOf(db, 'doctors', 'doctor_id', r.doctor_id)}</span>,
                     <Badge key="st" tone={r.status === 'final' ? 'green' : 'amber'}>{r.status}</Badge>,
-                    fmtDate(r.report_date),
+                    <span key="d" className="whitespace-nowrap">{fmtDate(r.report_date)}</span>,
                     <button key="view" className={btnGhost} onClick={() => setViewReportId(r.report_id)}>
                       View findings
                     </button>,
@@ -1020,9 +1045,9 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               <Table
                 head={['Exam', 'Modality', 'Body part', 'Price', 'Duration', 'Preparation', '']}
                 rows={shownExams.map((x: any) => [
-                  x.exam_name, x.modality_type, x.body_part, money(x.price),
+                  <span key="n" className="font-medium text-slate-800">{x.exam_name}</span>, x.modality_type, x.body_part, <span key="pr" className="whitespace-nowrap">{money(x.price)}</span>,
                   `${x.duration_min} min`, x.preparation,
-                  <span key="act" className="flex gap-1">
+                  <span key="act" className="flex flex-wrap gap-2">
                     <button className={btnGhost} onClick={() => {
                       setExamForm({
                         exam_id: x.exam_id, exam_name: x.exam_name,
@@ -1105,11 +1130,11 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             <Table
               head={['Machine', 'Modality', 'Manufacturer / model', 'Room', 'Installed', 'Status', 'Studies (usage)', '']}
               rows={db.equipment.map((e: any) => [
-                e.name, e.modality_type, `${e.manufacturer} ${e.model}`.trim(), e.room_no,
+                <span key="n" className="whitespace-nowrap font-medium text-slate-800">{e.name}</span>, e.modality_type, `${e.manufacturer} ${e.model}`.trim(), e.room_no,
                 e.installed_year,
                 <StatusBadge key="st" status={e.status} />,
                 usageCount(db, e.equipment_id),
-                <span key="act" className="flex gap-1">
+                <span key="act" className="flex flex-wrap gap-2">
                   <button className={btnGhost} onClick={() => {
                     setEqForm({
                       equipment_id: e.equipment_id, name: e.name,
@@ -1211,14 +1236,14 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                     <span className="ml-2"><Badge tone="navy">seeded</Badge></span>
                   )}
                 </span>,
-                u.email,
+                <span key="e" className="whitespace-nowrap">{u.email}</span>,
                 <Badge key="r" tone="teal">{u.role}</Badge>,
-                profileOf(db, u)?.full_name ?? '—',
-                fmtDate(u.created_at),
+                <span key="n" className="whitespace-nowrap">{profileOf(db, u)?.full_name ?? '—'}</span>,
+                <span key="d" className="whitespace-nowrap">{fmtDate(u.created_at)}</span>,
                 <Badge key="s" tone={u.is_active === false ? 'rose' : 'green'}>
                   {u.is_active === false ? 'deactivated' : 'active'}
                 </Badge>,
-                <span key="act" className="flex gap-1">
+                <span key="act" className="flex flex-wrap gap-2">
                   <button className={btnGhost} onClick={() => toggleUser(u)}>
                     {u.is_active === false ? 'Activate' : 'Deactivate'}
                   </button>

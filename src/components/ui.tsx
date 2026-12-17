@@ -160,7 +160,7 @@ export function Badge({ tone = 'slate', children }: {
     sky: 'bg-sky-100 text-sky-700',
   }
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${tones[tone] || tones.slate}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize leading-none ${tones[tone] || tones.slate}`}>
       {children}
     </span>
   )
@@ -237,8 +237,8 @@ export function StatCard({ label, value, sub }: { label: string; value: ReactNod
         <span aria-hidden className="absolute -bottom-14 right-10 h-28 w-28 rounded-full bg-white/10" />
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="truncate text-[13px] font-semibold text-blue-100">{label}</div>
-            <div className="mt-1.5 truncate text-[30px] font-extrabold leading-none tabular-nums tracking-tight">
+            <div className="text-[13px] font-semibold leading-snug text-blue-100">{label}</div>
+            <div className="mt-1.5 text-[28px] font-extrabold leading-none tabular-nums tracking-tight">
               <AnimatedNumber value={value} />
             </div>
             {sub && <div className="mt-2 text-xs text-blue-100/85">{sub}</div>}
@@ -252,8 +252,8 @@ export function StatCard({ label, value, sub }: { label: string; value: ReactNod
     <div className="group min-w-0 rounded-3xl border border-[#e3ecfa] bg-white p-5 shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-lift">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="truncate text-[13px] font-semibold text-slate-500">{label}</div>
-          <div className="mt-1.5 truncate text-[30px] font-extrabold leading-none tabular-nums tracking-tight text-[#0f2a5c]">
+          <div className="text-[13px] font-semibold leading-snug text-slate-500">{label}</div>
+          <div className="mt-1.5 text-[28px] font-extrabold leading-none tabular-nums tracking-tight text-[#0f2a5c]">
             <AnimatedNumber value={value} />
           </div>
           {sub && <div className="mt-2 text-xs text-slate-400">{sub}</div>}
@@ -273,16 +273,18 @@ export function WelcomeBanner({ title, text, action }: {
   title: ReactNode; text?: ReactNode; action?: ReactNode
 }) {
   return (
-    <div className="animate-fade-up relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#1d4ed8] via-[#2563eb] to-[#06b6d4] px-6 py-5 text-white shadow-glow sm:px-7">
-      <span aria-hidden className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-white/10" />
-      <span aria-hidden className="absolute -bottom-28 right-40 h-56 w-56 rounded-full bg-cyan-300/20" />
-      <span aria-hidden className="absolute right-24 top-6 hidden h-16 w-16 rounded-full border-[10px] border-white/15 lg:block" />
+    <div className="animate-fade-up relative z-40 rounded-3xl bg-gradient-to-r from-[#1d4ed8] via-[#2563eb] to-[#06b6d4] px-6 py-5 text-white shadow-glow sm:px-7">
+      <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
+        <span className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-white/10" />
+        <span className="absolute -bottom-28 right-40 h-56 w-56 rounded-full bg-cyan-300/20" />
+        <span className="absolute right-24 top-6 hidden h-16 w-16 rounded-full border-[10px] border-white/15 lg:block" />
+      </span>
       <div className="relative flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-[24px] font-extrabold leading-tight tracking-tight sm:text-[27px]">{title}</h1>
           {text && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-blue-100">{text}</p>}
         </div>
-        {action && <div className="flex shrink-0 flex-wrap gap-2">{action}</div>}
+        {action && <div className="relative z-20 flex shrink-0 flex-wrap items-center gap-3">{action}</div>}
       </div>
     </div>
   )
@@ -421,15 +423,15 @@ export function Table({ head, rows }: { head: ReactNode[]; rows: ReactNode[][] }
   const shown = expanded ? rows : rows.slice(0, CAP)
   return (
     <div>
-    <div className="overflow-x-auto rounded-2xl border border-[#e3ecfa] bg-white">
-      <table className="min-w-full divide-y divide-[#e8f0fc] text-sm tabular-nums">
+    <div className="overflow-x-auto rounded-2xl border border-[#e3ecfa] bg-white [scrollbar-gutter:stable]">
+      <table className="w-full min-w-[680px] divide-y divide-[#e8f0fc] text-[13px] tabular-nums">
         <thead className="bg-[#f4f8ff] text-left">
-          <tr>{head.map((h, i) => <th key={i} className="whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-[.12em] text-slate-500">{h}</th>)}</tr>
+          <tr>{head.map((h, i) => <th key={i} className="whitespace-nowrap px-3.5 py-3 text-[11px] font-bold uppercase tracking-[.12em] text-slate-500">{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-[#eef4ff] bg-white">
           {shown.map((cells, i) => (
             <tr key={i} className="transition-colors duration-150 hover:bg-[#eff6ff]">
-              {cells.map((c, j) => <td key={j} className="px-4 py-3 align-top text-slate-700">{c}</td>)}
+              {cells.map((c, j) => <td key={j} className="px-3.5 py-3 align-middle leading-snug text-slate-700">{c}</td>)}
             </tr>
           ))}
         </tbody>
@@ -519,14 +521,14 @@ export function ApptTable({ db, appts, actions, showMachine = false }: {
   const rows = appts.map((a: any) => {
     const exam = examOf(a)
     const cells: ReactNode[] = [
-      <span key="d"><span className="font-semibold text-slate-800">{fmtDate(a.appt_date)}</span><br />
+      <span key="d" className="whitespace-nowrap"><span className="font-semibold text-slate-800">{fmtDate(a.appt_date)}</span><br />
         <span className="text-slate-500">{a.appt_time}</span></span>,
-      nameOf(db, 'patients', 'patient_id', a.patient_id),
-      nameOf(db, 'doctors', 'doctor_id', a.doctor_id),
+      <span key="p" className="whitespace-nowrap font-medium text-slate-800">{nameOf(db, 'patients', 'patient_id', a.patient_id)}</span>,
+      <span key="dr" className="whitespace-nowrap">{nameOf(db, 'doctors', 'doctor_id', a.doctor_id)}</span>,
       <span key="e">{exam?.exam_name ?? `#${a.exam_id}`}
         {exam && <><br /><span className="text-xs text-slate-500">{exam.modality_type} · {money(exam.price)}</span></>}
         {a.reason && <><br /><span className="text-xs italic text-slate-400">“{a.reason}”</span></>}</span>,
-      ...(showMachine ? [nameOf(db, 'equipment', 'equipment_id', a.equipment_id)] : []),
+      ...(showMachine ? [<span key="m" className="whitespace-nowrap">{nameOf(db, 'equipment', 'equipment_id', a.equipment_id)}</span>] : []),
       <StatusBadge key="s" status={a.status} />,
     ]
     if (actions) cells.push(<div key="a" className="flex flex-wrap gap-2">{actions(a)}</div>)

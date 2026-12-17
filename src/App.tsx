@@ -143,8 +143,8 @@ export default function App() {
     <div className="flex min-h-screen flex-col">
       {/* ---------- Header ---------- */}
       <header className="sticky top-0 z-30 border-b border-[#e3ecfa] bg-white/95 text-[#0f2a5c] shadow-[0_8px_30px_-24px_rgba(37,99,235,.45)] backdrop-blur print:hidden">
-        <div className="mx-auto max-w-7xl">
-        <div className="flex items-center gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto max-w-[1600px]">
+        <div className="flex items-center gap-4 px-4 py-3 sm:px-6 lg:px-8">
           <button onClick={() => go('home')} className="flex items-center gap-3 text-left shrink-0" aria-label="RadFlow home">
             <LogoMark className="h-11 w-11 shrink-0" />
             <span>
@@ -153,20 +153,23 @@ export default function App() {
             </span>
           </button>
 
-          <nav className="ml-auto hidden items-center gap-0.5 text-[13px] lg:flex" aria-label="Main">
+          <nav className="ml-auto hidden shrink-0 items-center gap-1.5 text-[13px] lg:flex" aria-label="Main">
             {nav.map(([v, label]) => (
               <button key={v} onClick={() => go(v)} aria-current={view === v ? 'page' : undefined}
-                className={`${view === v ? '' : 'nav-link '}min-h-[44px] whitespace-nowrap rounded-full px-3.5 py-2 transition-all duration-300 ${view === v ? 'bg-gradient-to-r from-[#2563eb] to-[#06b6d4] font-bold text-white shadow-glow' : 'font-medium text-slate-600 hover:bg-[#eff6ff] hover:text-[#1d4ed8]'}`}>
+                className={`${view === v ? '' : 'nav-link '}min-h-[44px] whitespace-nowrap rounded-full px-3 py-2 transition-all duration-300 ${view === v ? 'bg-gradient-to-r from-[#2563eb] to-[#06b6d4] font-bold text-white shadow-glow' : 'font-medium text-slate-600 hover:bg-[#eff6ff] hover:text-[#1d4ed8]'}`}>
                 {label}
               </button>
             ))}
             {user && (
               <>
-                <span className="hidden items-center gap-2 whitespace-nowrap text-xs font-semibold text-slate-700 min-[1500px]:flex">
-                  <Avatar name={profile?.full_name ?? user.username} className="h-8 w-8 text-[11px]" />
-                  {profile?.full_name ?? user.username} · {user.role}
+                <span className="ml-3 flex shrink-0 items-center gap-2.5 border-l border-[#e3ecfa] pl-4">
+                  <Avatar name={profile?.full_name ?? user.username} className="h-9 w-9 text-[11px]" />
+                  <span className="hidden leading-tight min-[1440px]:block">
+                    <span className="block max-w-[180px] truncate text-[13px] font-bold text-[#0f2a5c]">{profile?.full_name ?? user.username}</span>
+                    <span className="block text-[11px] font-semibold capitalize text-slate-500">{user.role}</span>
+                  </span>
                 </span>
-                <button onClick={signOut} className="min-h-[44px] whitespace-nowrap  rounded-full border border-[#0f2a5c]/35 px-4 py-2 font-semibold text-slate-700 hover:-translate-y-px hover:border-[#0f2a5c] active:scale-[.97]">Sign Out</button>
+                <button onClick={signOut} className="ml-2 min-h-[44px] shrink-0 whitespace-nowrap rounded-full border border-[#0f2a5c]/35 px-4 py-2 font-semibold text-slate-700 transition-all duration-300 hover:-translate-y-px hover:border-[#0f2a5c] hover:bg-[#eff6ff] active:scale-[.97]">Sign Out</button>
               </>
             )}
           </nav>
@@ -212,7 +215,7 @@ export default function App() {
       </div>
 
       {/* ---------- Routed screens ---------- */}
-      <main key={view} className="fade-in mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:py-10">
+      <main key={view} className="fade-in mx-auto w-full max-w-[1600px] flex-1 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
         {loadError && (
           <div className="mb-6 rounded-3xl border border-rose-200 bg-white px-4 py-3 text-sm font-semibold text-rose-900 shadow-card" role="alert">
             {loadError}
@@ -254,7 +257,7 @@ export default function App() {
 
       {/* ---------- Footer ---------- */}
       <footer className="mt-16 px-3 pb-5 text-sm text-slate-300 print:hidden sm:px-5">
-        <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[28px] bg-gradient-to-br from-[#0b2a5b] via-[#103a7a] to-[#0e7490] shadow-lift">
+        <div className="relative mx-auto max-w-[1600px] overflow-hidden rounded-[28px] bg-gradient-to-br from-[#0b2a5b] via-[#103a7a] to-[#0e7490] shadow-lift">
         <span aria-hidden className="absolute -right-20 -top-28 h-64 w-64 rounded-full bg-cyan-400/15" />
         <span aria-hidden className="absolute -bottom-32 left-1/4 h-56 w-56 rounded-full bg-blue-400/10" />
         <div className="relative grid gap-8 px-6 py-10 sm:px-8 md:grid-cols-3">

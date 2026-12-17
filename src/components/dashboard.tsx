@@ -142,7 +142,7 @@ export function NotificationBell({ items, tables, channelKey, reload, onNavigate
       </button>
 
       {open && (
-        <div className="animate-pop absolute right-0 z-40 mt-3 w-[min(92vw,380px)] overflow-hidden rounded-3xl border border-[#e3ecfa] bg-white text-left shadow-lift"
+        <div className="animate-pop absolute right-0 top-full z-50 mt-3 w-[min(92vw,400px)] overflow-hidden rounded-3xl border border-[#e3ecfa] bg-white text-left shadow-lift"
           role="menu" aria-label="Notifications">
           <div className="flex items-center justify-between gap-3 border-b border-[#eef4ff] px-5 py-3.5">
             <p className="text-sm font-extrabold text-[#0f2a5c]">Notifications</p>
@@ -152,7 +152,10 @@ export function NotificationBell({ items, tables, channelKey, reload, onNavigate
           </div>
           <div className="max-h-[380px] overflow-y-auto p-2">
             {items.length === 0
-              ? <p className="px-3 py-6 text-center text-sm text-slate-500">Nothing new right now.</p>
+              ? <div className="px-4 py-8 text-center">
+                  <p className="text-sm font-bold text-[#0f2a5c]">No notifications yet</p>
+                  <p className="mt-1 text-[13px] text-slate-500">New bookings, studies, reports and messages will appear here live.</p>
+                </div>
               : items.map(item => (
                 <button key={item.id} type="button" onClick={() => go(item)}
                   className="flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors duration-150 hover:bg-[#eff6ff]">
@@ -195,7 +198,7 @@ export function NotificationBell({ items, tables, channelKey, reload, onNavigate
 
 /** View wrapper: fade/slide transition whenever the dashboard view changes. */
 export function ViewShell({ viewKey, children }: { viewKey: string; children: ReactNode }) {
-  return <div key={viewKey} className="animate-view-in min-w-0 space-y-7">{children}</div>
+  return <div key={viewKey} className="animate-view-in min-w-0 space-y-8">{children}</div>
 }
 
 /** Shortcut tile: opens a dashboard view instead of scrolling to it. */
@@ -213,10 +216,10 @@ export function ShortcutTile({ title, summary, count, onClick }: {
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          <span className="truncate text-[15px] font-extrabold text-[#0f2a5c]">{title}</span>
+          <span className="text-[15px] font-extrabold leading-snug text-[#0f2a5c]">{title}</span>
           {!!count && <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700">{count}</span>}
         </span>
-        <span className="mt-0.5 block truncate text-[13px] text-slate-500">{summary}</span>
+        <span className="mt-0.5 block text-[13px] leading-snug text-slate-500">{summary}</span>
       </span>
       <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#eff6ff] text-[#2563eb] transition-all duration-300 group-hover:translate-x-1 group-hover:bg-[#2563eb] group-hover:text-white">
         <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
@@ -239,19 +242,19 @@ export function CirclesViz({ title, subtitle, items }: {
   const circle = (item: { label: string; value: number; sub?: string }, cls: string, delay: number) => (
     <div className={`animate-circle-pop group relative flex shrink-0 flex-col items-center justify-center rounded-full text-center transition-transform duration-300 hover:z-20 hover:scale-105 ${cls}`}
       style={{ animationDelay: `${delay}ms` }} title={`${item.label}: ${item.value}`}>
-      <span className="text-[22px] font-extrabold leading-none tabular-nums sm:text-[26px]">
+      <span className="text-[20px] font-extrabold leading-none tabular-nums min-[1500px]:text-[24px]">
         <AnimatedNumber value={item.value} />
       </span>
-      <span className="mt-1 max-w-[86%] text-[11px] font-semibold leading-tight opacity-80">{item.label}</span>
+      <span className="mt-1 max-w-[84%] px-1 text-[10px] font-semibold leading-tight opacity-80 min-[1500px]:text-[11px]">{item.label}</span>
       {item.sub && <span className="text-[10px] leading-tight opacity-60">{item.sub}</span>}
     </div>
   )
   return (
-    <Card title={title} subtitle={subtitle} className="overflow-hidden">
-      <div className="flex items-center justify-center py-3">
-        {a && circle(a, 'z-0 h-32 w-32 bg-[#dbeafe] text-[#1e40af] sm:h-36 sm:w-36', 0)}
-        {b && circle(b, 'z-10 -mx-5 h-40 w-40 bg-gradient-to-br from-[#2563eb] via-[#3b82f6] to-[#06b6d4] text-white shadow-glow ring-8 ring-white sm:-mx-6 sm:h-44 sm:w-44', 120)}
-        {c && circle(c, 'z-0 h-32 w-32 bg-[#ccfbf1] text-[#115e59] sm:h-36 sm:w-36', 240)}
+    <Card title={title} subtitle={subtitle}>
+      <div className="flex items-center justify-center px-1 py-4">
+        {a && circle(a, 'z-0 h-[104px] w-[104px] bg-[#dbeafe] text-[#1e40af] min-[1500px]:h-[124px] min-[1500px]:w-[124px]', 0)}
+        {b && circle(b, 'z-10 -mx-3 h-[136px] w-[136px] bg-gradient-to-br from-[#2563eb] via-[#3b82f6] to-[#06b6d4] text-white shadow-glow ring-8 ring-white min-[1500px]:-mx-4 min-[1500px]:h-[156px] min-[1500px]:w-[156px]', 120)}
+        {c && circle(c, 'z-0 h-[104px] w-[104px] bg-[#ccfbf1] text-[#115e59] min-[1500px]:h-[124px] min-[1500px]:w-[124px]', 240)}
       </div>
     </Card>
   )
@@ -340,8 +343,8 @@ export function ActivityRail({ title, subtitle, items, emptyText, actionLabel, o
                     </svg>
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-[#0f2a5c]">{item.title}</span>
-                    {item.sub && <span className="block truncate text-xs text-slate-500">{item.sub}</span>}
+                    <span className="block text-sm font-bold leading-snug text-[#0f2a5c]">{item.title}</span>
+                    {item.sub && <span className="mt-0.5 block text-xs leading-snug text-slate-500">{item.sub}</span>}
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-1">
                     {item.status && <StatusBadge status={item.status} />}
@@ -391,8 +394,8 @@ export function UpcomingList({ title, subtitle, items, emptyText, actionLabel, o
                     {item.dateLabel}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-[#0f2a5c]">{item.title}</span>
-                    {item.sub && <span className="block truncate text-xs text-slate-500">{item.sub}</span>}
+                    <span className="block text-sm font-bold leading-snug text-[#0f2a5c]">{item.title}</span>
+                    {item.sub && <span className="mt-0.5 block text-xs leading-snug text-slate-500">{item.sub}</span>}
                   </span>
                   {item.status && <StatusBadge status={item.status} />}
                 </>
@@ -429,7 +432,7 @@ export function QuickAction({ title, summary, people, buttonLabel, onClick }: {
               </span>
             ))}
           </div>
-          <p className="min-w-0 truncate text-sm font-semibold text-slate-600">
+          <p className="min-w-0 text-sm font-semibold leading-snug text-slate-600">
             {people.slice(0, 2).join(', ')}{people.length > 2 ? ` +${people.length - 2} more` : ''}
           </p>
         </div>

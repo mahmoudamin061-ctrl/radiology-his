@@ -350,22 +350,22 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             <button className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => ctx.go('profile')}>Edit profile</button></>} />
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[216px_minmax(0,1fr)]">
+      <div className="grid items-start gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
         <DashNav dark label="Technician sections" active={tab} onSelect={(k) => setTab(k as (typeof TABS)[number])}
           items={TABS.map(name => ({ key: name, label: name, badge: name === 'Worklist' ? worklist.length : 0 }))} />
         <ViewShell viewKey={tab}>
 
       {tab === 'Home' && (
-        <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="min-w-0 space-y-7">
-            <div className="stagger grid grid-cols-2 gap-5 xl:grid-cols-4">
+        <div className="grid items-start gap-8 min-[1400px]:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="min-w-0 space-y-8">
+            <div className="stagger grid grid-cols-2 gap-6 xl:grid-cols-4">
               <StatCard label="Waiting worklist" value={worklist.length} sub="booked, not yet performed" />
               <StatCard label="Studies I performed" value={myStudies.length} sub="all time" />
               <StatCard label="Images I uploaded" value={myImageCount} sub="across my studies" />
               <StatCard label="Machines active / down" value={`${activeMachines} / ${downMachines}`}
                 sub={downMachines ? 'down machines cannot be booked' : 'whole fleet available'} />
             </div>
-            <div className="stagger grid gap-7 lg:grid-cols-2">
+            <div className="stagger grid gap-8 lg:grid-cols-2">
               <CirclesViz title="Shift at a glance" subtitle="Waiting, performed and fleet"
                 items={[
                   { label: 'Waiting worklist', value: worklist.length },
@@ -378,7 +378,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 series={studySeries.length > 1 ? studySeries : [0, myStudies.length]}
                 onClick={() => setTab('Equipment & Maintenance')} />
             </div>
-            <div className="stagger grid gap-5 sm:grid-cols-2">
+            <div className="stagger grid gap-6 sm:grid-cols-2">
               <ShortcutTile title="Worklist" summary={`${todayWorklist.length} booked today · ${worklist.length} waiting`} count={worklist.length} onClick={() => setTab('Worklist')} />
               <ShortcutTile title="My Studies" summary={`${myStudies.length} performed · ${awaitingUpload.length} awaiting upload`} count={awaitingUpload.length} onClick={() => setTab('My Studies')} />
               <ShortcutTile title="Equipment & Maintenance" summary={`${activeMachines} active · ${downMachines} down · maintenance records`} onClick={() => setTab('Equipment & Maintenance')} />
@@ -387,7 +387,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               <ShortcutTile title="Edit profile" summary="Your details and account information" onClick={() => ctx.go('profile')} />
             </div>
           </div>
-          <div className="stagger space-y-7">
+          <div className="stagger space-y-8">
             <ActivityRail title="Machine status" subtitle="Admin and technician only"
               emptyText="No machines registered yet."
               actionLabel="Equipment" onAction={() => setTab('Equipment & Maintenance')}
@@ -628,11 +628,11 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 const ai = aiOfStudy(db, s.study_id)
                 return [
                   `#${s.study_id}`,
-                  a ? patientOfAppointment(db, a)?.full_name ?? '—' : '—',
+                  <span key="p" className="whitespace-nowrap font-medium text-slate-800">{a ? patientOfAppointment(db, a)?.full_name ?? '—' : '—'}</span>,
                   a ? examOf(db, a)?.exam_name ?? '—' : '—',
                   s.body_part,
-                  fmtDate(s.study_date),
-                  nameOf(db, 'technicians', 'technician_id', s.technician_id),
+                  <span key="d" className="whitespace-nowrap">{fmtDate(s.study_date)}</span>,
+                  <span key="t" className="whitespace-nowrap">{nameOf(db, 'technicians', 'technician_id', s.technician_id)}</span>,
                   <StatusBadge key="st" status={s.status} />,
                   ai ? <PriorityBadge key="ai" priority={ai.priority} /> : '—',
                   s.status === 'reported' ? 'reported' : 'awaiting',

@@ -61,16 +61,20 @@ function Bars({ data }: { data: [string, number][]; color?: string }) {
   const max = Math.max(1, ...data.map(([, v]) => v))
   if (!data.length) return <p className="text-sm text-slate-500">No data yet.</p>
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {data.map(([label, value], i) => (
-        <div key={label} className="group flex items-center gap-3 text-sm" title={`${label}: ${value}`}>
-          <span className="w-32 shrink-0 truncate font-medium capitalize text-slate-600" title={label}>{label}</span>
-          <div className="h-3.5 flex-1 overflow-hidden rounded-full bg-[#e3ecfa]">
-            <div className="h-full origin-left animate-grow-x rounded-full bg-gradient-to-r from-[#2563eb] to-[#06b6d4] transition-all duration-300 group-hover:brightness-110"
-              style={{ width: `${Math.round((value / max) * 100)}%`, animationDelay: `${i * 80}ms` }} />
+        <div key={label} className="group text-sm" title={`${label}: ${value}`}>
+          <div className="mb-1.5 flex items-baseline justify-between gap-3">
+            <span className="min-w-0 font-medium capitalize leading-snug text-slate-600">{label}</span>
+            <span className="shrink-0 tabular-nums">
+              <span className="font-bold text-[#0f2a5c]">{value}</span>
+              <span className="ml-2 text-xs text-slate-400">{Math.round((value / max) * 100)}%</span>
+            </span>
           </div>
-          <span className="w-8 shrink-0 text-right font-bold tabular-nums text-[#0f2a5c]">{value}</span>
-          <span className="w-10 shrink-0 text-right text-xs tabular-nums text-slate-400">{Math.round((value / max) * 100)}%</span>
+          <div className="h-3 w-full overflow-hidden rounded-full bg-[#e3ecfa]">
+            <div className="h-full origin-left animate-grow-x rounded-full bg-gradient-to-r from-[#2563eb] to-[#06b6d4] transition-all duration-300 group-hover:brightness-110"
+              style={{ width: `${Math.max(value ? 4 : 0, Math.round((value / max) * 100))}%`, animationDelay: `${i * 80}ms` }} />
+          </div>
         </div>
       ))}
     </div>
@@ -452,22 +456,22 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
         {profile.bio && <p className="mb-4 mt-4 max-w-2xl text-sm leading-relaxed text-slate-600">{profile.bio}</p>}
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[216px_minmax(0,1fr)]">
+      <div className="grid items-start gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
         <DashNav dark label="Doctor sections" active={tab} onSelect={(k) => setTab(k as (typeof TABS)[number])}
           items={TABS.map(name => ({ key: name, label: name, badge: name === 'Pending Studies' ? pending.length : 0 }))} />
         <ViewShell viewKey={tab}>
 
       {/* ------------------------------ Overview ------------------------------ */}
       {tab === 'Overview' && (
-        <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="min-w-0 space-y-7">
-            <div className="stagger grid grid-cols-2 gap-5 xl:grid-cols-4">
+        <div className="grid items-start gap-8 min-[1400px]:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="min-w-0 space-y-8">
+            <div className="stagger grid grid-cols-2 gap-6 xl:grid-cols-4">
               <StatCard label="Appointments today" value={stats.today} sub={fmtDate(t)} />
               <StatCard label="Upcoming booked" value={stats.upcoming} sub="from today onwards" />
               <StatCard label="Pending reports" value={stats.pendingReports} sub="studies awaiting a final report" />
               <StatCard label="Final reports written" value={stats.finalReports} sub="by you" />
             </div>
-            <div className="stagger grid gap-7 lg:grid-cols-2">
+            <div className="stagger grid gap-8 lg:grid-cols-2">
               <CirclesViz title="Reporting queue" subtitle="Pending, signed and booked work"
                 items={[
                   { label: 'Pending reports', value: stats.pendingReports },
@@ -480,7 +484,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
                 series={reportSeries.length > 1 ? reportSeries : [0, stats.finalReports]}
                 onClick={() => setTab('Pending Studies')} />
             </div>
-            <div className="stagger grid gap-5 sm:grid-cols-2">
+            <div className="stagger grid gap-6 sm:grid-cols-2">
               <ShortcutTile title="Pending Studies" summary="Critical AI priority first — report these next" count={pending.length} onClick={() => setTab('Pending Studies')} />
               <ShortcutTile title="Appointments" summary={`${stats.today} today · ${stats.upcoming} upcoming booked`} onClick={() => setTab('Appointments')} />
               <ShortcutTile title="My Reports" summary={`${stats.finalReports} final · ${reportsByStatus[1][1]} drafts`} onClick={() => setTab('My Reports')} />
@@ -489,7 +493,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
               <ShortcutTile title="Department shortcuts" summary="Exam catalog & prices · Our doctors" onClick={() => ctx.go('exams')} />
             </div>
           </div>
-          <div className="stagger space-y-7">
+          <div className="stagger space-y-8">
             <ActivityRail title="Pending studies queue" subtitle="Critical AI priority first"
               emptyText="Every performed study has a final report."
               actionLabel="Open queue" onAction={() => setTab('Pending Studies')}
