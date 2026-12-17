@@ -97,7 +97,7 @@ export function Card({ title, subtitle, children, action, className = '', dark =
   className?: string; dark?: boolean
 }) {
   return (
-    <section className={`min-w-0 rounded-3xl border p-5 transition-shadow duration-300 sm:p-6 ${dark
+    <section className={`min-w-0 rounded-3xl border p-6 transition-shadow duration-300 sm:p-7 ${dark
       ? 'border-transparent bg-gradient-to-br from-[#0b2a5b] via-[#154a99] to-[#0e7490] text-white shadow-lift'
       : 'border-[#e3ecfa] bg-white shadow-card hover:shadow-lift'} ${className}`}>
       {(title || action) && (
@@ -273,13 +273,13 @@ export function WelcomeBanner({ title, text, action }: {
   title: ReactNode; text?: ReactNode; action?: ReactNode
 }) {
   return (
-    <div className="animate-fade-up relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#1d4ed8] via-[#2563eb] to-[#06b6d4] px-6 py-6 text-white shadow-glow sm:px-8">
+    <div className="animate-fade-up relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#1d4ed8] via-[#2563eb] to-[#06b6d4] px-6 py-5 text-white shadow-glow sm:px-7">
       <span aria-hidden className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-white/10" />
       <span aria-hidden className="absolute -bottom-28 right-40 h-56 w-56 rounded-full bg-cyan-300/20" />
       <span aria-hidden className="absolute right-24 top-6 hidden h-16 w-16 rounded-full border-[10px] border-white/15 lg:block" />
       <div className="relative flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-extrabold leading-tight tracking-tight sm:text-[32px]">{title}</h1>
+          <h1 className="text-[24px] font-extrabold leading-tight tracking-tight sm:text-[27px]">{title}</h1>
           {text && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-blue-100">{text}</p>}
         </div>
         {action && <div className="flex shrink-0 flex-wrap gap-2">{action}</div>}
@@ -416,20 +416,32 @@ export function DashNav({ items, active, onSelect, label, extra, dark = false }:
  * cell arrays (ReactNodes). Scrolls horizontally on small screens.
  */
 export function Table({ head, rows }: { head: ReactNode[]; rows: ReactNode[][] }) {
+  const CAP = 8
+  const [expanded, setExpanded] = useState(false)
+  const shown = expanded ? rows : rows.slice(0, CAP)
   return (
+    <div>
     <div className="overflow-x-auto rounded-2xl border border-[#e3ecfa] bg-white">
       <table className="min-w-full divide-y divide-[#e8f0fc] text-sm tabular-nums">
         <thead className="bg-[#f4f8ff] text-left">
           <tr>{head.map((h, i) => <th key={i} className="whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-[.12em] text-slate-500">{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-[#eef4ff] bg-white">
-          {rows.map((cells, i) => (
+          {shown.map((cells, i) => (
             <tr key={i} className="transition-colors duration-150 hover:bg-[#eff6ff]">
               {cells.map((c, j) => <td key={j} className="px-4 py-3 align-top text-slate-700">{c}</td>)}
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+    {rows.length > CAP && (
+      <button type="button" onClick={() => setExpanded(e => !e)}
+        className="mt-3 inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#c7dbfa] bg-white px-4 py-2 text-sm font-semibold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#eff6ff] hover:shadow-card active:scale-[.97]">
+        {expanded ? 'Show less' : `View all ${rows.length} rows`}
+        <span aria-hidden className={`transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`}>▾</span>
+      </button>
+    )}
     </div>
   )
 }

@@ -130,10 +130,22 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   }
 }
 
+
+/* Dashboard restructure motion: view transitions, toasts, bell, circles. */
+@keyframes view-in { from { opacity: 0; transform: translateY(14px) scale(.995); } to { opacity: 1; transform: none; } }
+.animate-view-in { animation: view-in .45s cubic-bezier(.22,1,.36,1) both; }
+@keyframes toast-in { from { opacity: 0; transform: translateX(48px) scale(.96); } to { opacity: 1; transform: none; } }
+.animate-toast-in { animation: toast-in .5s cubic-bezier(.22,1,.36,1) both; }
+@keyframes bell-pulse { 0% { transform: scale(1); } 35% { transform: scale(1.45); } 100% { transform: scale(1); } }
+.animate-bell-pulse { animation: bell-pulse .55s cubic-bezier(.22,1,.36,1) both; }
+@keyframes circle-pop { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: scale(1); } }
+.animate-circle-pop { animation: circle-pop .7s cubic-bezier(.22,1.4,.36,1) both; }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .fade-in, .stagger > *, .reveal, .chart-line, .chart-area, .chart-dot,
-  .animate-fade-up, .animate-grow-bar, .animate-grow-x, .animate-pop, .animate-float {
+  .animate-fade-up, .animate-grow-bar, .animate-grow-x, .animate-pop, .animate-float,
+  .animate-view-in, .animate-toast-in, .animate-bell-pulse, .animate-circle-pop {
     animation: none !important;
   }
   .chart-line { stroke-dashoffset: 0; }

@@ -18,10 +18,14 @@ import {
 } from '../lib/core'
 import {
   Card, Field, inputCls, btnCls, btnGhost, Empty, Badge, StatCard, DashNav, Avatar,
-  WelcomeBanner, ProgressRing,
+  WelcomeBanner,
   Table, fmtDate, nameOf, PriorityBadge, StatusBadge, Modal, ApptTable,
   isDisplayableImage,
 } from '../components/ui'
+import {
+  NotificationBell, ViewShell, ShortcutTile, CirclesViz, HealthCard,
+  ActivityRail, UpcomingList, QuickAction, Capped, type NotifItem,
+} from '../components/dashboard'
 import { supabase } from '../lib/supabase'
 
 type Ctx = {
@@ -162,7 +166,7 @@ const TABS = ['Home', 'Worklist', 'My Studies', 'Equipment & Maintenance', 'All 
 
 export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
   const { db, profile } = ctx
-  const [tab, setTab] = useState<(typeof TABS)[number]>(home ? 'Home' : 'Worklist')
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Home')
   const [dateFilter, setDateFilter] = useState('')
   const [modalityFilter, setModalityFilter] = useState('all')
   const [search, setSearch] = useState('')
@@ -290,6 +294,39 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
   const maintenance = [...db.maintenance]
     .sort((a: any, b: any) => b.maintenance_date.localeCompare(a.maintenance_date))
 
+  const notifItems: NotifItem[] = [
+    ...worklist.slice(0, 10).map((a: any) => ({
+      id: `work-${a.appointment_id}`, view: 'Worklist',
+      title: a.appt_date === today() ? 'Waiting today' : 'Booked on worklist',
+      text: `${patientOfAppointment(db, a)?.full_name ?? 'Patient'} · ${examOf(db, a)?.exam_name ?? ''} on ${fmtDate(a.appt_date)} at ${a.appt_time}.`,
+      time: a.appt_date, status: a.status,
+    })),
+    ...awaitingUpload.slice(0, 6).map((s: any) => ({
+      id: `upload-${s.study_id}`, view: 'My Studies',
+      title: 'Study awaiting upload',
+      text: `Study #${s.study_id} · ${s.body_part} · ${fmtDate(s.study_date)} has no images yet.`,
+      time: s.study_date, status: s.status,
+    })),
+    ...maintenance.filter((m: any) => m.status !== 'done').slice(0, 6).map((m: any) => ({
+      id: `maint-${m.maintenance_id}-${m.status}`, view: 'Equipment & Maintenance',
+      title: 'Maintenance open',
+      text: `${nameOf(db, 'equipment', 'equipment_id', m.equipment_id)} · ${String(m.status).replace(/_/g, ' ')} · ${fmtDate(m.maintenance_date)}`,
+      time: m.maintenance_date, status: m.status,
+    })),
+    ...db.equipment.filter((e: any) => e.status !== 'active').map((e: any) => ({
+      id: `equip-${e.equipment_id}-${e.status}`, view: 'Equipment & Maintenance',
+      title: 'Machine down',
+      text: `${e.name} (${e.modality_type}) is ${e.status} and cannot be booked.`,
+      status: e.status,
+    })),
+  ].sort((x, y) => String(y.time ?? '').localeCompare(String(x.time ?? ''))).slice(0, 20)
+  const studySeries = (() => {
+    const byDate: Record<string, number> = {}
+    for (const s of myStudies) byDate[s.study_date] = (byDate[s.study_date] ?? 0) + 1
+    let run = 0
+    return Object.keys(byDate).sort().map(d => (run += byDate[d]))
+  })()
+
   if (!profile) {
     return (
       <Card title="Staff profile not found">
@@ -306,58 +343,72 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
         <WelcomeBanner
           title={<span className="flex items-center gap-4"><Avatar name={profile.full_name} className="h-14 w-14 text-base ring-4 ring-white/25" />{profile.full_name}</span>}
           text={`Radiology technician · ${profile.shift} shift · ${profile.certification} · ${profile.phone}`}
-          action={<button className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => ctx.go('profile')}>Edit profile</button>} />
-        <div className="stagger mt-5 grid grid-cols-2 gap-4 md:grid-cols-4">
-          <StatCard label="Waiting worklist" value={worklist.length} sub="booked, not yet performed" />
-          <StatCard label="Studies I performed" value={myStudies.length} sub="all time" />
-          <StatCard label="Images I uploaded" value={myImageCount} sub="across my studies" />
-          <StatCard label="Machines active / down" value={`${activeMachines} / ${downMachines}`}
-            sub={downMachines ? 'down machines cannot be booked' : 'whole fleet available'} />
-        </div>
+          action={<>
+            <NotificationBell items={notifItems} tables={['appointments', 'studies', 'maintenance', 'equipment']}
+              channelKey={`technician-${profile.technician_id}`} reload={ctx.reload}
+              onNavigate={(v) => setTab(v as (typeof TABS)[number])} />
+            <button className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => ctx.go('profile')}>Edit profile</button></>} />
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[216px_minmax(0,1fr)]">
         <DashNav dark label="Technician sections" active={tab} onSelect={(k) => setTab(k as (typeof TABS)[number])}
           items={TABS.map(name => ({ key: name, label: name, badge: name === 'Worklist' ? worklist.length : 0 }))} />
-        <div className="min-w-0 space-y-6">
+        <ViewShell viewKey={tab}>
 
       {tab === 'Home' && (
-        <div className="stagger grid gap-6 lg:grid-cols-2">
-          <Card title="Today's worklist" subtitle="Booked today, not yet performed"
-            action={<button className={btnCls} onClick={() => setTab('Worklist')}>Open worklist</button>}>
-            {todayWorklist.length === 0
-              ? <Empty title="Nothing booked today" text="Today's waiting appointments will appear here." />
-              : <ApptTable db={db} showMachine appts={todayWorklist} />}
-          </Card>
-          <Card title="Machine status" subtitle="Admin and technician only"
-            action={<button className={btnGhost} onClick={() => setTab('Equipment & Maintenance')}>Equipment & maintenance</button>}>
-            <div className="space-y-2 text-sm">
-              {db.equipment.map((e: any) => (
-                <div key={e.equipment_id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-4 py-2.5">
-                  <span className="font-semibold">{e.name}</span>
-                  <span className="text-slate-500">{e.modality_type}</span>
-                  <StatusBadge status={e.status} />
-                </div>))}
+        <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0 space-y-7">
+            <div className="stagger grid grid-cols-2 gap-5 xl:grid-cols-4">
+              <StatCard label="Waiting worklist" value={worklist.length} sub="booked, not yet performed" />
+              <StatCard label="Studies I performed" value={myStudies.length} sub="all time" />
+              <StatCard label="Images I uploaded" value={myImageCount} sub="across my studies" />
+              <StatCard label="Machines active / down" value={`${activeMachines} / ${downMachines}`}
+                sub={downMachines ? 'down machines cannot be booked' : 'whole fleet available'} />
             </div>
-          </Card>
-          <Card title="Fleet availability" subtitle="Machines ready to be booked right now">
-            <div className="flex flex-wrap items-center justify-center gap-8 py-2">
-              <ProgressRing value={activeMachines} max={Math.max(1, db.equipment.length)} label="Machines active" />
-              <div className="space-y-2 text-sm">
-                <p className="flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-full bg-[#2563eb]" />Active <span className="ml-auto pl-6 font-bold tabular-nums text-[#0f2a5c]">{activeMachines}</span></p>
-                <p className="flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-full bg-[#e3ecfa]" />Down <span className="ml-auto pl-6 font-bold tabular-nums text-[#0f2a5c]">{downMachines}</span></p>
-              </div>
+            <div className="stagger grid gap-7 lg:grid-cols-2">
+              <CirclesViz title="Shift at a glance" subtitle="Waiting, performed and fleet"
+                items={[
+                  { label: 'Waiting worklist', value: worklist.length },
+                  { label: 'Studies performed', value: myStudies.length, sub: 'by you' },
+                  { label: 'Machines active', value: activeMachines, sub: `${downMachines} down` },
+                ]} />
+              <HealthCard title="Fleet availability"
+                pct={db.equipment.length ? (activeMachines / db.equipment.length) * 100 : 100}
+                label={`${activeMachines} of ${db.equipment.length} machines ready to be booked`}
+                series={studySeries.length > 1 ? studySeries : [0, myStudies.length]}
+                onClick={() => setTab('Equipment & Maintenance')} />
             </div>
-          </Card>
-          <Card title="Studies awaiting upload" subtitle="Performed studies with no images yet"
-            action={<button className={btnGhost} onClick={() => setTab('My Studies')}>My studies</button>}>
-            {awaitingUpload.length === 0
-              ? <Empty title="No studies awaiting upload" text="Every performed study has images." />
-              : <ul className="space-y-2 text-sm">{awaitingUpload.slice(0, 5).map((s: any) => (
-                  <li key={s.study_id} className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
-                    Study #{s.study_id} · {s.body_part} · {fmtDate(s.study_date)} · {nameOf(db, 'equipment', 'equipment_id', s.equipment_id)}
-                  </li>))}</ul>}
-          </Card>
+            <div className="stagger grid gap-5 sm:grid-cols-2">
+              <ShortcutTile title="Worklist" summary={`${todayWorklist.length} booked today · ${worklist.length} waiting`} count={worklist.length} onClick={() => setTab('Worklist')} />
+              <ShortcutTile title="My Studies" summary={`${myStudies.length} performed · ${awaitingUpload.length} awaiting upload`} count={awaitingUpload.length} onClick={() => setTab('My Studies')} />
+              <ShortcutTile title="Equipment & Maintenance" summary={`${activeMachines} active · ${downMachines} down · maintenance records`} onClick={() => setTab('Equipment & Maintenance')} />
+              <ShortcutTile title="All Studies" summary="Search every study in the department" onClick={() => setTab('All Studies')} />
+              <ShortcutTile title="Assistant chat" summary="Ask about exams and preparation" onClick={() => ctx.go('chat')} />
+              <ShortcutTile title="Edit profile" summary="Your details and account information" onClick={() => ctx.go('profile')} />
+            </div>
+          </div>
+          <div className="stagger space-y-7">
+            <ActivityRail title="Machine status" subtitle="Admin and technician only"
+              emptyText="No machines registered yet."
+              actionLabel="Equipment" onAction={() => setTab('Equipment & Maintenance')}
+              items={db.equipment.slice(0, 6).map((e: any) => ({
+                id: `m-${e.equipment_id}`, title: e.name, sub: e.modality_type, status: e.status,
+                onClick: () => setTab('Equipment & Maintenance'),
+              }))} />
+            <UpcomingList title="Today's worklist" subtitle="Booked today, not yet performed"
+              emptyText="Today's waiting appointments will appear here."
+              actionLabel="Open worklist" onAction={() => setTab('Worklist')}
+              items={todayWorklist.slice(0, 4).map((a: any) => ({
+                id: `t-${a.appointment_id}`,
+                dateLabel: fmtDate(a.appt_date).replace(/^\w+, /, ''),
+                title: patientOfAppointment(db, a)?.full_name ?? 'Patient',
+                sub: `${a.appt_time} · ${examOf(db, a)?.exam_name ?? ''} · ${nameOf(db, 'equipment', 'equipment_id', a.equipment_id)}`,
+                status: a.status, onClick: () => setTab('Worklist'),
+              }))} />
+            <QuickAction title="Department team" summary="Radiologists reporting your studies"
+              people={db.doctors.map((d: any) => d.full_name)}
+              buttonLabel="Open worklist" onClick={() => setTab('Worklist')} />
+          </div>
         </div>
       )}
 
@@ -463,7 +514,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 text="Studies you perform from the worklist will appear here."
                 action={<button className={btnCls} onClick={() => setTab('Worklist')}>Open worklist</button>} />
             </Card>
-          ) : myStudies.map((s: any) => {
+          ) : <Capped>{myStudies.map((s: any) => {
             const a = apptOfStudy(db, s)
             const patient = a ? patientOfAppointment(db, a) : undefined
             const ai = aiOfStudy(db, s.study_id)
@@ -495,7 +546,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 </div>
               </Card>
             )
-          })}
+          })}</Capped>}
         </div>
       )}
 
@@ -698,7 +749,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
           )}
         </Modal>
       )}
-        </div>
+        </ViewShell>
       </div>
     </div>
   )

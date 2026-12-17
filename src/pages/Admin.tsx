@@ -22,6 +22,10 @@ import {
   WelcomeBanner, AnimatedNumber,
 } from '../components/ui'
 import { accessToken } from '../lib/supabase'
+import {
+  NotificationBell, ViewShell, ShortcutTile, CirclesViz, HealthCard,
+  ActivityRail, UpcomingList, QuickAction, Capped, type NotifItem,
+} from '../components/dashboard'
 
 type Ctx = {
   db: any
@@ -385,7 +389,7 @@ function MaintenanceForm({ ctx }: { ctx: Ctx }) {
 // Main admin dashboard
 // ---------------------------------------------------------------------------
 const TABS = [
-  'Overview', 'Appointments', 'Studies & Reports', 'Exams',
+  'Overview', 'Analytics', 'Appointments', 'Studies & Reports', 'Exams',
   'Equipment & Maintenance', 'Users', 'Contact Inbox', 'Database',
 ] as const
 
@@ -609,6 +613,36 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
   // ---- Database reload (data lives in Postgres now) ----------------------
   const resetDemo = () => { ctx.reload?.(); ctx.flash('Data reloaded from the database.') }
 
+  const notifItems: NotifItem[] = [
+    ...unread.slice(0, 8).map((m: any) => ({
+      id: `msg-${m.message_id}-unread`, view: 'Contact Inbox',
+      title: 'Unread contact message', text: `${m.subject} — ${m.sender_name}`,
+      time: m.sent_at, status: m.status,
+    })),
+    ...pendingList.slice(0, 8).map((s: any) => {
+      const a = apptOfStudy(db, s)
+      const ai = aiOfStudy(db, s.study_id)
+      return {
+        id: `pending-${s.study_id}`, view: 'Studies & Reports',
+        title: ai?.priority === 'critical' ? 'Critical study pending report' : 'Study pending report',
+        text: `${a ? patientOfAppointment(db, a)?.full_name : 'Patient'} · ${a ? examOf(db, a)?.exam_name : s.body_part} · ${fmtDate(s.study_date)}`,
+        time: s.study_date, status: s.status,
+      }
+    }),
+    ...sortedAppts.slice(0, 8).map((a: any) => ({
+      id: `appt-${a.appointment_id}-${a.status}`, view: 'Appointments',
+      title: a.status === 'cancelled' ? 'Appointment cancelled' : 'Appointment booked',
+      text: `${patientOfAppointment(db, a)?.full_name ?? 'Patient'} · ${examOf(db, a)?.exam_name ?? ''} on ${fmtDate(a.appt_date)} at ${a.appt_time}.`,
+      time: a.appt_date, status: a.status,
+    })),
+    ...db.maintenance.filter((m: any) => m.status !== 'done').slice(0, 6).map((m: any) => ({
+      id: `maint-${m.maintenance_id}-${m.status}`, view: 'Equipment & Maintenance',
+      title: 'Maintenance open',
+      text: `${nameOf(db, 'equipment', 'equipment_id', m.equipment_id)} · ${String(m.status).replace(/_/g, ' ')} · ${fmtDate(m.maintenance_date)}`,
+      time: m.maintenance_date, status: m.status,
+    })),
+  ].sort((x, y) => String(y.time).localeCompare(String(x.time))).slice(0, 20)
+
   const tabBadges: Record<string, number> = {
     'Studies & Reports': stats.pendingReports,
     'Contact Inbox': stats.unreadContacts,
@@ -619,27 +653,95 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       <div>
         <WelcomeBanner title={home ? "Admin home" : "Department administration"}
           text="Live numbers from the 16 Phase 1 tables — nothing here is hard-coded"
-          action={<button className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => ctx.go('exams')}>Public exam catalog</button>} />
-        <div className="stagger mt-5 grid grid-cols-2 gap-4 md:grid-cols-4">
-          <StatCard label="Revenue (booked + completed)" value={money(stats.revenue)}
-            sub="cancelled appointments excluded" />
-          <StatCard label="Completed revenue" value={money(stats.completedRevenue)}
-            sub="performed visits only" />
-          <StatCard label="Pending reports" value={stats.pendingReports}
-            sub="studies awaiting a final report" />
-          <StatCard label="Unread contact messages" value={stats.unreadContacts}
-            sub="waiting in the inbox" />
-        </div>
+          action={<>
+            <NotificationBell items={notifItems}
+              tables={['appointments', 'studies', 'reports', 'contact_messages', 'maintenance']}
+              channelKey="admin" reload={ctx.reload}
+              onNavigate={(v) => setTab(v as (typeof TABS)[number])} />
+            <button className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => ctx.go('exams')}>Public exam catalog</button></>} />
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[216px_minmax(0,1fr)]">
         <DashNav dark label="Admin sections" active={tab} onSelect={(k) => setTab(k as (typeof TABS)[number])}
           items={TABS.map(name => ({ key: name, label: name, badge: tabBadges[name] || 0 }))} />
-        <div className="min-w-0 space-y-6">
+        <ViewShell viewKey={tab}>
 
       {/* ------------------------------- Overview ------------------------------ */}
       {tab === 'Overview' && (
-        <div className="space-y-6">
+        <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0 space-y-7">
+            <div className="stagger grid grid-cols-2 gap-5 xl:grid-cols-4">
+              <StatCard label="Revenue (booked + completed)" value={money(stats.revenue)}
+                sub="cancelled appointments excluded" />
+              <StatCard label="Appointments" value={stats.appointments} sub={`${stats.patients} patients · ${stats.doctors} doctors`} />
+              <StatCard label="Pending reports" value={stats.pendingReports}
+                sub="studies awaiting a final report" />
+              <StatCard label="Unread contact messages" value={stats.unreadContacts}
+                sub="waiting in the inbox" />
+            </div>
+            <div className="stagger grid gap-7 lg:grid-cols-2">
+              <CirclesViz title="Department pipeline" subtitle="Appointments become studies, studies become signed reports"
+                items={[
+                  { label: 'Appointments', value: stats.appointments },
+                  { label: 'Studies', value: stats.studies },
+                  { label: 'Final reports', value: stats.finalReports },
+                ]} />
+              <HealthCard title="Report completion"
+                pct={stats.studies ? (stats.finalReports / stats.studies) * 100 : 100}
+                label={`${stats.finalReports} of ${stats.studies} studies signed · ${stats.pendingReports} pending`}
+                series={stats.bookingsTrend.map((p: any) => p.count)}
+                onClick={() => setTab('Analytics')} />
+            </div>
+            <div className="stagger grid gap-5 sm:grid-cols-2">
+              <ShortcutTile title="Analytics" summary="Charts, funnel, trend and equipment usage" onClick={() => setTab('Analytics')} />
+              <ShortcutTile title="Appointments" summary={`${stats.appointments} total · search and manage`} onClick={() => setTab('Appointments')} />
+              <ShortcutTile title="Studies & Reports" summary={`${stats.studies} studies · ${stats.pendingReports} pending reports`} count={stats.pendingReports} onClick={() => setTab('Studies & Reports')} />
+              <ShortcutTile title="Exams" summary={`${db.exam_catalog.length} exams in the catalog`} onClick={() => setTab('Exams')} />
+              <ShortcutTile title="Equipment & Maintenance" summary={`${stats.openMaintenance} open maintenance · ${money(stats.maintenanceCost)} total cost`} count={stats.openMaintenance} onClick={() => setTab('Equipment & Maintenance')} />
+              <ShortcutTile title="Users" summary={`${stats.patients} patients · ${stats.doctors} doctors · ${stats.technicians} technicians`} onClick={() => setTab('Users')} />
+              <ShortcutTile title="Contact Inbox" summary={`${stats.unreadContacts} unread messages`} count={stats.unreadContacts} onClick={() => setTab('Contact Inbox')} />
+              <ShortcutTile title="Database" summary="Browse the 16 Phase 1 tables" onClick={() => setTab('Database')} />
+            </div>
+          </div>
+          <div className="stagger space-y-7">
+            <ActivityRail title="Recent activity" subtitle="Latest appointments, messages and alerts"
+              emptyText="Bookings and messages will appear here."
+              actionLabel="Analytics" onAction={() => setTab('Analytics')}
+              items={notifItems.slice(0, 6).map(n => ({
+                id: n.id, title: n.title, sub: n.text, status: n.status, time: n.time,
+                onClick: () => setTab(n.view as (typeof TABS)[number]),
+              }))} />
+            <UpcomingList title="Recent appointments" subtitle="Latest dates first"
+              emptyText="Bookings will appear here."
+              actionLabel="Manage" onAction={() => setTab('Appointments')}
+              items={sortedAppts.slice(0, 4).map((a: any) => ({
+                id: `r-${a.appointment_id}`,
+                dateLabel: fmtDate(a.appt_date).replace(/^\w+, /, ''),
+                title: patientOfAppointment(db, a)?.full_name ?? 'Patient',
+                sub: `${a.appt_time} · ${examOf(db, a)?.exam_name ?? ''} · ${nameOf(db, 'equipment', 'equipment_id', a.equipment_id)}`,
+                status: a.status, onClick: () => setTab('Appointments'),
+              }))} />
+            <QuickAction title="Department team" summary="Doctors and technicians on the roster"
+              people={[...db.doctors.map((d: any) => d.full_name), ...db.technicians.map((x: any) => x.full_name)]}
+              buttonLabel="Manage users" onClick={() => setTab('Users')} />
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------- Analytics ------------------------------ */}
+      {tab === 'Analytics' && (
+        <div className="space-y-7">
+          <div className="stagger grid grid-cols-2 gap-5 md:grid-cols-4">
+            <StatCard label="Revenue (booked + completed)" value={money(stats.revenue)}
+              sub="cancelled appointments excluded" />
+            <StatCard label="Completed revenue" value={money(stats.completedRevenue)}
+              sub="performed visits only" />
+            <StatCard label="Pending reports" value={stats.pendingReports}
+              sub="studies awaiting a final report" />
+            <StatCard label="Unread contact messages" value={stats.unreadContacts}
+              sub="waiting in the inbox" />
+          </div>
+
           <div className="stagger grid grid-cols-2 gap-4 md:grid-cols-4">
             <StatCard label="Patients" value={stats.patients} />
             <StatCard label="Doctors" value={stats.doctors} />
@@ -654,7 +756,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               sub="all records, all machines" />
           </div>
 
-          <div className="stagger grid gap-4 lg:grid-cols-3 [&>section:nth-child(3)]:lg:col-span-2 [&>section:nth-child(7)]:lg:col-span-2">
+          <div className="stagger grid gap-7 lg:grid-cols-3 [&>section:nth-child(3)]:lg:col-span-2 [&>section:nth-child(7)]:lg:col-span-2">
             <Card title="Appointments by status" subtitle="Booked, completed and cancelled visits">
               <BarChart data={Object.entries(stats.byStatus) as [string, number][]} />
             </Card>
@@ -686,7 +788,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             </Card>
           </div>
 
-          <div className="stagger grid gap-4 lg:grid-cols-3">
+          <div className="stagger grid gap-7 lg:grid-cols-3">
             <Card title="Maintenance alerts" subtitle="Open work and machines that cannot be booked"
               action={<button className={btnGhost} onClick={() => setTab('Equipment & Maintenance')}>Equipment & maintenance</button>}>
               {db.maintenance.filter((m: any) => m.status !== 'done').length === 0 &&
@@ -1150,7 +1252,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 : `No ${inboxFilter} messages right now.`} />
           ) : (
             <div className="space-y-3">
-              {shownMessages.map((m: any) => (
+              <Capped>{shownMessages.map((m: any) => (
                 <div key={m.message_id} className="rounded-2xl border border-slate-200 p-4 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-[#0f2a5c]">{m.subject}</span>
@@ -1182,7 +1284,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                     )}
                   </div>
                 </div>
-              ))}
+              ))}</Capped>
             </div>
           )}
         </Card>
@@ -1287,7 +1389,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
           </Modal>
         )
       })()}
-        </div>
+        </ViewShell>
       </div>
     </div>
   )

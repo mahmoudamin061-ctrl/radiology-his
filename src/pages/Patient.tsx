@@ -14,8 +14,12 @@ import {
 import {
   type Ctx, Card, Field, inputCls, btnCls, btnGhost, btnDanger, Err, Empty,
   Badge, StatCard, money, fmtDate, nameOf, ApptTable,
-  StatusBadge, SectionTitle, Modal, isDisplayableImage, DashNav, WelcomeBanner, ProgressBar,
+  StatusBadge, Modal, isDisplayableImage, DashNav, WelcomeBanner,
 } from '../components/ui'
+import {
+  NotificationBell, ViewShell, ShortcutTile, CirclesViz, HealthCard,
+  ActivityRail, UpcomingList, QuickAction, Capped, type NotifItem,
+} from '../components/dashboard'
 
 type Tab = 'overview' | 'book' | 'appointments' | 'studies' | 'reports'
 const TABS: [Tab, string][] = [
@@ -166,6 +170,27 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
     })),
   ]
 
+  const notifItems: NotifItem[] = [
+    ...myAppts.filter((a: any) => a.status !== 'completed').slice(0, 8).map((a: any) => ({
+      id: `appt-${a.appointment_id}-${a.status}`, view: 'appointments',
+      title: a.status === 'cancelled' ? 'Appointment cancelled' : 'Upcoming appointment',
+      text: `${examOfAppt(a)?.exam_name || 'Scan'} with ${nameOf(db, 'doctors', 'doctor_id', a.doctor_id)} on ${fmtDate(a.appt_date)} at ${a.appt_time}.`,
+      time: a.appt_date, status: a.status,
+    })),
+    ...myReports.slice(0, 8).map((r: any) => ({
+      id: `report-${r.report_id}-${r.status}`, view: 'reports',
+      title: r.status === 'final' ? 'Report ready' : 'Report being prepared',
+      text: `${examOfAppt(apptOf(db.studies.find((x: any) => x.study_id === r.study_id)))?.exam_name || 'Study'} — ${nameOf(db, 'doctors', 'doctor_id', r.doctor_id)}.`,
+      time: r.report_date, status: r.status,
+    })),
+    ...myStudies.slice(0, 8).map((s: any) => ({
+      id: `study-${s.study_id}-${s.status}`, view: 'studies',
+      title: 'Study performed',
+      text: `${examOfAppt(apptOf(s))?.exam_name || s.body_part} on ${fmtDate(s.study_date)}.`,
+      time: s.study_date, status: s.status,
+    })),
+  ].sort((x, y) => String(y.time).localeCompare(String(x.time))).slice(0, 20)
+
   const print = (report: any) => {
     setPrintReport(report)
     setTimeout(() => window.print(), 80) // let the print-only area render first
@@ -176,7 +201,12 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
       <div className="space-y-6 print:hidden">
         <WelcomeBanner title={`Hello, ${patient.full_name}`}
           text="Book scans, follow your studies and read your signed reports."
-          action={<button type="button" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => setTab('book')}>Book a scan</button>} />
+          action={<>
+            <NotificationBell items={notifItems} tables={['appointments', 'studies', 'reports']}
+              channelKey={`patient-${patient.patient_id}`} reload={ctx.reload}
+              onNavigate={(v) => setTab(v as Tab)} />
+            <button type="button" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => setTab('book')}>Book a scan</button>
+          </>} />
 
         <div className="grid items-start gap-6 lg:grid-cols-[216px_minmax(0,1fr)]">
           <DashNav label="Patient sections" active={tab} onSelect={(k) => setTab(k as Tab)}
@@ -185,79 +215,63 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
               <button type="button" className="flex min-h-[44px] items-center rounded-2xl px-4 py-2.5 text-left text-sm font-medium text-slate-600 transition-all duration-300 hover:translate-x-0.5 hover:bg-[#eff6ff] hover:text-[#1d4ed8] lg:w-full" onClick={() => ctx.go('chat')}>Assistant chat</button>
               <button type="button" className="flex min-h-[44px] items-center rounded-2xl px-4 py-2.5 text-left text-sm font-medium text-slate-600 transition-all duration-300 hover:translate-x-0.5 hover:bg-[#eff6ff] hover:text-[#1d4ed8] lg:w-full" onClick={() => ctx.go('profile')}>My profile</button>
             </>} />
-          <div className="min-w-0 space-y-6">
+          <ViewShell viewKey={tab}>
 
         {/* ============================ OVERVIEW ============================ */}
         {tab === 'overview' && (
-          <div className="space-y-6">
-            <div className="stagger grid grid-cols-2 gap-4 xl:grid-cols-4">
-              <StatCard label="Upcoming appointments" value={upcoming.length} />
-              <StatCard label="Completed visits" value={completed.length} />
-              <StatCard label="Studies performed" value={myStudies.length} />
-              <StatCard label="Reports ready" value={finalReports.length} sub="final, doctor-signed" />
-            </div>
-            <Card title="Your care journey" subtitle="From booking to a signed report, at a glance">
-              <div className="grid gap-5 sm:grid-cols-3">
-                {([
-                  ['Visits completed', completed.length, Math.max(1, completed.length + upcoming.length)],
-                  ['Studies performed', myStudies.length, Math.max(1, completed.length)],
-                  ['Reports ready', finalReports.length, Math.max(1, myStudies.length)],
-                ] as [string, number, number][]).map(([label, value, max]) => (
-                  <div key={label} className="group" title={`${label}: ${value} of ${max}`}>
-                    <div className="mb-2 flex items-baseline justify-between gap-2">
-                      <span className="text-sm font-semibold text-slate-600">{label}</span>
-                      <span className="text-sm font-extrabold tabular-nums text-[#0f2a5c]">{value}<span className="font-semibold text-slate-400"> / {max}</span></span>
-                    </div>
-                    <ProgressBar value={value} max={max} />
-                  </div>
-                ))}
+          <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="min-w-0 space-y-7">
+              <div className="stagger grid grid-cols-2 gap-5 xl:grid-cols-4">
+                <StatCard label="Upcoming appointments" value={upcoming.length} />
+                <StatCard label="Completed visits" value={completed.length} />
+                <StatCard label="Studies performed" value={myStudies.length} />
+                <StatCard label="Reports ready" value={finalReports.length} sub="final, doctor-signed" />
               </div>
-            </Card>
-            <div className="stagger grid gap-6 lg:grid-cols-2">
-              <Card title="Next appointment" subtitle="Your soonest booked visit and how to prepare"
-                action={<button type="button" className={btnCls} onClick={() => setTab('book')}>Book a scan</button>}>
-                {upcoming[0] ? (
-                  <div className="space-y-2 text-sm text-slate-600">
-                    <p className="text-base font-bold text-[#0f2a5c]">{examOfAppt(upcoming[0])?.exam_name}</p>
-                    <p>{fmtDate(upcoming[0].appt_date)} at {upcoming[0].appt_time} · {nameOf(db, 'doctors', 'doctor_id', upcoming[0].doctor_id)}</p>
-                    <p className="rounded-xl bg-teal-50 px-3 py-2 text-teal-900">
-                      <span className="font-bold">Preparation:</span> {examOfAppt(upcoming[0])?.preparation || 'No special preparation.'}
-                    </p>
-                  </div>
-                ) : <Empty title="No upcoming appointment" text="Book your next scan when you are ready." />}
-              </Card>
-              <Card title="Ready reports" subtitle="Final, doctor-signed reports"
-                action={<button type="button" className={btnGhost} onClick={() => setTab('reports')}>My reports</button>}>
-                {finalReports.length === 0
-                  ? <Empty title="No ready reports yet" text="Final reports appear here after the doctor signs them." />
-                  : <ul className="space-y-2 text-sm">{finalReports.slice(0, 3).map((r: any) => (
-                      <li key={r.report_id} className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
-                        <span className="font-semibold">{examOfAppt(apptOf(db.studies.find((x: any) => x.study_id === r.study_id)))?.exam_name || 'Study'}</span>
-                        <span className="text-slate-500"> · signed {fmtDate(r.report_date)}</span>
-                      </li>))}</ul>}
-              </Card>
+              <div className="stagger grid gap-7 lg:grid-cols-2">
+                <CirclesViz title="Your care at a glance" subtitle="Visits, studies and signed reports"
+                  items={[
+                    { label: 'Completed visits', value: completed.length },
+                    { label: 'Studies performed', value: myStudies.length },
+                    { label: 'Reports ready', value: finalReports.length, sub: 'doctor-signed' },
+                  ]} />
+                <HealthCard title="Your care journey"
+                  pct={myStudies.length ? (finalReports.length / myStudies.length) * 100 : 0}
+                  label={`${finalReports.length} of ${myStudies.length} studies have a signed report`}
+                  series={[completed.length, myStudies.length, finalReports.length]}
+                  onClick={() => setTab('reports')} />
+              </div>
+              <div className="stagger grid gap-5 sm:grid-cols-2">
+                <ShortcutTile title="Book Appointment" summary="Pick an exam, date and free slot" onClick={() => setTab('book')} />
+                <ShortcutTile title="My Appointments" summary={`${upcoming.length} upcoming · ${completed.length} completed`} count={upcoming.length} onClick={() => setTab('appointments')} />
+                <ShortcutTile title="My Studies" summary={`${myStudies.length} studies with images and AI assist`} onClick={() => setTab('studies')} />
+                <ShortcutTile title="My Reports" summary={`Ready reports: ${finalReports.length} final, doctor-signed`} count={finalReports.length} onClick={() => setTab('reports')} />
+                <ShortcutTile title="Assistant chat" summary="Ask about exams, preparation and results" onClick={() => ctx.go('chat')} />
+                <ShortcutTile title="My profile" summary="Your details and account information" onClick={() => ctx.go('profile')} />
+              </div>
             </div>
-            <Card title="Notifications" subtitle="Derived live from your appointments, studies and reports."
-              action={<button type="button" className={btnCls} onClick={() => setTab('book')}>Book a scan</button>}>
-              {notifications.length === 0
-                ? <Empty title="Nothing new" text="Book your first scan and updates will appear here." />
-                : (
-                  <ul className="space-y-2">
-                    {notifications.map((n, i) => (
-                      <li key={i}>
-                        <button type="button" onClick={() => n.go && setTab(n.go)}
-                          className="flex w-full items-start gap-3 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-left text-sm text-slate-700 hover:border-teal-300">
-                          <Badge tone={n.tone as any}>{n.tone === 'green' ? 'Report' : n.tone === 'amber' ? 'Waiting' : 'Visit'}</Badge>
-                          <span>{n.text}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-            </Card>
-            <Card title="Next appointments">
-              <ApptTable db={db} appts={upcoming.slice(0, 3)} />
-            </Card>
+            <div className="stagger space-y-7">
+              <ActivityRail title="Notifications" subtitle="Live from your appointments, studies and reports"
+                emptyText="Book your first scan and updates will appear here."
+                actionLabel="Book a scan" onAction={() => setTab('book')}
+                items={notifications.slice(0, 6).map((n, i) => ({
+                  id: `n-${i}`, title: n.tone === 'green' ? 'Report ready' : n.tone === 'amber' ? 'Waiting for report' : 'Upcoming visit',
+                  sub: n.text, status: n.tone === 'green' ? 'final' : n.tone === 'amber' ? 'performed' : 'booked',
+                  onClick: () => n.go && setTab(n.go),
+                }))} />
+              <UpcomingList title="Next appointment" subtitle="Your soonest booked visits"
+                emptyText="Book your next scan when you are ready."
+                actionLabel="View all" onAction={() => setTab('appointments')}
+                items={upcoming.slice(0, 4).map((a: any) => ({
+                  id: `u-${a.appointment_id}`,
+                  dateLabel: fmtDate(a.appt_date).replace(/^\w+, /, ''),
+                  title: examOfAppt(a)?.exam_name || 'Scan',
+                  sub: `${a.appt_time} · ${nameOf(db, 'doctors', 'doctor_id', a.doctor_id)} · Preparation: ${examOfAppt(a)?.preparation || 'No special preparation.'}`,
+                  status: a.status, onClick: () => setTab('appointments'),
+                }))} />
+              <QuickAction title="Your radiologists" summary="The department team reporting your studies"
+                people={db.doctors.map((d: any) => d.full_name)}
+                buttonLabel="Book a scan" onClick={() => setTab('book')} />
+            </div>
           </div>
         )}
 
@@ -345,8 +359,8 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
             ? <Empty title="No studies yet" text="After the technician performs your scan, the study, its images and the AI-assist record appear here."
                 action={<button type="button" className={btnCls} onClick={() => setTab('book')}>Book a scan</button>} />
             : (
-              <div className="grid gap-4 lg:grid-cols-2">
-                {myStudies.map((s: any) => {
+              <div className="grid gap-6 lg:grid-cols-2">
+                <Capped>{myStudies.map((s: any) => {
                   const a = apptOf(s); const x = examOfAppt(a)
                   const ai = aiOfStudy(db, s.study_id)
                   const report = reportOfStudy(db, s.study_id)
@@ -411,7 +425,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                       </p>
                     </Card>
                   )
-                })}
+                })}</Capped>
               </div>
             )
         )}
@@ -421,8 +435,8 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
           myReports.length === 0
             ? <Empty title="No reports yet" text="Final doctor reports will appear here after your study is reported." />
             : (
-              <div className="space-y-4">
-                {myReports.map((r: any) => {
+              <div className="space-y-6">
+                <Capped>{myReports.map((r: any) => {
                   const s = db.studies.find((x: any) => x.study_id === r.study_id)
                   const x = examOfAppt(apptOf(s))
                   if (r.status !== 'final') {
@@ -459,7 +473,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                       </div>
                     </Card>
                   )
-                })}
+                })}</Capped>
               </div>
             )
         )}
@@ -489,7 +503,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
             </div>
           </Modal>
         )}
-        </div>
+        </ViewShell>
       </div>
       </div>
 

@@ -20,6 +20,10 @@ import {
   Table, money, fmtDate, nameOf, ApptTable, PriorityBadge, StatusBadge, Modal,
   isDisplayableImage,
 } from '../components/ui'
+import {
+  NotificationBell, ViewShell, ShortcutTile, CirclesViz, HealthCard,
+  ActivityRail, UpcomingList, QuickAction, Capped, type NotifItem,
+} from '../components/dashboard'
 
 type Ctx = {
   db: any
@@ -28,6 +32,7 @@ type Ctx = {
   go: (view: string) => void
   user: any
   profile: any
+  reload?: () => Promise<void>
 }
 
 // ---------------------------------------------------------------------------
@@ -390,6 +395,37 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
     else ctx.flash(`${DAY_NAMES[row.day_of_week]} hours removed.`)
   }
 
+  const notifItems: NotifItem[] = [
+    ...pending.slice(0, 10).map((s: any) => {
+      const a = apptOfStudy(db, s)
+      const ai = aiOfStudy(db, s.study_id)
+      return {
+        id: `pending-${s.study_id}`, view: 'Pending Studies',
+        title: ai?.priority === 'critical' ? 'Critical study awaiting report' : 'Study awaiting report',
+        text: `${a ? patientOfAppointment(db, a)?.full_name : 'Patient'} · ${a ? examOf(db, a)?.exam_name : s.body_part} · ${fmtDate(s.study_date)}`,
+        time: s.study_date, status: s.status,
+      }
+    }),
+    ...myAppts.filter((a: any) => a.status === 'booked' && a.appt_date >= t).slice(0, 8).map((a: any) => ({
+      id: `appt-${a.appointment_id}-booked`, view: 'Appointments',
+      title: 'Booked appointment',
+      text: `${patientOfAppointment(db, a)?.full_name ?? 'Patient'} · ${examOf(db, a)?.exam_name ?? ''} on ${fmtDate(a.appt_date)} at ${a.appt_time}.`,
+      time: a.appt_date, status: a.status,
+    })),
+    ...myAppts.filter((a: any) => a.status === 'cancelled').slice(-4).map((a: any) => ({
+      id: `appt-${a.appointment_id}-cancelled`, view: 'Appointments',
+      title: 'Appointment cancelled',
+      text: `${patientOfAppointment(db, a)?.full_name ?? 'Patient'} · ${examOf(db, a)?.exam_name ?? ''} on ${fmtDate(a.appt_date)}.`,
+      time: a.appt_date, status: a.status,
+    })),
+  ].sort((x, y) => String(y.time).localeCompare(String(x.time))).slice(0, 20)
+  const reportSeries = (() => {
+    const byDate: Record<string, number> = {}
+    for (const r of myReports) if (r.status === 'final') byDate[r.report_date] = (byDate[r.report_date] ?? 0) + 1
+    let run = 0
+    return Object.keys(byDate).sort().map(d => (run += byDate[d]))
+  })()
+
   if (!profile) {
     return (
       <Card title="Staff profile not found">
@@ -407,110 +443,90 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
           title={<span className="flex items-center gap-4"><Avatar name={profile.full_name} className="h-14 w-14 text-base ring-4 ring-white/25" />{profile.full_name}</span>}
           text={`${home ? 'Doctor home · ' : ''}${profile.specialization} · Licence ${profile.license_no} · ${profile.phone}`}
           action={<>
+            <NotificationBell items={notifItems} tables={['appointments', 'studies', 'reports']}
+              channelKey={`doctor-${profile.doctor_id}`} reload={ctx.reload}
+              onNavigate={(v) => setTab(v as (typeof TABS)[number])} />
             <button className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => ctx.go('chat')}>Assistant chat</button>
             <button className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => ctx.go('profile')}>Edit profile</button>
           </>} />
         {profile.bio && <p className="mb-4 mt-4 max-w-2xl text-sm leading-relaxed text-slate-600">{profile.bio}</p>}
-        <div className="stagger mt-5 grid grid-cols-2 gap-4 md:grid-cols-5">
-          <StatCard label="Appointments today" value={stats.today} sub={fmtDate(t)} />
-          <StatCard label="Upcoming booked" value={stats.upcoming} sub="from today onwards" />
-          <StatCard label="Pending reports" value={stats.pendingReports} sub="studies awaiting a final report" />
-          <StatCard label="Final reports written" value={stats.finalReports} sub="by you" />
-          <StatCard label="Patients seen" value={stats.patientsSeen} sub="distinct, completed visits" />
-        </div>
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[216px_minmax(0,1fr)]">
         <DashNav dark label="Doctor sections" active={tab} onSelect={(k) => setTab(k as (typeof TABS)[number])}
           items={TABS.map(name => ({ key: name, label: name, badge: name === 'Pending Studies' ? pending.length : 0 }))} />
-        <div className="min-w-0 space-y-6">
+        <ViewShell viewKey={tab}>
 
       {/* ------------------------------ Overview ------------------------------ */}
       {tab === 'Overview' && (
-        <div className="stagger grid gap-6 lg:grid-cols-2">
-          <Card title="Today's appointments" subtitle={fmtDate(t)}
-            action={<button className={btnGhost} onClick={() => setTab('Appointments')}>All appointments</button>}>
-            {myAppts.filter((a: any) => a.appt_date === t && a.status === 'booked').length === 0
-              ? <Empty title="No appointments today" text="Your booked visits for today will appear here." />
-              : <ApptTable db={db} appts={myAppts.filter((a: any) => a.appt_date === t && a.status === 'booked')} />}
-          </Card>
-          <Card title="Next appointments" subtitle="Your booked visits, soonest first"
-            action={<button className={btnGhost} onClick={() => setTab('Appointments')}>All appointments</button>}>
-            {myAppts.filter((a: any) => a.status === 'booked' && a.appt_date >= t).length === 0 ? (
-              <Empty title="Nothing booked" text="You have no upcoming booked appointments." />
-            ) : (
-              <ApptTable db={db}
-                appts={myAppts.filter((a: any) => a.status === 'booked' && a.appt_date >= t).slice(0, 5)} />
-            )}
-          </Card>
-          <Card title="Pending studies queue" subtitle="Critical AI priority first — report these next"
-            action={<button className={btnCls} onClick={() => setTab('Pending Studies')}>Open queue</button>}>
-            {pending.length === 0 ? (
-              <Empty title="Queue clear" text="Every performed study has a final report." />
-            ) : (
-              <div className="space-y-3">
-                {pending.slice(0, 5).map((s: any) => {
-                  const a = apptOfStudy(db, s)
-                  const ai = aiOfStudy(db, s.study_id)
-                  return (
-                    <div key={s.study_id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#e3ecfa] bg-[#f4f8ff] p-3 text-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#eff6ff] hover:shadow-card">
-                      {ai && <PriorityBadge priority={ai.priority} />}
-                      <span className="font-semibold text-[#0f2a5c]">
-                        {a ? patientOfAppointment(db, a)?.full_name : 'Patient'}
-                      </span>
-                      <span className="text-slate-600">
-                        {a ? examOf(db, a)?.exam_name : ''} · {s.body_part} · {fmtDate(s.study_date)}
-                      </span>
-                      <button className={`${btnGhost} ml-auto`}
-                        onClick={() => { setSelectedStudyId(s.study_id); setTab('Pending Studies') }}>
-                        Write report
-                      </button>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </Card>
-          <Card title="My reports by status" subtitle="Drafts still need your final review">
-            <Bars data={reportsByStatus} />
-          </Card>
-          <Card title="My appointments by modality" subtitle="All of your appointments, every status">
-            <Bars data={apptsByModality} color="bg-teal-500" />
-          </Card>
-          <Card title="Report completion" subtitle="Final reports against studies still pending">
-            <div className="flex flex-wrap items-center justify-center gap-8 py-2">
-              <ProgressRing value={stats.finalReports} max={Math.max(1, stats.finalReports + stats.pendingReports)} label="Reports signed" />
-              <div className="space-y-2 text-sm">
-                <p className="flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-full bg-[#2563eb]" />Final reports <span className="ml-auto pl-6 font-bold tabular-nums text-[#0f2a5c]">{stats.finalReports}</span></p>
-                <p className="flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-full bg-[#e3ecfa]" />Pending studies <span className="ml-auto pl-6 font-bold tabular-nums text-[#0f2a5c]">{stats.pendingReports}</span></p>
-              </div>
+        <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0 space-y-7">
+            <div className="stagger grid grid-cols-2 gap-5 xl:grid-cols-4">
+              <StatCard label="Appointments today" value={stats.today} sub={fmtDate(t)} />
+              <StatCard label="Upcoming booked" value={stats.upcoming} sub="from today onwards" />
+              <StatCard label="Pending reports" value={stats.pendingReports} sub="studies awaiting a final report" />
+              <StatCard label="Final reports written" value={stats.finalReports} sub="by you" />
             </div>
-          </Card>
-          <Card title="My working hours" subtitle="Bookings must fall inside these hours"
-            action={<button className={btnGhost} onClick={() => setTab('Schedule')}>Manage schedule</button>}>
-            {mySchedules.length === 0 ? (
-              <Empty title="No hours set" text="Add your weekly working hours so patients can book." />
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {mySchedules.map((s: any) => (
-                  <Badge key={s.schedule_id} tone="teal">
-                    {DAY_NAMES[s.day_of_week]} {s.start_time}–{s.end_time}
-                  </Badge>
-                ))}
-              </div>
-            )}
-          </Card>
-          <Card title="Department shortcuts" subtitle="Jump to the shared department pages">
-            <div className="flex flex-wrap gap-2">
-              <button className={btnGhost} onClick={() => ctx.go('exams')}>Exam catalog & prices</button>
-              <button className={btnGhost} onClick={() => ctx.go('doctors')}>Our doctors</button>
+            <div className="stagger grid gap-7 lg:grid-cols-2">
+              <CirclesViz title="Reporting queue" subtitle="Pending, signed and booked work"
+                items={[
+                  { label: 'Pending reports', value: stats.pendingReports },
+                  { label: 'Final reports', value: stats.finalReports, sub: 'written by you' },
+                  { label: 'Upcoming booked', value: stats.upcoming },
+                ]} />
+              <HealthCard title="Report completion"
+                pct={(stats.finalReports + stats.pendingReports) ? (stats.finalReports / (stats.finalReports + stats.pendingReports)) * 100 : 100}
+                label={`${stats.finalReports} final · ${stats.pendingReports} pending studies`}
+                series={reportSeries.length > 1 ? reportSeries : [0, stats.finalReports]}
+                onClick={() => setTab('Pending Studies')} />
             </div>
-          </Card>
+            <div className="stagger grid gap-5 sm:grid-cols-2">
+              <ShortcutTile title="Pending Studies" summary="Critical AI priority first — report these next" count={pending.length} onClick={() => setTab('Pending Studies')} />
+              <ShortcutTile title="Appointments" summary={`${stats.today} today · ${stats.upcoming} upcoming booked`} onClick={() => setTab('Appointments')} />
+              <ShortcutTile title="My Reports" summary={`${stats.finalReports} final · ${reportsByStatus[1][1]} drafts`} onClick={() => setTab('My Reports')} />
+              <ShortcutTile title="Schedule" summary={mySchedules.length ? mySchedules.map((s: any) => `${DAY_NAMES[s.day_of_week]} ${s.start_time}–${s.end_time}`).join(' · ') : 'No working hours set yet'} onClick={() => setTab('Schedule')} />
+              <ShortcutTile title="Patients" summary={`${stats.patientsSeen} patients seen · search full histories`} onClick={() => setTab('Patients')} />
+              <ShortcutTile title="Department shortcuts" summary="Exam catalog & prices · Our doctors" onClick={() => ctx.go('exams')} />
+            </div>
+          </div>
+          <div className="stagger space-y-7">
+            <ActivityRail title="Pending studies queue" subtitle="Critical AI priority first"
+              emptyText="Every performed study has a final report."
+              actionLabel="Open queue" onAction={() => setTab('Pending Studies')}
+              items={pending.slice(0, 6).map((s: any) => {
+                const a = apptOfStudy(db, s)
+                const ai = aiOfStudy(db, s.study_id)
+                return {
+                  id: `q-${s.study_id}`,
+                  title: a ? patientOfAppointment(db, a)?.full_name ?? 'Patient' : 'Patient',
+                  sub: `${a ? examOf(db, a)?.exam_name : ''} · ${s.body_part}${ai ? ` · AI ${ai.priority}` : ''}`,
+                  status: s.status, time: s.study_date,
+                  onClick: () => { setSelectedStudyId(s.study_id); setTab('Pending Studies') },
+                }
+              })} />
+            <UpcomingList title="Next appointments" subtitle="Today first, then soonest booked"
+              emptyText="You have no upcoming booked appointments."
+              actionLabel="View all" onAction={() => setTab('Appointments')}
+              items={myAppts.filter((a: any) => a.status === 'booked' && a.appt_date >= t).slice(0, 4).map((a: any) => ({
+                id: `u-${a.appointment_id}`,
+                dateLabel: fmtDate(a.appt_date).replace(/^\w+, /, ''),
+                title: patientOfAppointment(db, a)?.full_name ?? 'Patient',
+                sub: `${a.appt_time} · ${examOf(db, a)?.exam_name ?? ''}`,
+                status: a.status, onClick: () => setTab('Appointments'),
+              }))} />
+            <QuickAction title="Department team" summary="Radiologists and technicians on the roster"
+              people={[...db.doctors.map((d: any) => d.full_name), ...db.technicians.map((x: any) => x.full_name)]}
+              buttonLabel="Assistant chat" onClick={() => ctx.go('chat')} />
+          </div>
         </div>
       )}
 
       {/* ---------------------------- Appointments ---------------------------- */}
       {tab === 'Appointments' && (
+        <div className="space-y-7">
+        <Card title="My appointments by modality" subtitle="All of your appointments, every status">
+          <Bars data={apptsByModality} color="bg-teal-500" />
+        </Card>
         <Card title="My appointments" subtitle="Filter by period or status, search by patient or exam">
           <div className="mb-4 flex flex-wrap gap-3">
             <div className="flex flex-wrap gap-2">
@@ -536,11 +552,12 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
             <ApptTable db={db} appts={filteredAppts} />
           )}
         </Card>
+        </div>
       )}
 
       {/* --------------------------- Pending studies -------------------------- */}
       {tab === 'Pending Studies' && (
-        <div className="space-y-4">
+        <div className="space-y-7">
           <p className="text-sm text-slate-600">
             Studies without a final report, ordered critical AI priority first. Open a study
             for the full patient picture, then write the report — one report per study,
@@ -550,7 +567,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
             <Card title="Pending studies">
               <Empty title="Queue clear" text="Every performed study already has a final report." />
             </Card>
-          ) : pending.map((s: any) => {
+          ) : <Capped>{pending.map((s: any) => {
             const a = apptOfStudy(db, s)
             const patient = a ? patientOfAppointment(db, a) : undefined
             const exam = a ? examOf(db, a) : undefined
@@ -587,20 +604,34 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
                 </div>
               </Card>
             )
-          })}
+          })}</Capped>}
         </div>
       )}
 
       {/* ------------------------------ My reports ----------------------------- */}
       {tab === 'My Reports' && (
-        <div className="space-y-4">
+        <div className="space-y-7">
+          <div className="grid gap-7 lg:grid-cols-2">
+            <Card title="My reports by status" subtitle="Drafts still need your final review">
+              <Bars data={reportsByStatus} />
+            </Card>
+            <Card title="Report completion" subtitle="Final reports against studies still pending">
+              <div className="flex flex-wrap items-center justify-center gap-8 py-2">
+                <ProgressRing value={stats.finalReports} max={Math.max(1, stats.finalReports + stats.pendingReports)} label="Reports signed" />
+                <div className="space-y-2 text-sm">
+                  <p className="flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-full bg-[#2563eb]" />Final reports <span className="ml-auto pl-6 font-bold tabular-nums text-[#0f2a5c]">{stats.finalReports}</span></p>
+                  <p className="flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-full bg-[#e3ecfa]" />Pending studies <span className="ml-auto pl-6 font-bold tabular-nums text-[#0f2a5c]">{stats.pendingReports}</span></p>
+                </div>
+              </div>
+            </Card>
+          </div>
           {myReports.length === 0 ? (
             <Card title="My reports">
               <Empty title="No reports yet"
                 text="Reports you write from the pending queue will appear here."
                 action={<button className={btnCls} onClick={() => setTab('Pending Studies')}>Open pending queue</button>} />
             </Card>
-          ) : myReports.map((r: any) => {
+          ) : <Capped>{myReports.map((r: any) => {
             const study = db.studies.find((s: any) => s.study_id === r.study_id)
             const a = study ? apptOfStudy(db, study) : undefined
             const patient = a ? patientOfAppointment(db, a) : undefined
@@ -626,7 +657,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
                 )}
               </Card>
             )
-          })}
+          })}</Capped>}
         </div>
       )}
 
@@ -792,7 +823,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
           </Modal>
         )
       })()}
-        </div>
+        </ViewShell>
       </div>
     </div>
   )
