@@ -30,6 +30,7 @@ export default {
         line: '#e3ecfa',
       },
       fontFamily: {
+        display: ['"Space Grotesk"','Inter','sans-serif'],
         sans: ['Inter', 'system-ui', '-apple-system', "'Segoe UI'", 'Roboto', 'sans-serif'],
       },
       borderRadius: { '2xl': '1.125rem', '3xl': '1.5rem' },

@@ -10,6 +10,8 @@ const root = process.argv[2] || 'public'
 const required = [
   'images/hero-ct.jpg', 'images/mri-room.jpg', 'images/ultrasound.jpg',
   'images/xray-room.jpg', 'images/doctor-reading.jpg',
+  'images/ct-room.jpg', 'images/mri-suite.jpg',
+  'images/ultrasound-room.jpg', 'images/xray-suite.jpg',
   'images/team/mahmoud.jpg', 'images/team/omar.jpg',
   'images/team/abdelrahman.jpg',
 ]

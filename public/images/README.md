@@ -1,7 +1,8 @@
 # Department and team photos
 
-The five department JPG photos used by the site (hero-ct, mri-room,
-ultrasound, xray-room, doctor-reading) live in this folder and are served
+The department JPG photos used by the site (hero-ct, mri-room,
+ultrasound, xray-room, doctor-reading, plus the hi-res modality panel
+photos ct-room, mri-suite, ultrasound-room, xray-suite) live in this folder and are served
 as static files at `/images/<name>.jpg`. Team member photos live in
 `team/` and are served at `/images/team/<name>.jpg`. README screenshots
 live in `../screenshots/` and are served at `/screenshots/<name>.jpg`.

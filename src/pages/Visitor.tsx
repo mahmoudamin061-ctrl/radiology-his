@@ -8,7 +8,7 @@
 // ============================================================================
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { MODALITIES, DAY_NAMES, addContactMessage } from '../lib/core'
-import { heroCt, mriRoom, ultrasound, xrayRoom } from '../assets/photos'
+import { heroCt, mriRoom, ctRoom, mriSuite, ultrasoundRoom, xraySuite } from '../assets/photos'
 import {
   type Ctx, Card, Field, inputCls, btnCls, btnGhost, Err, Empty, Badge,
   Table, money, fmtDate, StatusBadge, SectionTitle, Avatar, AnimatedNumber,
@@ -289,6 +289,7 @@ function ModalityPanels({ panels, onSeeExams }: {
   const [isDesktop, setIsDesktop] = useState(false)
   const [reduced, setReduced] = useState(false)
   const [cycleKey, setCycleKey] = useState(0)
+  const [hovering, setHovering] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const imgRefs = useRef<(HTMLDivElement | null)[]>([])
   const raf = useRef(0)
@@ -377,13 +378,13 @@ function ModalityPanels({ panels, onSeeExams }: {
 
   return (
     <div ref={rootRef}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => { resume(); resetParallax() }}
+      onMouseEnter={() => { setPaused(true); setHovering(true) }}
+      onMouseLeave={() => { setHovering(false); resume(); resetParallax() }}
       onFocus={() => setPaused(true)}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) resume() }}
       onTouchStart={() => setPaused(true)}>
       <Reveal>
-        <div className="mod-panels" onMouseMove={onMove}>
+        <div className={`mod-panels ${hovering ? 'is-hovering' : ''}`} onMouseMove={onMove}>
           {panels.map((m, i) => {
             const isActive = i === active
             const durations = m.exams.map((x: any) => x.duration_min).filter(Boolean)
@@ -403,6 +404,7 @@ function ModalityPanels({ panels, onSeeExams }: {
                   <img loading="lazy" src={m.img} alt="" style={{ objectPosition: m.pos }}
                     className="mod-img" />
                 </div>
+                <span aria-hidden className="mod-overlay" />
                 <span aria-hidden className="mod-scrim" />
                 {/* scan-line sweep on the active panel */}
                 <span aria-hidden className="mod-scanline" />
@@ -434,25 +436,34 @@ function ModalityPanels({ panels, onSeeExams }: {
                 </div>
                 {/* active content card */}
                 <div className="mod-content" aria-hidden={!isActive}>
-                  <p className="text-[12px] font-extrabold tabular-nums tracking-[.22em] text-[#2563eb]">
-                    {String(i + 1).padStart(2, '0')} · MODALITY
+                  <p className="mod-eyebrow">
+                    <span className="mod-eyebrow-num">{String(i + 1).padStart(2, '0')}</span>
+                    <span aria-hidden className="mod-eyebrow-line" />
+                    <span>Modality</span>
+                    <span aria-hidden className="mod-eyebrow-total">/ {String(panels.length).padStart(2, '0')}</span>
                   </p>
-                  <h3 className="mt-1.5 text-[28px] font-extrabold leading-tight text-[#0f2a5c] sm:text-[34px]">
+                  <h3 className="mt-2.5 font-display text-[30px] font-bold leading-none tracking-tight text-[#0f2a5c] sm:text-[38px]">
                     {m.name}
                   </h3>
                   <p className="mt-1.5 max-w-md text-[15px] leading-relaxed text-slate-600">{m.text}</p>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <span className="rounded-full bg-[#eff6ff] px-3 py-1.5 text-[12px] font-bold text-[#1d4ed8] ring-1 ring-[#c7dbfa]">
-                      {m.exams.length} exam{m.exams.length === 1 ? '' : 's'} in catalog
+                    <span className="mod-chip">
+                      <svg viewBox="0 0 24 24" aria-hidden><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H20v13.5H6.5A2.5 2.5 0 0 0 4 20Z" /><path d="M4 17.5V6.5M8 8h8" /></svg>
+                      <span className="mod-chip-label">Catalog</span>
+                      <strong>{m.exams.length} exam{m.exams.length === 1 ? '' : 's'}</strong>
                     </span>
                     {m.from !== null && (
-                      <span className="rounded-full bg-[#eff6ff] px-3 py-1.5 text-[12px] font-bold text-[#1d4ed8] ring-1 ring-[#c7dbfa]">
-                        from {money(m.from)}
+                      <span className="mod-chip">
+                        <svg viewBox="0 0 24 24" aria-hidden><path d="M12 3v18M16.5 6.2c-.7-1-2.4-1.6-4.5-1.6-2.8 0-4.7 1.4-4.7 3.4 0 4.6 9.6 2.4 9.6 6.6 0 2-2 3.4-4.9 3.4-2.3 0-4.1-.8-4.9-2" /></svg>
+                        <span className="mod-chip-label">From</span>
+                        <strong>{money(m.from)}</strong>
                       </span>
                     )}
                     {durRange && (
-                      <span className="rounded-full bg-[#eff6ff] px-3 py-1.5 text-[12px] font-bold text-[#1d4ed8] ring-1 ring-[#c7dbfa]">
-                        {durRange}
+                      <span className="mod-chip">
+                        <svg viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+                        <span className="mod-chip-label">Duration</span>
+                        <strong>{durRange}</strong>
                       </span>
                     )}
                   </div>
@@ -531,10 +542,10 @@ export function Home({ ctx }: { ctx: Ctx }) {
   const { db } = ctx
   const featured = db.exam_catalog.slice(0, 3)
   const modalities = [
-    { name: 'CT', img: heroCt, pos: '68% 50%', icon: 'ct', text: 'Fast cross-section imaging for head, chest and abdomen.' },
-    { name: 'MRI', img: mriRoom, pos: '60% 50%', icon: 'mri', text: 'Detailed soft-tissue imaging without ionising radiation.' },
-    { name: 'Ultrasound', img: ultrasound, pos: '66% 50%', icon: 'us', text: 'Real-time imaging for abdomen, pelvis and pregnancy.' },
-    { name: 'X-Ray & Mammography', img: xrayRoom, pos: '68% 50%', icon: 'xray', text: 'Chest, bone and breast screening, read by our radiologists.' },
+    { name: 'CT', img: ctRoom, pos: '60% 50%', icon: 'ct', text: 'Fast cross-section imaging for head, chest and abdomen.' },
+    { name: 'MRI', img: mriSuite, pos: '42% 50%', icon: 'mri', text: 'Detailed soft-tissue imaging without ionising radiation.' },
+    { name: 'Ultrasound', img: ultrasoundRoom, pos: '50% 40%', icon: 'us', text: 'Real-time imaging for abdomen, pelvis and pregnancy.' },
+    { name: 'X-Ray & Mammography', img: xraySuite, pos: '62% 50%', icon: 'xray', text: 'Chest, bone and breast screening, read by our radiologists.' },
   ]
   const modalityPanels: ModalityPanelData[] = modalities.map((m) => {
     const exams = db.exam_catalog
