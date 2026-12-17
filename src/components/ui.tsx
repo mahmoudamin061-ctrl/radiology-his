@@ -13,7 +13,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
  * - update:  runs fn on a cloned draft, persists it, RETURNS fn's value —
  *            so pages can `const r = ctx.update(d => bookAppointment(d, b))`
  *            and then check `r.ok` / `r.error`.
- * - flash:   toast notification ('success' default, or 'error')
+ * - flash:   toast notification ('success' default, 'error', 'info', 'warning')
  * - go:      navigate to a view (home/exams/doctors/contact/
  *            login/register/dashboard/profile/chat)
  * - user:    signed-in users row (or null); profile: its 1:1 profile row
@@ -22,7 +22,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 export type Ctx = {
   db: any
   update: (fn: (draft: any) => any) => any
-  flash: (msg: string, kind?: 'success' | 'error') => void
+  flash: (msg: string, kind?: 'success' | 'error' | 'info' | 'warning') => void
   go: (view: string) => void
   /* hash-routing: current dashboard tab slug (from #/dashboard/<slug>) */
   dashTab?: string | null

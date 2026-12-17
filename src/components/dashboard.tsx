@@ -7,6 +7,7 @@
 // ============================================================================
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
+import { isSoundMuted, playNotificationSound, setSoundMuted } from '../lib/sound'
 import { AnimatedNumber, Avatar, Badge, Card, Empty, StatusBadge, btnCls } from './ui'
 
 export type NotifItem = {
@@ -51,6 +52,7 @@ export function NotificationBell({ items, tables, channelKey, reload, onNavigate
   const [readIds, setReadIds] = useState<Set<string>>(new Set())
   const [toasts, setToasts] = useState<NotifItem[]>([])
   const [pulse, setPulse] = useState(0)
+  const [muted, setMuted] = useState(isSoundMuted)
   const prevIds = useRef<Set<string> | null>(null)
   const reloadRef = useRef(reload)
   reloadRef.current = reload
@@ -68,6 +70,9 @@ export function NotificationBell({ items, tables, channelKey, reload, onNavigate
     prevIds.current = ids
     if (!fresh.length) return
     setPulse(p => p + 1)
+    // Critical/urgent arrivals get the alert tone, everything else the chime.
+    const critical = fresh.some(i => i.tone === 'rose' || /critical|urgent/i.test(`${i.status ?? ''} ${i.title}`))
+    playNotificationSound(critical ? 'alert' : 'standard')
     setToasts(t => [...fresh.slice(0, 3), ...t].slice(0, 3))
     const timers = fresh.slice(0, 3).map(f =>
       setTimeout(() => setToasts(t => t.filter(x => x.id !== f.id)), 6500))
@@ -130,7 +135,7 @@ export function NotificationBell({ items, tables, channelKey, reload, onNavigate
     <div ref={wrapRef} className="relative">
       <button type="button" onClick={openPanel} aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
         aria-expanded={open}
-        className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#1d4ed8] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-95">
+        className="btn-on-gradient relative flex h-11 w-11 items-center justify-center rounded-full transition-all duration-300 hover:-translate-y-0.5 active:scale-95">
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" /><path d="M13.7 20a2 2 0 0 1-3.4 0" />
         </svg>
@@ -146,8 +151,22 @@ export function NotificationBell({ items, tables, channelKey, reload, onNavigate
           role="menu" aria-label="Notifications">
           <div className="flex items-center justify-between gap-3 border-b border-[#eef4ff] px-5 py-3.5">
             <p className="text-sm font-extrabold text-[#0f2a5c]">Notifications</p>
-            <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400">
-              <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" /> Live
+            <span className="flex items-center gap-2.5">
+              <button type="button" aria-pressed={muted}
+                aria-label={muted ? 'Unmute notification sounds' : 'Mute notification sounds'}
+                title={muted ? 'Notification sounds off' : 'Notification sounds on'}
+                onClick={() => { const m = !muted; setMuted(m); setSoundMuted(m) }}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition-colors duration-200 hover:bg-[#eff6ff] hover:text-[#1d4ed8]">
+                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M11 5 6 9H3v6h3l5 4z" />
+                  {muted
+                    ? <><path d="m16 9 5 6" /><path d="m21 9-5 6" /></>
+                    : <><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.4 5.6a9 9 0 0 1 0 12.8" /></>}
+                </svg>
+              </button>
+              <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400">
+                <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" /> Live
+              </span>
             </span>
           </div>
           <div className="max-h-[380px] overflow-y-auto p-2">
@@ -179,15 +198,19 @@ export function NotificationBell({ items, tables, channelKey, reload, onNavigate
       <div className="pointer-events-none fixed bottom-5 right-5 z-50 grid w-[min(92vw,360px)] gap-2 print:hidden" aria-live="polite">
         {toasts.map(item => (
           <button key={item.id} type="button" onClick={() => go(item)}
-            className="animate-toast-in pointer-events-auto flex items-start gap-3 rounded-3xl border border-[#c7dbfa] bg-white/95 p-4 text-left shadow-lift backdrop-blur transition-transform duration-200 hover:-translate-y-0.5">
-            <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2563eb] to-[#06b6d4] text-white shadow-glow">
+            className={`toast-fill animate-toast-in pointer-events-auto flex items-start gap-3 rounded-3xl p-4 text-left transition-transform duration-200 hover:-translate-y-0.5 ${
+              item.tone === 'rose' ? 'toast-error'
+              : item.tone === 'amber' ? 'toast-warning'
+              : item.tone === 'green' || item.tone === 'teal' ? 'toast-success'
+              : 'toast-info'}`}>
+            <span aria-hidden className="toast-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl">
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" /><path d="M13.7 20a2 2 0 0 1-3.4 0" />
               </svg>
             </span>
             <span className="min-w-0">
-              <span className="block text-sm font-extrabold text-[#0f2a5c]">{item.title}</span>
-              <span className="mt-0.5 block text-[13px] leading-snug text-slate-500">{item.text}</span>
+              <span className="block text-sm font-extrabold">{item.title}</span>
+              <span className="toast-sub mt-0.5 block text-[13px] leading-snug">{item.text}</span>
             </span>
           </button>
         ))}
@@ -287,7 +310,7 @@ export function HealthCard({ title, pct, label, series, onClick }: {
           <p className="mt-1.5 text-xs text-blue-100/85">{label}</p>
         </div>
         {onClick && (
-          <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 text-white transition-all duration-300 group-hover:translate-x-1 group-hover:bg-white group-hover:text-[#1d4ed8]">
+          <span aria-hidden className="chip-on-gradient flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all duration-300 group-hover:translate-x-1">
             <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
               <path d="M5 12h14M13 6l6 6-6 6" />
             </svg>

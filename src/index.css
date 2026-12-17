@@ -830,3 +830,56 @@ button.shadow-glow:hover, a.shadow-glow:hover {
   button.shadow-glow:hover, a.shadow-glow:hover,
   button.glow-c:hover, a.glow-c:hover { transition: none !important; }
 }
+
+/* ---------- White-on-gradient elements: dark-safe ----------
+   Buttons/chips sitting on blue gradient banners and cards must stay
+   white/light-glass with blue text in BOTH modes — the dark remap of
+   .bg-white must never turn them near-black. These explicit classes
+   carry their own colours instead of relying on bg-white utilities. */
+.btn-on-gradient {
+  background: rgba(255, 255, 255, .96);
+  color: #1d4ed8;
+  box-shadow: 0 4px 14px -8px rgba(15, 42, 92, .45);
+}
+.btn-on-gradient:hover { background: #ffffff; }
+.dark .btn-on-gradient {
+  background: rgba(255, 255, 255, .96);
+  color: #1d4ed8;
+  box-shadow: 0 4px 14px -8px rgba(0, 0, 0, .55);
+}
+.dark .btn-on-gradient:hover { background: #ffffff; }
+/* health-card arrow chip: translucent white, solid white on hover */
+.chip-on-gradient { background: rgba(255, 255, 255, .22); color: #ffffff; }
+.group:hover .chip-on-gradient { background: #ffffff; color: #1d4ed8; }
+.dark .chip-on-gradient { background: rgba(255, 255, 255, .22); color: #ffffff; }
+.dark .group:hover .chip-on-gradient { background: #ffffff; color: #1d4ed8; }
+
+/* ---------- Toasts: filled colour, white text, matched shadow ----------
+   Error is a red fill (not a red border on dark), success green,
+   info blue, warning amber. Dark mode uses slightly deeper fills. */
+.toast-fill { color: #ffffff; }
+.toast-success {
+  background: linear-gradient(135deg, #059669, #10b981);
+  box-shadow: 0 10px 24px -12px rgba(5, 150, 105, .65), 0 0 12px -6px rgba(16, 185, 129, .5);
+}
+.toast-error {
+  background: linear-gradient(135deg, #dc2626, #f43f5e);
+  box-shadow: 0 10px 24px -12px rgba(220, 38, 38, .65), 0 0 12px -6px rgba(244, 63, 94, .5);
+}
+.toast-info {
+  background: linear-gradient(135deg, #2563eb, #06b6d4);
+  box-shadow: 0 10px 24px -12px rgba(37, 99, 235, .65), 0 0 12px -6px rgba(6, 182, 212, .5);
+}
+.toast-warning {
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  color: #fffbeb;
+  box-shadow: 0 10px 24px -12px rgba(217, 119, 6, .65), 0 0 12px -6px rgba(245, 158, 11, .5);
+}
+.dark .toast-success { background: linear-gradient(135deg, #047857, #059669); }
+.dark .toast-error { background: linear-gradient(135deg, #b91c1c, #e11d48); }
+.dark .toast-info { background: linear-gradient(135deg, #1d4ed8, #0891b2); }
+.dark .toast-warning { background: linear-gradient(135deg, #b45309, #d97706); }
+.toast-fill .toast-sub { color: rgba(255, 255, 255, .85); }
+.toast-fill .toast-icon { background: rgba(255, 255, 255, .22); color: #ffffff; }
+.toast-fill .toast-close { color: rgba(255, 255, 255, .8); }
+.toast-fill .toast-close:hover { background: rgba(255, 255, 255, .22); color: #ffffff; }

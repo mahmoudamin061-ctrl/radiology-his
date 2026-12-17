@@ -12,6 +12,7 @@ import { profileOf, type DB, type Row } from './lib/core'
 import { supabase, supabaseConfigured } from './lib/supabase'
 import { emptyDb, loadRemoteDb, syncDiff } from './lib/remote'
 import { Avatar, LogoMark, Wordmark, type Ctx } from './components/ui'
+import { armNotificationSounds, playNotificationSound } from './lib/sound'
 // Route-level code splitting: each role dashboard (and the photo bundle)
 // loads only when its screen is opened.
 const Home = lazy(() => import('./pages/Visitor').then(m => ({ default: m.Home })))
@@ -29,7 +30,8 @@ const AdminDash = lazy(() => import('./pages/Admin').then(m => ({ default: m.Adm
 const ChatPage = lazy(() => import('./pages/Chat').then(m => ({ default: m.ChatPage })))
 
 
-type Toast = { id: number; msg: string; kind: 'success' | 'error' }
+type ToastKind = 'success' | 'error' | 'info' | 'warning'
+type Toast = { id: number; msg: string; kind: ToastKind }
 
 const PUBLIC_VIEWS = ['home', 'exams', 'doctors', 'contact', 'login', 'register', 'team']
 
@@ -96,6 +98,8 @@ export default function App() {
     </button>
   )
 
+  // Notification sounds unlock on the first user gesture (autoplay policy).
+  useEffect(() => { armNotificationSounds() }, [])
   // Navbar glass strengthens once the page scrolls under it.
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12)
@@ -163,9 +167,10 @@ export default function App() {
     return result
   }
 
-  const flash = (msg: string, kind: 'success' | 'error' = 'success') => {
+  const flash = (msg: string, kind: ToastKind = 'success') => {
     const id = Date.now() + Math.random()
     setToasts(prev => [...prev, { id, msg, kind }])
+    playNotificationSound(kind === 'error' || kind === 'warning' ? 'alert' : 'standard')
     setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 6000)
   }
 
@@ -328,13 +333,27 @@ export default function App() {
       </header>
 
       {/* ---------- Toasts ---------- */}
-      <div className="fixed bottom-4 right-4 z-50 grid gap-2 max-w-sm print:hidden" aria-live="polite">
+      <div className="fixed bottom-4 right-4 z-50 grid w-[min(92vw,384px)] gap-2 print:hidden" aria-live="polite">
         {toasts.map(t => (
-          <div key={t.id}
-            className={`fade-in rounded-2xl border px-4 py-3 text-sm font-semibold shadow-lift ${t.kind === 'error'
-              ? 'border-rose-200 bg-white text-rose-900'
-               : 'border-transparent bg-gradient-to-r from-[#2563eb] to-[#06b6d4] text-white shadow-glow'}`}>
-            {t.msg}
+          <div key={t.id} role={t.kind === 'error' || t.kind === 'warning' ? 'alert' : 'status'}
+            className={`toast-fill toast-${t.kind} animate-toast-in flex items-start gap-3 rounded-3xl p-4 text-sm font-semibold`}>
+            <span aria-hidden className="toast-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl">
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                {t.kind === 'success'
+                  ? <path d="m5 12.5 4.5 4.5L19 7.5" />
+                  : t.kind === 'info'
+                    ? <><path d="M12 11v6" /><path d="M12 7.5h.01" /></>
+                    : <><path d="M12 7v6" /><path d="M12 16.5h.01" /></>}
+              </svg>
+            </span>
+            <span className="min-w-0 flex-1 leading-snug">{t.msg}</span>
+            <button type="button" aria-label="Dismiss notification"
+              onClick={() => setToasts(prev => prev.filter(x => x.id !== t.id))}
+              className="toast-close flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors duration-200">
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+                <path d="m6 6 12 12M18 6 6 18" />
+              </svg>
+            </button>
           </div>
         ))}
       </div>
