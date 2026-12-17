@@ -1,7 +1,7 @@
 // ============================================================================
 // Shared UI kit for RadFlow — Radiology Hospital Information System (SBES150 Phase 2).
 // Every page (visitor / auth / patient / staff) builds on these primitives so
-// the mint/teal CRM-style look stays consistent. Rows from core.js are
+// the warm paper / ink / deep-teal look stays consistent. Rows from core.js are
 // loose records, so `any` is used deliberately for database rows.
 // ============================================================================
 import { useEffect, type ReactNode } from 'react'
@@ -35,17 +35,17 @@ export type Ctx = {
 // Class-name constants — one source of truth for form controls and buttons.
 // ---------------------------------------------------------------------------
 export const inputCls =
-  'min-h-[44px] w-full rounded-2xl border border-slate-200 bg-[#f7fbfa] px-4 py-2.5 text-sm text-slate-900 shadow-[inset_0_1px_2px_rgba(23,49,44,.04)] ' +
-  'transition placeholder:text-slate-400 hover:border-teal-300 focus:border-teal-500 focus:bg-white focus:ring-4 focus:ring-teal-100 disabled:bg-slate-100'
+  'min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 ' +
+  'transition-all duration-200 placeholder:text-slate-400 hover:border-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-100 disabled:bg-slate-100'
 export const btnCls =
-  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-teal-400 via-teal-500 to-teal-700 px-5 py-2.5 text-sm ' +
-  'font-bold text-white shadow-glow transition hover:from-teal-600 hover:to-teal-800 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none'
+  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#14201e] px-5 py-2.5 text-sm ' +
+  'font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-px hover:bg-teal-800 hover:shadow-md active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50'
 export const btnGhost =
-  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-teal-200 bg-white px-5 py-2.5 ' +
-  'text-sm font-bold text-teal-800 shadow-sm transition hover:border-teal-400 hover:bg-teal-50 hover:text-teal-700 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 ' +
+  'text-sm font-semibold text-[#14201e] transition-all duration-200 hover:-translate-y-px hover:border-[#14201e] hover:shadow-sm active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50'
 export const btnDanger =
-  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-rose-500 to-rose-700 px-5 py-2.5 text-sm ' +
-  'font-bold text-white shadow-sm transition hover:from-rose-600 hover:to-rose-800 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-rose-700 px-5 py-2.5 text-sm ' +
+  'font-semibold text-white transition-all duration-200 hover:-translate-y-px hover:bg-rose-800 hover:shadow-md active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50'
 
 // ---------------------------------------------------------------------------
 // Formatting / lookup helpers
@@ -93,11 +93,11 @@ export function Card({ title, subtitle, children, action }: {
   title?: ReactNode; subtitle?: ReactNode; children: ReactNode; action?: ReactNode
 }) {
   return (
-    <section className="min-w-0 rounded-[1.75rem] border border-[#dcebe6] bg-white/95 p-5 shadow-card sm:p-6">
+    <section className="min-w-0 rounded-[20px] border border-[#e3e6e0] bg-white p-5 shadow-card sm:p-6">
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            {title && <h3 className="text-lg font-extrabold tracking-tight text-[#17312c]">{title}</h3>}
+            {title && <h3 className="text-[17px] font-bold tracking-tight text-[#14201e]">{title}</h3>}
             {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
           </div>
           {action}
@@ -132,13 +132,8 @@ export function Err({ msg }: { msg?: string | null }) {
 /** Friendly empty state with an optional call-to-action node. */
 export function Empty({ title, text, action }: { title: string; text?: string; action?: ReactNode }) {
   return (
-    <div className="rounded-[1.75rem] border border-dashed border-teal-200 bg-teal-50/70 px-6 py-10 text-center">
-      <div aria-hidden className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-teal-100 text-teal-700">
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-          <circle cx="12" cy="12" r="8" /><path d="M12 8v4M12 16h.01" />
-        </svg>
-      </div>
-      <p className="font-bold text-slate-700">{title}</p>
+    <div className="rounded-[20px] border border-dashed border-slate-300 bg-[#fafbf8] px-6 py-10 text-center">
+      <p className="font-semibold text-slate-700">{title}</p>
       {text && <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">{text}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -159,44 +154,85 @@ export function Badge({ tone = 'slate', children }: {
     sky: 'bg-teal-50 text-teal-800',
   }
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset ring-black/5 ${tones[tone] || tones.slate}`}>
+    <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize ${tones[tone] || tones.slate}`}>
       {children}
     </span>
   )
 }
 
-/** Big-number stat tile used on dashboards and the home page. */
+/** Big-number stat tile. Pastel tints rotate by label so a row of cards
+ *  reads like the reference dashboards (mint / peach / lilac / sky). */
+const STAT_TINTS = ['bg-[#e4f2ec]', 'bg-[#fbe9dc]', 'bg-[#eae7f7]', 'bg-[#e1eef7]']
 export function StatCard({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
+  const tint = STAT_TINTS[[...label].reduce((a, c) => a + c.charCodeAt(0), 0) % STAT_TINTS.length]
   return (
-    <div className="rounded-[1.75rem] border border-[#dcebe6] bg-white/95 p-5 shadow-card">
-      <div className="flex items-start gap-3.5">
-        <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-teal-100 text-teal-700">
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 19V10M10 19V5M16 19v-8M22 19H2" />
-          </svg>
-        </span>
-        <div className="min-w-0">
-          <div className="text-[28px] font-extrabold leading-none tabular-nums tracking-tight text-[#17312c]">{value}</div>
-          <div className="mt-1.5 text-sm font-semibold text-slate-600">{label}</div>
-          {sub && <div className="mt-0.5 text-xs text-slate-400">{sub}</div>}
-        </div>
-      </div>
+    <div className={`min-w-0 rounded-[20px] border border-black/[.04] ${tint} p-5`}>
+      <div className="text-[13px] font-medium text-slate-600">{label}</div>
+      <div className="mt-2 truncate text-[30px] font-bold leading-none tabular-nums tracking-tight text-[#14201e]">{value}</div>
+      {sub && <div className="mt-2 text-xs text-slate-500">{sub}</div>}
     </div>
   )
 }
 
-/** Section heading with a mint pill kicker above a deep teal-ink title. */
+/** Section heading: plain small uppercase label over an ink title. */
 export function SectionTitle({ kicker, title, text }: { kicker?: string; title: string; text?: string }) {
   return (
     <div className="mb-5">
       {kicker && (
-        <p className="inline-flex items-center gap-2 rounded-full bg-teal-100 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[.16em] text-teal-700">
-          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-teal-500" />{kicker}
-        </p>
+        <p className="text-[11px] font-bold uppercase tracking-[.18em] text-teal-700">{kicker}</p>
       )}
-      <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#17312c]">{title}</h2>
+      <h2 className="mt-1.5 text-[28px] font-bold leading-tight tracking-tight text-[#14201e]">{title}</h2>
       {text && <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-500">{text}</p>}
     </div>
+  )
+}
+
+/** Initials avatar circle for people lists (no photo available). */
+export function Avatar({ name, className = 'h-10 w-10 text-[13px]' }: { name: string; className?: string }) {
+  const initials = name.replace(/^Dr\.?\s+/i, '').split(/\s+/).filter(Boolean)
+    .slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
+  const tints = ['bg-[#dcefe8] text-teal-800', 'bg-[#f6d7bf] text-[#7a4a21]', 'bg-[#d8d1ef] text-[#463a75]', 'bg-[#c6deed] text-[#24506b]']
+  const tint = tints[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % tints.length]
+  return (
+    <span aria-hidden className={`flex shrink-0 items-center justify-center rounded-full font-bold ${tint} ${className}`}>
+      {initials}
+    </span>
+  )
+}
+
+/**
+ * Dashboard section navigation: a left sidebar rail on lg screens,
+ * a wrapping row of tabs below that. `extra` renders after the tabs
+ * (e.g. Assistant chat / My profile shortcuts).
+ */
+export function DashNav({ items, active, onSelect, label, extra }: {
+  items: { key: string; label: string; badge?: number }[]
+  active: string
+  onSelect: (key: string) => void
+  label: string
+  extra?: ReactNode
+}) {
+  return (
+    <nav aria-label={label}
+      className="flex flex-wrap gap-1 self-start rounded-[20px] border border-[#e3e6e0] bg-white p-2 shadow-card lg:sticky lg:top-24 lg:flex-col lg:flex-nowrap">
+      {items.map(it => (
+        <button key={it.key} type="button" onClick={() => onSelect(it.key)}
+          aria-current={active === it.key ? 'page' : undefined}
+          className={`relative flex min-h-[44px] items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-left text-sm transition-all duration-200 lg:w-full ${
+            active === it.key
+              ? 'bg-[#14201e] font-semibold text-white'
+              : 'font-medium text-slate-600 hover:bg-[#f6f7f4] hover:text-[#14201e]'}`}>
+          <span>{it.label}</span>
+          {!!it.badge && (
+            <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold ${
+              active === it.key ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-800'}`}>
+              {it.badge}
+            </span>
+          )}
+        </button>
+      ))}
+      {extra}
+    </nav>
   )
 }
 
@@ -206,14 +242,14 @@ export function SectionTitle({ kicker, title, text }: { kicker?: string; title: 
  */
 export function Table({ head, rows }: { head: ReactNode[]; rows: ReactNode[][] }) {
   return (
-    <div className="overflow-x-auto rounded-[1.5rem] border border-[#dcebe6] bg-white shadow-card">
+    <div className="overflow-x-auto rounded-[16px] border border-[#e3e6e0] bg-white">
       <table className="min-w-full divide-y divide-slate-200 text-sm">
-        <thead className="bg-teal-50 text-left text-teal-900">
+        <thead className="bg-[#f6f7f4] text-left">
           <tr>{head.map((h, i) => <th key={i} className="whitespace-nowrap px-4 py-3 text-[11px] font-extrabold uppercase tracking-[.12em] text-slate-500">{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-slate-100 bg-white">
           {rows.map((cells, i) => (
-            <tr key={i} className="transition hover:bg-teal-50/80">
+            <tr key={i} className="transition hover:bg-[#fafbf8]">
               {cells.map((c, j) => <td key={j} className="px-4 py-3 align-top text-slate-700">{c}</td>)}
             </tr>
           ))}
@@ -232,16 +268,16 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#06302c]/55 p-4 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#14201e]/55 p-4" onClick={onClose}>
       <div
-        className="fade-in my-8 w-full max-w-lg rounded-[2rem] border border-[#dcebe6] bg-white p-6 shadow-lift"
+        className="fade-in my-8 w-full max-w-lg rounded-[20px] border border-[#e3e6e0] bg-white p-6 shadow-lift"
         onClick={(e) => e.stopPropagation()}
         role="dialog" aria-modal="true" aria-label={title}
       >
         <div className="mb-4 flex items-start justify-between gap-3">
-          <h3 className="text-lg font-bold text-[#17312c]">{title}</h3>
+          <h3 className="text-lg font-bold text-[#14201e]">{title}</h3>
           <button type="button" onClick={onClose} aria-label="Close"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-teal-50 hover:text-teal-800">
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-[#f6f7f4] hover:text-[#14201e]">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
@@ -315,8 +351,8 @@ export function ApptTable({ db, appts, actions, showMachine = false }: {
 /** RadFlow logo mark — CT scanner ring arcs + pulse line (from RadFlow_Logo.html).
  *  `dark` renders the white-ring / bright-teal variant for dark backgrounds. */
 export function LogoMark({ className = 'h-10 w-10', dark = false }: { className?: string; dark?: boolean }) {
-  const ring = dark ? '#FFFFFF' : '#0c4f49'
-  const pulse = dark ? '#8ad2c4' : '#159a8c'
+  const ring = dark ? '#FFFFFF' : '#14201e'
+  const pulse = dark ? '#8cc6b6' : '#0e7c7b'
   return (
     <svg viewBox="0 0 200 200" className={className} role="img" aria-label="RadFlow logo">
       <g fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -337,8 +373,8 @@ export function LogoMark({ className = 'h-10 w-10', dark = false }: { className?
 export function Wordmark({ dark = false, className = 'text-lg' }: { dark?: boolean; className?: string }) {
   return (
     <span className={`font-extrabold leading-tight tracking-tight ${className}`}>
-      <span className={dark ? 'text-white' : 'text-[#17312c]'}>Rad</span>
-      <span className={dark ? 'text-[#8ad2c4]' : 'text-[#159a8c]'}>Flow</span>
+      <span className={dark ? 'text-white' : 'text-[#14201e]'}>Rad</span>
+      <span className={dark ? 'text-[#8cc6b6]' : 'text-[#0e7c7b]'}>Flow</span>
     </span>
   )
 }

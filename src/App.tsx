@@ -11,7 +11,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { profileOf, type DB, type Row } from './lib/core'
 import { supabase, supabaseConfigured } from './lib/supabase'
 import { emptyDb, loadRemoteDb, syncDiff } from './lib/remote'
-import { LogoMark, Wordmark, type Ctx } from './components/ui'
+import { Avatar, LogoMark, Wordmark, type Ctx } from './components/ui'
 // Route-level code splitting: each role dashboard (and the photo bundle)
 // loads only when its screen is opened.
 const Home = lazy(() => import('./pages/Visitor').then(m => ({ default: m.Home })))
@@ -142,35 +142,36 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* ---------- Header ---------- */}
-      <header className="sticky top-3 z-30 px-3 print:hidden sm:px-5">
-        <div className="mx-auto max-w-7xl rounded-[2rem] border border-[#dcebe6] bg-white/90 text-[#17312c] shadow-card backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-[#e3e6e0] bg-[#f6f7f4] text-[#14201e] print:hidden">
+        <div className="mx-auto max-w-7xl">
         <div className="flex items-center gap-3 px-4 py-3 sm:px-6">
           <button onClick={() => go('home')} className="flex items-center gap-3 text-left shrink-0" aria-label="RadFlow home">
             <LogoMark className="h-11 w-11 shrink-0" />
             <span>
               <Wordmark className="block text-xl" />
-              <span className="hidden text-[11px] font-semibold leading-tight text-teal-600 min-[480px]:block max-lg:hidden xl:block">Radiology Hospital Information System</span>
+              <span className="hidden text-[11px] font-medium leading-tight text-slate-500 min-[480px]:block max-lg:hidden xl:block">Radiology Hospital Information System</span>
             </span>
           </button>
 
           <nav className="ml-auto hidden items-center gap-0.5 text-[13px] lg:flex" aria-label="Main">
             {nav.map(([v, label]) => (
               <button key={v} onClick={() => go(v)} aria-current={view === v ? 'page' : undefined}
-                className={`min-h-[44px] whitespace-nowrap rounded-full px-3 py-2 transition ${view === v ? 'bg-teal-100 font-bold text-teal-800 shadow-[inset_0_0_0_1px_rgba(21,154,140,.18)]' : 'font-medium text-slate-600 hover:bg-teal-50 hover:text-teal-800'}`}>
+                className={`min-h-[44px] whitespace-nowrap rounded-full px-3.5 py-2 transition-all duration-200 ${view === v ? 'bg-[#14201e] font-semibold text-white' : 'font-medium text-slate-600 hover:bg-white hover:text-[#14201e]'}`}>
                 {label}
               </button>
             ))}
             {user && (
               <>
-                <span className="hidden whitespace-nowrap rounded-full bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 ring-1 ring-teal-100 min-[1500px]:block">
+                <span className="hidden items-center gap-2 whitespace-nowrap text-xs font-semibold text-slate-700 min-[1500px]:flex">
+                  <Avatar name={profile?.full_name ?? user.username} className="h-8 w-8 text-[11px]" />
                   {profile?.full_name ?? user.username} · {user.role}
                 </span>
-                <button onClick={signOut} className="min-h-[44px] whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-slate-700 ring-1 ring-teal-200 transition hover:bg-teal-50 hover:text-teal-800">Sign Out</button>
+                <button onClick={signOut} className="min-h-[44px] whitespace-nowrap rounded-full border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-700 transition-all duration-200 hover:-translate-y-px hover:border-[#14201e] hover:text-[#14201e] active:scale-[.98]">Sign Out</button>
               </>
             )}
           </nav>
 
-          <button className="ml-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-50 text-teal-800 ring-1 ring-teal-100 lg:hidden"
+          <button className="ml-auto flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-[#14201e] transition active:scale-[.96] lg:hidden"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}
             onClick={() => setMenuOpen(o => !o)}>
             <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
@@ -181,15 +182,15 @@ export default function App() {
 
         {/* Mobile nav */}
         {menuOpen && (
-          <nav className="grid gap-1 border-t border-[#e3f0ec] px-4 py-3 text-sm lg:hidden" aria-label="Mobile">
+          <nav className="grid gap-1 border-t border-[#e3e6e0] px-4 py-3 text-sm lg:hidden" aria-label="Mobile">
             {nav.map(([v, label]) => (
               <button key={v} onClick={() => go(v)} aria-current={view === v ? 'page' : undefined}
-                className={`min-h-[44px] rounded-2xl px-4 py-2.5 text-left ${view === v ? 'bg-teal-100 font-bold text-teal-800' : 'text-slate-600 hover:bg-teal-50'}`}>
+                className={`min-h-[44px] rounded-xl px-4 py-2.5 text-left transition ${view === v ? 'bg-[#14201e] font-semibold text-white' : 'text-slate-600 hover:bg-white'}`}>
                 {label}
               </button>
             ))}
             {user && (
-              <button onClick={signOut} className="min-h-[44px] rounded-2xl px-4 py-2.5 text-left text-slate-600 hover:bg-teal-50">
+              <button onClick={signOut} className="min-h-[44px] rounded-xl px-4 py-2.5 text-left text-slate-600 transition hover:bg-white">
                 Sign Out ({profile?.full_name ?? user.username} · {user.role})
               </button>
             )}
@@ -202,18 +203,18 @@ export default function App() {
       <div className="fixed bottom-4 right-4 z-50 grid gap-2 max-w-sm print:hidden" aria-live="polite">
         {toasts.map(t => (
           <div key={t.id}
-            className={`fade-in rounded-[1.5rem] border px-4 py-3 text-sm font-semibold shadow-lift ${t.kind === 'error'
+            className={`fade-in rounded-2xl border px-4 py-3 text-sm font-semibold shadow-lift ${t.kind === 'error'
               ? 'border-red-200 bg-white text-red-900'
-               : 'border-teal-200 bg-white text-teal-900'}`}>
+               : 'border-[#e3e6e0] bg-[#14201e] text-white'}`}>
             {t.msg}
           </div>
         ))}
       </div>
 
       {/* ---------- Routed screens ---------- */}
-      <main className="fade-in mx-auto w-full max-w-7xl flex-1 px-4 py-7 sm:px-6">
+      <main className="fade-in mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
         {loadError && (
-          <div className="mb-6 rounded-[1.5rem] border border-red-200 bg-white px-4 py-3 text-sm font-semibold text-red-900 shadow-card" role="alert">
+          <div className="mb-6 rounded-2xl border border-red-200 bg-white px-4 py-3 text-sm font-semibold text-red-900 shadow-card" role="alert">
             {loadError}
           </div>
         )}
@@ -252,36 +253,36 @@ export default function App() {
       </main>
 
       {/* ---------- Footer ---------- */}
-      <footer className="mt-14 px-3 pb-5 text-sm text-slate-600 print:hidden sm:px-5">
-        <div className="mx-auto max-w-7xl rounded-[2rem] border border-[#dcebe6] bg-white/90 shadow-card">
+      <footer className="mt-16 px-3 pb-5 text-sm text-slate-300 print:hidden sm:px-5">
+        <div className="mx-auto max-w-7xl rounded-[24px] bg-[#14201e] shadow-card">
         <div className="grid gap-8 px-6 py-10 sm:px-8 md:grid-cols-3">
           <div>
             <div className="mb-2 flex items-center gap-2.5">
-              <LogoMark className="h-9 w-9" />
-              <Wordmark className="text-lg" />
+              <LogoMark className="h-9 w-9" dark />
+              <Wordmark className="text-lg" dark />
             </div>
-            <p className="leading-relaxed text-slate-500">
+            <p className="leading-relaxed text-slate-400">
               SBES150 Database Systems for Medical Data — Final Project, Phase 2.
               Sample department data; no real patient information. AI records assist
               the doctor and never diagnose.
             </p>
           </div>
           <div>
-            <div className="font-extrabold text-[#17312c] mb-2">Explore</div>
+            <div className="font-bold text-white mb-2">Explore</div>
             <div className="grid gap-1">
               {nav.slice(0, 4).map(([v, label]) => (
-                <button key={v} className="min-h-[36px] text-left transition hover:text-teal-700" onClick={() => go(v)}>{label}</button>
+                <button key={v} className="min-h-[36px] text-left transition hover:translate-x-0.5 hover:text-white" onClick={() => go(v)}>{label}</button>
               ))}
             </div>
           </div>
           <div>
-            <div className="font-extrabold text-[#17312c] mb-2">Team</div>
+            <div className="font-bold text-white mb-2">Team</div>
             <p>Mahmoud Yossef — 4250196<br />Omar Ehab — 4250185<br />Abdelrahman Nagy — 4250207</p>
-            <p className="text-slate-500 mt-1">Biomedical &amp; Healthcare Data Engineering, Cairo University</p>
-            <button className="mt-2 block font-semibold text-teal-700 underline-offset-2 transition hover:underline" onClick={() => go('team')}>
+            <p className="text-slate-400 mt-1">Biomedical &amp; Healthcare Data Engineering, Cairo University</p>
+            <button className="mt-2 block font-semibold text-[#8cc6b6] underline-offset-2 transition hover:text-white hover:underline" onClick={() => go('team')}>
               Project team
             </button>
-            <button className="mt-3 rounded-full bg-teal-50 px-3.5 py-1.5 font-semibold text-teal-800 ring-1 ring-teal-100 transition hover:bg-teal-100" onClick={resetDemo}>
+            <button className="mt-3 rounded-full border border-white/25 px-3.5 py-1.5 font-semibold text-white transition-all duration-200 hover:-translate-y-px hover:border-white active:scale-[.98]" onClick={resetDemo}>
               Reload data
             </button>
           </div>

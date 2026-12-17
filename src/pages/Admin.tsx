@@ -18,7 +18,7 @@ import {
 } from '../lib/core'
 import {
   Card, Field, inputCls, btnCls, btnGhost, btnDanger, Empty, Badge, StatCard,
-  Table, money, fmtDate, nameOf, ApptTable, PriorityBadge, StatusBadge, Modal,
+  Table, money, fmtDate, nameOf, ApptTable, PriorityBadge, StatusBadge, Modal, DashNav,
 } from '../components/ui'
 import { accessToken } from '../lib/supabase'
 
@@ -47,14 +47,15 @@ function BarChart({ data, format = (v: number) => String(v), color = 'bg-teal-50
   color?: string
 }) {
   const max = Math.max(1, ...data.map(([, v]) => v))
+  const shades = ['bg-teal-700', 'bg-teal-500', 'bg-teal-400', 'bg-teal-300', 'bg-[#c9e6da]', 'bg-teal-600']
   if (!data.length) return <p className="text-sm text-slate-500">No data yet.</p>
   return (
     <div className="flex h-44 items-end gap-3 pt-2">
-      {data.map(([label, value]) => (
-        <div key={label} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-          <span className="text-xs font-semibold text-[#17312c]">{format(value)}</span>
-          <div className={`w-full max-w-14 rounded-t ${color}`}
-            style={{ height: `${Math.max(4, Math.round((value / max) * 120))}px` }}
+      {data.map(([label, value], i) => (
+        <div key={label} className="group flex min-w-0 flex-1 flex-col items-center gap-1">
+          <span className="text-xs font-semibold text-[#14201e]">{format(value)}</span>
+          <div className={`w-full max-w-12 rounded-full transition-all duration-300 group-hover:opacity-75 ${color === 'bg-teal-500' ? shades[i % shades.length] : color}`}
+            style={{ height: `${Math.max(6, Math.round((value / max) * 120))}px` }}
             title={`${label}: ${format(value)}`} />
           <span className="w-full truncate text-center text-xs text-slate-500" title={label}>
             {label}
@@ -74,71 +75,94 @@ function HBarChart({ data, color = 'bg-teal-500' }: { data: [string, number][]; 
       {data.map(([label, value]) => (
         <div key={label} className="flex items-center gap-3 text-sm">
           <span className="w-36 shrink-0 truncate text-slate-600" title={label}>{label}</span>
-          <div className="h-4 flex-1 overflow-hidden rounded bg-slate-100">
-            <div className={`h-full rounded ${color}`}
-              style={{ width: `${Math.round((value / max) * 100)}%` }} />
+          <div className="h-3 flex-1 overflow-hidden rounded-full bg-slate-100">
+            <div className={`h-full rounded-full transition-all duration-500 ${color}`}
+              style={{ width: `${Math.round((value / max) * 100)}%` }} title={`${label}: ${value}`} />
           </div>
-          <span className="w-8 shrink-0 text-right font-semibold text-[#17312c]">{value}</span>
+          <span className="w-8 shrink-0 text-right font-semibold text-[#14201e]">{value}</span>
         </div>
       ))}
     </div>
   )
 }
 
-/** AI priority distribution with the normal/abnormal/critical colour code. */
+/** AI priority distribution as a donut with a legend (counts + share). */
 function AiPriorityChart({ counts }: { counts: Record<string, number> }) {
   const rows: [string, string][] = [
-    ['normal', 'bg-teal-500'], ['abnormal', 'bg-amber-500'], ['critical', 'bg-red-500'],
+    ['normal', '#0e7c7b'], ['abnormal', '#d97706'], ['critical', '#be123c'],
   ]
-  const max = Math.max(1, ...rows.map(([k]) => counts[k] ?? 0))
+  const total = Math.max(1, rows.reduce((a, [k]) => a + (counts[k] ?? 0), 0))
+  const R = 52
+  const C = 2 * Math.PI * R
+  let offset = 0
   return (
-    <div className="flex h-44 items-end gap-3 pt-2">
-      {rows.map(([label, color]) => {
-        const value = counts[label] ?? 0
-        return (
-          <div key={label} className="flex flex-1 flex-col items-center gap-1">
-            <span className="text-xs font-semibold text-[#17312c]">{value}</span>
-            <div className={`w-full max-w-14 rounded-t ${color}`}
-              style={{ height: `${Math.max(4, Math.round((value / max) * 120))}px` }}
-              title={`${label}: ${value}`} />
-            <span className="text-xs capitalize text-slate-500">{label}</span>
-          </div>
-        )
-      })}
+    <div className="flex flex-wrap items-center gap-6">
+      <svg viewBox="0 0 140 140" className="h-36 w-36 shrink-0 -rotate-90" role="img"
+        aria-label="AI priority distribution">
+        <circle cx="70" cy="70" r={R} fill="none" stroke="#eceee8" strokeWidth="18" />
+        {rows.map(([label, stroke]) => {
+          const value = counts[label] ?? 0
+          const len = (value / total) * C
+          const seg = (
+            <circle key={label} cx="70" cy="70" r={R} fill="none" stroke={stroke} strokeWidth="18"
+              strokeDasharray={`${Math.max(0, len - 2)} ${C - len + 2}`}
+              strokeDashoffset={-offset} className="transition-opacity duration-200 hover:opacity-75">
+              <title>{`${label}: ${value}`}</title>
+            </circle>
+          )
+          offset += len
+          return seg
+        })}
+      </svg>
+      <ul className="min-w-40 flex-1 space-y-2 text-sm">
+        {rows.map(([label, stroke]) => (
+          <li key={label} className="flex items-center gap-2.5">
+            <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: stroke }} />
+            <span className="capitalize text-slate-600">{label}</span>
+            <span className="ml-auto font-semibold tabular-nums text-[#14201e]">{counts[label] ?? 0}</span>
+            <span className="w-10 text-right text-xs tabular-nums text-slate-400">
+              {Math.round(((counts[label] ?? 0) / total) * 100)}%
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
 
-/** Bookings-per-date trend as an SVG bar chart with date labels. */
+/** Bookings-per-date trend as a soft area chart with date labels. */
 function TrendChart({ trend }: { trend: { date: string; count: number }[] }) {
   if (!trend.length) return <p className="text-sm text-slate-500">No appointments yet.</p>
   const width = 640
   const height = 180
   const pad = 28
   const max = Math.max(1, ...trend.map(p => p.count))
-  const step = (width - pad * 2) / trend.length
-  const barW = Math.min(36, step * 0.65)
+  const step = trend.length > 1 ? (width - pad * 2) / (trend.length - 1) : 0
+  const pts = trend.map((p, i) => [
+    pad + i * step,
+    height - 34 - ((height - 70) * p.count) / max,
+  ] as const)
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+  const area = `${line} L${pts[pts.length - 1][0].toFixed(1)},${height - 34} L${pts[0][0].toFixed(1)},${height - 34} Z`
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img"
       aria-label="Appointments per date">
-      <line x1={pad} y1={height - 34} x2={width - pad} y2={height - 34} stroke="#dbe7e3" />
-      {trend.map((p, i) => {
-        const h = Math.max(3, ((height - 70) * p.count) / max)
-        const x = pad + i * step + (step - barW) / 2
-        const y = height - 34 - h
-        return (
-          <g key={p.date}>
-            <rect x={x} y={y} width={barW} height={h} rx={3} fill="#159a8c">
-              <title>{`${fmtDate(p.date)}: ${p.count} appointment(s)`}</title>
-            </rect>
-            <text x={x + barW / 2} y={y - 5} textAnchor="middle" fontSize="11"
-              fontWeight="600" fill="#17312c">{p.count}</text>
-            <text x={x + barW / 2} y={height - 18} textAnchor="middle" fontSize="10" fill="#6f8580">
-              {p.date.slice(5)}
-            </text>
-          </g>
-        )
-      })}
+      <line x1={pad} y1={height - 34} x2={width - pad} y2={height - 34} stroke="#dde1d8" />
+      <path d={area} fill="rgba(14,124,123,.16)" />
+      <path d={line} fill="none" stroke="#0e7c7b" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+      {trend.map((p, i) => (
+        <g key={p.date}>
+          <circle cx={pts[i][0]} cy={pts[i][1]} r="4" fill="#fff" stroke="#0e7c7b" strokeWidth="2.5"
+           >
+            <title>{`${fmtDate(p.date)}: ${p.count} appointment(s)`}</title>
+          </circle>
+          <text x={pts[i][0]} y={pts[i][1] - 9} textAnchor="middle" fontSize="11"
+            fontWeight="600" fill="#14201e">{p.count}</text>
+          <text x={pts[i][0]} y={height - 18} textAnchor="middle" fontSize="10" fill="#717c6f">
+            {p.date.slice(5)}
+          </text>
+        </g>
+      ))}
     </svg>
   )
 }
@@ -510,13 +534,16 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
 
   return (
     <div className="space-y-6">
-      <Card title={home ? "Admin home" : "Department administration"}
-        subtitle="Live numbers from the 16 Phase 1 tables — nothing here is hard-coded"
-        action={
+      <div>
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-[28px] font-bold leading-tight tracking-tight text-[#14201e]">{home ? "Admin home" : "Department administration"}</h1>
+            <p className="mt-0.5 text-sm text-slate-500">Live numbers from the 16 Phase 1 tables — nothing here is hard-coded</p>
+          </div>
           <div className="flex gap-2">
             <button className={btnGhost} onClick={() => ctx.go('exams')}>Public exam catalog</button>
           </div>
-        }>
+        </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <StatCard label="Revenue (booked + completed)" value={money(stats.revenue)}
             sub="cancelled appointments excluded" />
@@ -527,25 +554,12 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
           <StatCard label="Unread contact messages" value={stats.unreadContacts}
             sub="waiting in the inbox" />
         </div>
-      </Card>
-
-      {/* Tab bar */}
-      <div className="flex w-fit max-w-full flex-wrap gap-1.5 rounded-[1.75rem] border border-[#dcebe6] bg-white/90 p-2 shadow-card" role="tablist" aria-label="Admin sections">
-        {TABS.map(name => (
-          <button key={name} role="tab" aria-selected={tab === name}
-            onClick={() => setTab(name)}
-            className={tab === name
-              ? 'min-h-[44px] rounded-full bg-teal-100 px-5 py-2.5 text-sm font-bold text-teal-800 shadow-[inset_0_0_0_1px_rgba(21,154,140,.22)]'
-              : 'min-h-[44px] rounded-full px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-teal-50 hover:text-teal-800'}>
-            {name}
-            {!!tabBadges[name] && (
-              <span className="ml-2 rounded-full bg-red-500 px-2 py-0.5 text-xs font-bold text-white">
-                {tabBadges[name]}
-              </span>
-            )}
-          </button>
-        ))}
       </div>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[216px_minmax(0,1fr)]">
+        <DashNav label="Admin sections" active={tab} onSelect={(k) => setTab(k as (typeof TABS)[number])}
+          items={TABS.map(name => ({ key: name, label: name, badge: tabBadges[name] || 0 }))} />
+        <div className="min-w-0 space-y-6">
 
       {/* ------------------------------- Overview ------------------------------ */}
       {tab === 'Overview' && (
@@ -564,7 +578,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               sub="all records, all machines" />
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-3 [&>section:nth-child(3)]:lg:col-span-2 [&>section:nth-child(6)]:lg:col-span-2">
             <Card title="Appointments by status" subtitle="Booked, completed and cancelled visits">
               <BarChart data={Object.entries(stats.byStatus) as [string, number][]} />
             </Card>
@@ -589,7 +603,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             </Card>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid gap-4 lg:grid-cols-3">
             <Card title="Maintenance alerts" subtitle="Open work and machines that cannot be booked"
               action={<button className={btnGhost} onClick={() => setTab('Equipment & Maintenance')}>Equipment & maintenance</button>}>
               {db.maintenance.filter((m: any) => m.status !== 'done').length === 0 &&
@@ -625,7 +639,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                     return (
                       <div key={s.study_id} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 p-2">
                         {ai && <PriorityBadge priority={ai.priority} />}
-                        <span className="font-medium text-[#17312c]">
+                        <span className="font-medium text-[#14201e]">
                           {a ? patientOfAppointment(db, a)?.full_name : 'Patient'}
                         </span>
                         <span className="text-slate-500">
@@ -645,7 +659,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 <div className="space-y-2 text-sm">
                   {unread.slice(0, 5).map((m: any) => (
                     <div key={m.message_id} className="rounded-xl border border-slate-200 p-2">
-                      <p className="font-medium text-[#17312c]">{m.subject}</p>
+                      <p className="font-medium text-[#14201e]">{m.subject}</p>
                       <p className="text-slate-500">{m.sender_name} · {fmtDate(m.sent_at)}</p>
                     </div>
                   ))}
@@ -941,7 +955,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                     .map((m: any) => (
                       <div key={m.maintenance_id} className="rounded-2xl border border-slate-200 p-3 text-sm">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-[#17312c]">
+                          <span className="font-semibold text-[#14201e]">
                             {nameOf(db, 'equipment', 'equipment_id', m.equipment_id)}
                           </span>
                           <Badge tone="navy">{m.type}</Badge>
@@ -968,7 +982,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
         <Card title="User accounts"
           subtitle="Staff accounts (doctors, technicians, admin) are managed here; patients self-register. Deactivating blocks sign-in; seeded accounts cannot be deleted.">
           <div className="mb-5 rounded-2xl border border-teal-200 bg-teal-50/50 p-4">
-            <h3 className="mb-1 font-bold text-[#17312c]">Create staff account</h3>
+            <h3 className="mb-1 font-bold text-[#14201e]">Create staff account</h3>
             <p className="mb-3 text-sm text-slate-600">Doctors and technicians do not self-register — the admin creates their account and 1:1 profile here. A new doctor then adds working hours from their own Schedule tab.</p>
             {staffError && <p className="mb-3 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">{staffError}</p>}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1006,7 +1020,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             <Table
               head={['Username', 'Email', 'Role', 'Profile name', 'Created', 'State', '']}
               rows={shownUsers.map((u: any) => [
-                <span key="u" className="font-medium text-[#17312c]">
+                <span key="u" className="font-medium text-[#14201e]">
                   {u.username}
                   {DEMO_USERNAMES.includes(u.username) && (
                     <span className="ml-2"><Badge tone="navy">seeded</Badge></span>
@@ -1056,7 +1070,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
               {shownMessages.map((m: any) => (
                 <div key={m.message_id} className="rounded-2xl border border-slate-200 p-4 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-[#17312c]">{m.subject}</span>
+                    <span className="font-semibold text-[#14201e]">{m.subject}</span>
                     <StatusBadge status={m.status} />
                     <span className="text-slate-500">
                       {m.sender_name} · {m.sender_email} · {fmtDate(m.sent_at)}
@@ -1107,7 +1121,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                       ? 'border-teal-500 bg-teal-50'
                       : 'border-slate-200 bg-white hover:border-teal-400'}`}>
                   <span className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-sm font-semibold text-[#17312c]">{table}</span>
+                    <span className="font-mono text-sm font-semibold text-[#14201e]">{table}</span>
                     <Badge tone="navy">{db[table].length} rows</Badge>
                   </span>
                   <span className="mt-1 block text-xs leading-relaxed text-slate-500">
@@ -1170,11 +1184,11 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 {ai && <PriorityBadge priority={ai.priority} />}
               </div>
               <div>
-                <p className="font-semibold text-[#17312c]">Findings</p>
+                <p className="font-semibold text-[#14201e]">Findings</p>
                 <p>{viewReport.findings}</p>
               </div>
               <div>
-                <p className="font-semibold text-[#17312c]">Impression</p>
+                <p className="font-semibold text-[#14201e]">Impression</p>
                 <p>{viewReport.impression}</p>
               </div>
               {ai && (
@@ -1190,6 +1204,8 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
           </Modal>
         )
       })()}
+        </div>
+      </div>
     </div>
   )
 }

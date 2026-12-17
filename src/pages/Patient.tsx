@@ -14,7 +14,7 @@ import {
 import {
   type Ctx, Card, Field, inputCls, btnCls, btnGhost, btnDanger, Err, Empty,
   Badge, StatCard, money, fmtDate, nameOf, ApptTable,
-  StatusBadge, SectionTitle, Modal, isDisplayableImage,
+  StatusBadge, SectionTitle, Modal, isDisplayableImage, DashNav,
 } from '../components/ui'
 
 type Tab = 'overview' | 'book' | 'appointments' | 'studies' | 'reports'
@@ -177,19 +177,14 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
         <SectionTitle kicker={home ? 'Patient home' : 'Patient dashboard'} title={`Hello, ${patient.full_name}`}
           text="Book scans, follow your studies and read your signed reports." />
 
-        {/* Tabs */}
-        <div className="flex w-fit max-w-full flex-wrap gap-1.5 rounded-[1.75rem] border border-[#dcebe6] bg-white/90 p-2 shadow-card">
-          {TABS.map(([key, label]) => (
-            <button key={key} type="button" onClick={() => setTab(key)}
-              className={`min-h-[44px] rounded-full px-5 py-2.5 text-sm font-bold transition ${
-                tab === key ? 'bg-teal-100 text-teal-800 shadow-[inset_0_0_0_1px_rgba(21,154,140,.22)]'
-                  : 'text-slate-600 hover:bg-teal-50 hover:text-teal-800'}`}>
-              {label}
-            </button>
-          ))}
-          <button type="button" className={btnGhost} onClick={() => ctx.go('chat')}>Assistant chat</button>
-          <button type="button" className={btnGhost} onClick={() => ctx.go('profile')}>My profile</button>
-        </div>
+        <div className="grid items-start gap-6 lg:grid-cols-[216px_minmax(0,1fr)]">
+          <DashNav label="Patient sections" active={tab} onSelect={(k) => setTab(k as Tab)}
+            items={TABS.map(([key, label]) => ({ key, label }))}
+            extra={<>
+              <button type="button" className="flex min-h-[44px] items-center rounded-xl px-4 py-2.5 text-left text-sm font-medium text-slate-600 transition-all duration-200 hover:bg-[#f6f7f4] hover:text-[#14201e] lg:w-full" onClick={() => ctx.go('chat')}>Assistant chat</button>
+              <button type="button" className="flex min-h-[44px] items-center rounded-xl px-4 py-2.5 text-left text-sm font-medium text-slate-600 transition-all duration-200 hover:bg-[#f6f7f4] hover:text-[#14201e] lg:w-full" onClick={() => ctx.go('profile')}>My profile</button>
+            </>} />
+          <div className="min-w-0 space-y-6">
 
         {/* ============================ OVERVIEW ============================ */}
         {tab === 'overview' && (
@@ -205,7 +200,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                 action={<button type="button" className={btnCls} onClick={() => setTab('book')}>Book a scan</button>}>
                 {upcoming[0] ? (
                   <div className="space-y-2 text-sm text-slate-600">
-                    <p className="text-base font-bold text-[#17312c]">{examOfAppt(upcoming[0])?.exam_name}</p>
+                    <p className="text-base font-bold text-[#14201e]">{examOfAppt(upcoming[0])?.exam_name}</p>
                     <p>{fmtDate(upcoming[0].appt_date)} at {upcoming[0].appt_time} · {nameOf(db, 'doctors', 'doctor_id', upcoming[0].doctor_id)}</p>
                     <p className="rounded-xl bg-teal-50 px-3 py-2 text-teal-900">
                       <span className="font-bold">Preparation:</span> {examOfAppt(upcoming[0])?.preparation || 'No special preparation.'}
@@ -285,7 +280,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
               </Field>
 
               {/* Price summary + confirm */}
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-[1.5rem] border border-teal-100 bg-teal-50 px-5 py-4 text-[#17312c]">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-[1.5rem] border border-teal-100 bg-teal-50 px-5 py-4 text-[#14201e]">
                 <div className="text-sm">
                   <div className="text-slate-500">
                     {exam?.exam_name} · radiologist + machine assigned automatically
@@ -341,7 +336,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                   return (
                     <Card key={s.study_id}>
                       <div className="flex flex-wrap items-start justify-between gap-2">
-                        <h3 className="font-bold text-[#17312c]">{x?.exam_name || `${s.body_part} study`}</h3>
+                        <h3 className="font-bold text-[#14201e]">{x?.exam_name || `${s.body_part} study`}</h3>
                         <StatusBadge status={s.status} />
                       </div>
                       <p className="mt-1 text-sm text-slate-500">
@@ -367,7 +362,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                       {ai && (
                         <div className="mt-3 rounded-2xl border border-teal-200 bg-teal-50/60 p-3.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-sm font-bold text-[#17312c]">AI assist{report?.status === 'final' ? ` — ${ai.classification}` : ' — with your doctor for review'}</span>
+                            <span className="text-sm font-bold text-[#14201e]">AI assist{report?.status === 'final' ? ` — ${ai.classification}` : ' — with your doctor for review'}</span>
                             <Badge tone="teal">doctor review</Badge>
                           </div>
                           <p className="mt-1 text-sm text-slate-600">An AI-assist record was created for the reporting doctor. The detailed findings are reviewed by your doctor first — your signed report is the medical result.</p>
@@ -417,7 +412,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                     return (
                       <Card key={r.report_id}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="font-bold text-[#17312c]">{x?.exam_name || 'Study report'}</h3>
+                          <h3 className="font-bold text-[#14201e]">{x?.exam_name || 'Study report'}</h3>
                           <Badge tone="amber">being prepared</Badge>
                         </div>
                         <p className="mt-1 text-sm text-slate-500">
@@ -431,7 +426,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                     <Card key={r.report_id}
                       action={<button type="button" className={btnGhost} onClick={() => print(r)}>Print report</button>}>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-lg font-bold text-[#17312c]">{x?.exam_name || 'Radiology report'}</h3>
+                        <h3 className="text-lg font-bold text-[#14201e]">{x?.exam_name || 'Radiology report'}</h3>
                         <Badge tone="green">final</Badge>
                       </div>
                       <p className="mt-1 text-sm text-slate-500">
@@ -439,9 +434,9 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                         {s && <> · Study {fmtDate(s.study_date)} · {s.body_part}</>}
                       </p>
                       <div className="mt-3 space-y-3 text-sm leading-relaxed text-slate-700">
-                        <p><span className="font-bold text-[#17312c]">Findings:</span> {r.findings}</p>
+                        <p><span className="font-bold text-[#14201e]">Findings:</span> {r.findings}</p>
                         <p className="rounded-xl bg-teal-50 px-3.5 py-2.5">
-                          <span className="font-bold text-[#17312c]">Impression:</span> {r.impression}
+                          <span className="font-bold text-[#14201e]">Impression:</span> {r.impression}
                         </p>
                       </div>
                     </Card>
@@ -476,6 +471,8 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
             </div>
           </Modal>
         )}
+        </div>
+      </div>
       </div>
 
       {/* Print-only report sheet (the dashboard above is print:hidden) */}

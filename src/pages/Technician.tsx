@@ -17,7 +17,7 @@ import {
   patientOfAppointment, examOf,
 } from '../lib/core'
 import {
-  Card, Field, inputCls, btnCls, btnGhost, Empty, Badge, StatCard,
+  Card, Field, inputCls, btnCls, btnGhost, Empty, Badge, StatCard, DashNav, Avatar,
   Table, fmtDate, nameOf, PriorityBadge, StatusBadge, Modal, ApptTable,
   isDisplayableImage,
 } from '../components/ui'
@@ -300,16 +300,20 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
 
   return (
     <div className="space-y-6">
-      {/* Header + headline numbers */}
-      <Card
-        title={profile.full_name}
-        subtitle={`Radiology technician · ${profile.shift} shift · ${profile.certification} · ${profile.phone}`}
-        action={
+      {/* Greeting header + headline numbers */}
+      <div>
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <Avatar name={profile.full_name} className="h-14 w-14 text-base" />
+            <div>
+              <h1 className="text-[28px] font-bold leading-tight tracking-tight text-[#14201e]">{profile.full_name}</h1>
+              <p className="mt-0.5 text-sm text-slate-500">{`Radiology technician · ${profile.shift} shift · ${profile.certification} · ${profile.phone}`}</p>
+            </div>
+          </div>
           <div className="flex gap-2">
             <button className={btnGhost} onClick={() => ctx.go('profile')}>Edit profile</button>
           </div>
-        }
-      >
+        </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <StatCard label="Waiting worklist" value={worklist.length} sub="booked, not yet performed" />
           <StatCard label="Studies I performed" value={myStudies.length} sub="all time" />
@@ -317,25 +321,12 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
           <StatCard label="Machines active / down" value={`${activeMachines} / ${downMachines}`}
             sub={downMachines ? 'down machines cannot be booked' : 'whole fleet available'} />
         </div>
-      </Card>
-
-      {/* Tab bar */}
-      <div className="flex w-fit max-w-full flex-wrap gap-1.5 rounded-[1.75rem] border border-[#dcebe6] bg-white/90 p-2 shadow-card" role="tablist" aria-label="Technician sections">
-        {TABS.map(name => (
-          <button key={name} role="tab" aria-selected={tab === name}
-            onClick={() => setTab(name)}
-            className={tab === name
-              ? 'min-h-[44px] rounded-full bg-teal-100 px-5 py-2.5 text-sm font-bold text-teal-800 shadow-[inset_0_0_0_1px_rgba(21,154,140,.22)]'
-              : 'min-h-[44px] rounded-full px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-teal-50 hover:text-teal-800'}>
-            {name}
-            {name === 'Worklist' && worklist.length > 0 && (
-              <span className="ml-2 rounded-full bg-teal-500 px-2 py-0.5 text-xs font-bold text-white">
-                {worklist.length}
-              </span>
-            )}
-          </button>
-        ))}
       </div>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[216px_minmax(0,1fr)]">
+        <DashNav label="Technician sections" active={tab} onSelect={(k) => setTab(k as (typeof TABS)[number])}
+          items={TABS.map(name => ({ key: name, label: name, badge: name === 'Worklist' ? worklist.length : 0 }))} />
+        <div className="min-w-0 space-y-6">
 
       {tab === 'Home' && (
         <div className="grid gap-6 lg:grid-cols-2">
@@ -409,7 +400,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   <div key={a.appointment_id}
                     className="rounded-2xl border border-slate-200 p-4 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-[#17312c]">{patient?.full_name ?? 'Patient'}</span>
+                      <span className="font-semibold text-[#14201e]">{patient?.full_name ?? 'Patient'}</span>
                       <Badge tone="teal">{exam?.modality_type ?? '—'}</Badge>
                       <span className="font-medium">{exam?.exam_name ?? 'Exam'}</span>
                       <span className="text-slate-500">
@@ -539,7 +530,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   {maintenance.map((m: any) => (
                     <div key={m.maintenance_id} className="rounded-2xl border border-slate-200 p-3 text-sm">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-[#17312c]">
+                        <span className="font-semibold text-[#14201e]">
                           {nameOf(db, 'equipment', 'equipment_id', m.equipment_id)}
                         </span>
                         <Badge tone="navy">{m.type}</Badge>
@@ -625,7 +616,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                     AI assist record created
                   </span>
                   <PriorityBadge priority={lastCreated.ai.priority} />
-                  <span className="font-semibold text-[#17312c]">{lastCreated.ai.classification}</span>
+                  <span className="font-semibold text-[#14201e]">{lastCreated.ai.classification}</span>
                 </div>
                 <p className="mt-2">{lastCreated.ai.key_findings}</p>
                 <p className="mt-1 text-slate-500">
@@ -705,6 +696,8 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
           )}
         </Modal>
       )}
+        </div>
+      </div>
     </div>
   )
 }

@@ -78,7 +78,7 @@ export function ChatPage({ ctx }: { ctx: Ctx }) {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <SectionTitle kicker="RadFlow assistant" title="Ask the RadFlow assistant"
+      <SectionTitle title="Ask the RadFlow assistant"
         text="Prices, preparation, doctor schedules, booking help and your report status — answered from live department data." />
       {mode && (
         <p className="mb-4 text-xs font-semibold text-slate-500" aria-live="polite">
@@ -90,7 +90,7 @@ export function ChatPage({ ctx }: { ctx: Ctx }) {
       <div className="mb-4 flex flex-wrap gap-2">
         {SUGGESTIONS.map((q) => (
           <button key={q} type="button" disabled={sending} onClick={() => send(q)}
-            className="min-h-[44px] rounded-full border border-teal-300 bg-white px-4 py-2 text-sm font-bold text-teal-800 shadow-sm transition hover:border-teal-500 hover:bg-teal-50">
+            className="min-h-[44px] rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#14201e] transition-all duration-200 hover:-translate-y-px hover:border-[#14201e] hover:shadow-sm active:translate-y-0 active:scale-[.97] disabled:opacity-50">
             {q}
           </button>
         ))}
@@ -104,12 +104,12 @@ export function ChatPage({ ctx }: { ctx: Ctx }) {
               text="Tap a suggested question above, or type your own — try “How much is MRI Brain?”" />
           ) : messages.map((m: any) => (
             <div key={m.message_id} className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-[85%] whitespace-pre-wrap rounded-3xl px-4 py-3 text-sm leading-relaxed shadow-sm ${
+              <div className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                 m.sender === 'user'
-                  ? 'rounded-br-xl bg-gradient-to-br from-teal-500 to-teal-700 text-white'
-                  : 'rounded-bl-xl border border-[#dcebe6] bg-white text-slate-800 shadow-card'}`}>
+                  ? 'rounded-br-md bg-[#14201e] text-white'
+                  : 'rounded-bl-md border border-[#e3e6e0] bg-[#fafbf8] text-slate-800'}`}>
                 <p className={`mb-0.5 text-[11px] font-bold uppercase tracking-wide ${
-                  m.sender === 'user' ? 'text-teal-100' : 'text-teal-700'}`}>
+                  m.sender === 'user' ? 'text-slate-300' : 'text-teal-700'}`}>
                   {m.sender === 'user' ? 'You' : 'RadFlow assistant'} · {m.sent_at}
                 </p>
                 {m.message_text}

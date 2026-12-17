@@ -1,39 +1,38 @@
 /** @type {import('tailwindcss').Config} */
-// Mint/teal CRM-style identity: pale mint canvas, white rounded cards,
-// soft teal-grey borders/shadows and deep teal-ink headings. Tailwind's
-// responsive utilities provide the Bootstrap-style responsive grid the
-// spec asks for. Existing colour utility names (navy/teal/slate) are
-// remapped onto this palette so every screen inherits the theme without
-// changing any content, buttons or behaviour.
+// Second design pass, drawn from the team's references: warm off-white
+// canvas, ink headings, one deep teal primary, restrained pastel tints
+// (mint / peach / lilac / sky) used only on stat cards. Existing colour
+// utility names (navy/teal/slate) are remapped so every screen inherits
+// the palette without changing content or behaviour.
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        // Deep teal-ink scale (formerly navy) for headings/gradients.
-        navy: { 950: '#06302c', 900: '#093f3a', 800: '#0c4f49', 700: '#0f665d', 600: '#147a70' },
-        // Reference teal scale: mint tints through to deep teal.
+        navy: { 950: '#0d1715', 900: '#14201e', 800: '#1c2f2b', 700: '#27423c', 600: '#33544c' },
         teal: {
-          50: '#eef8f5', 100: '#d9f0ea', 200: '#b7e4da', 300: '#8ad2c4',
-          400: '#4fb8a8', 500: '#159a8c', 600: '#0b8578', 700: '#087065',
-          800: '#0a5951', 900: '#0c453f',
+          50: '#eef6f3', 100: '#dcefe8', 200: '#b9ded2', 300: '#8cc6b6',
+          400: '#4da893', 500: '#1d8a7a', 600: '#0e7c7b', 700: '#0b6664',
+          800: '#0a5250', 900: '#0a3f3e',
         },
-        // Warm grey-teal neutrals (formerly blue-slate).
         slate: {
-          50: '#f4f8f7', 100: '#e8f0ee', 200: '#dbe7e3', 300: '#c3d4cf',
-          400: '#93a8a2', 500: '#6f8580', 600: '#526a65', 700: '#3d534e',
-          800: '#263d38', 900: '#17312c',
+          50: '#f6f7f4', 100: '#eceee8', 200: '#dde1d8', 300: '#c3c9bd',
+          400: '#98a193', 500: '#717c6f', 600: '#556154', 700: '#3f4a3f',
+          800: '#2a332b', 900: '#14201e',
         },
-        mint: { 50: '#f2faf8', 100: '#e3f4f0', 200: '#c9eee7', 300: '#a5e0d4' },
-        ink: '#17312c',
-        sky2: { 200: '#b7e4da', 300: '#8ad2c4', 400: '#4fb8a8' },
+        mint: { 50: '#f2f8f5', 100: '#e4f2ec', 200: '#c9e6da', 300: '#a5d3c0' },
+        peach: { 100: '#fbe9dc', 200: '#f6d7bf' },
+        lilac: { 100: '#eae7f7', 200: '#d8d1ef' },
+        sky2: { 100: '#e1eef7', 200: '#c6deed', 300: '#9fc6dd', 400: '#6fa8c4' },
+        ink: '#14201e',
+        paper: '#f6f7f4',
       },
-      fontFamily: { sans: ['Inter', 'Manrope', 'system-ui', '-apple-system', "'Segoe UI'", 'Roboto', 'sans-serif'] },
-      borderRadius: { '2xl': '1.25rem', '3xl': '1.75rem' },
+      fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', "'Segoe UI'", 'Roboto', 'sans-serif'] },
+      borderRadius: { '2xl': '1.125rem', '3xl': '1.5rem' },
       boxShadow: {
-        card: '0 1px 2px rgba(23,49,44,.04), 0 12px 32px -16px rgba(23,77,70,.18)',
-        lift: '0 2px 6px rgba(23,49,44,.06), 0 24px 44px -20px rgba(23,77,70,.28)',
-        glow: '0 10px 24px -10px rgba(21,154,140,.55)',
+        card: '0 1px 2px rgba(20,32,30,.04), 0 10px 28px -18px rgba(20,32,30,.22)',
+        lift: '0 2px 6px rgba(20,32,30,.06), 0 22px 40px -22px rgba(20,32,30,.3)',
+        glow: '0 8px 20px -10px rgba(20,32,30,.45)',
       },
     },
   },
