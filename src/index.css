@@ -267,7 +267,7 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   border-radius: 28px;
   border: 1px solid #d7e6fb;
   background: #0b2a5b;
-  box-shadow: 0 18px 44px -22px rgba(15, 42, 92, .45);
+  box-shadow: 0 12px 30px -20px rgba(15, 42, 92, .35);
   cursor: pointer;
   height: 104px;
   flex: none;
@@ -278,7 +278,7 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .mod-panel.is-active {
   height: 628px;
   cursor: default;
-  box-shadow: 0 30px 64px -26px rgba(15, 42, 92, .55);
+  box-shadow: 0 18px 40px -24px rgba(15, 42, 92, .42);
 }
 /* staggered scroll entrance (clip + rise), once via .sr.is-in */
 .sr .mod-panel { opacity: 0; }
@@ -332,7 +332,7 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   letter-spacing: .04em; font-size: 13px; font-weight: 700;
   color: #ffffff;
   background: linear-gradient(135deg, #2563eb, #06b6d4);
-  box-shadow: 0 8px 18px -8px rgba(37,99,235,.75), inset 0 0 0 2px rgba(255,255,255,.35);
+  box-shadow: 0 5px 12px -6px rgba(37,99,235,.5), inset 0 0 0 2px rgba(255,255,255,.35);
 }
 
 /* stat chips: icon + muted label + tabular value */
@@ -340,7 +340,7 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   display: inline-flex; align-items: center; gap: 7px;
   border-radius: 999px; padding: 7px 13px 7px 10px;
   background: linear-gradient(180deg, #ffffff, #eef5ff);
-  box-shadow: inset 0 0 0 1px #c7dbfa, 0 6px 14px -10px rgba(37,99,235,.55);
+  box-shadow: inset 0 0 0 1px #c7dbfa, 0 4px 10px -7px rgba(37,99,235,.4);
   font-size: 12.5px; line-height: 1; color: #0f2a5c;
 }
 .mod-chip svg {
@@ -384,7 +384,7 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   display: flex; align-items: center; justify-content: center;
   width: 38px; height: 38px; border-radius: 999px;
   background: rgba(255,255,255,.92); color: #1d4ed8;
-  box-shadow: 0 10px 24px -10px rgba(7,28,64,.6);
+  box-shadow: 0 6px 16px -8px rgba(7,28,64,.45);
 }
 .mod-panel.is-active .mod-rail {
   opacity: 0; transform: translateY(-64%);
@@ -401,7 +401,7 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   backdrop-filter: blur(14px) saturate(1.35);
   -webkit-backdrop-filter: blur(14px) saturate(1.35);
   border: 1px solid rgba(255,255,255,.75);
-  box-shadow: 0 26px 54px -24px rgba(7,28,64,.55);
+  box-shadow: 0 16px 36px -22px rgba(7,28,64,.42);
   padding: 22px;
   opacity: 0; transform: translateY(34px);
   visibility: hidden;
@@ -703,8 +703,8 @@ table, thead, tbody, tr, td, th, span, p, h1, h2, h3, li, label {
 .dark select option { background-color: #20242e; color: #eceef2; }
 
 /* shadows: softer, darker */
-.dark .shadow-card { box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 16px 34px -24px rgba(0,0,0,.65); }
-.dark .shadow-lift { box-shadow: 0 4px 10px rgba(0,0,0,.4), 0 28px 48px -26px rgba(0,0,0,.75); }
+.dark .shadow-card { box-shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 26px -20px rgba(0,0,0,.55); }
+.dark .shadow-lift { box-shadow: 0 4px 10px rgba(0,0,0,.35), 0 20px 38px -26px rgba(0,0,0,.65); }
 .dark .shadow-sm { box-shadow: 0 1px 2px rgba(0,0,0,.45); }
 
 /* modality panel frosted card + chips become dark slate */
@@ -714,7 +714,7 @@ table, thead, tbody, tr, td, th, span, p, h1, h2, h3, li, label {
 }
 .dark .mod-chip {
   background: linear-gradient(180deg, #2b303c, #232833);
-  box-shadow: inset 0 0 0 1px #3d4659, 0 6px 14px -10px rgba(0,0,0,.6);
+  box-shadow: inset 0 0 0 1px #3d4659, 0 4px 10px -7px rgba(0,0,0,.5);
   color: #eceef2;
 }
 .dark .mod-chip svg { stroke: #8ab4f8; }
@@ -747,17 +747,86 @@ table, thead, tbody, tr, td, th, span, p, h1, h2, h3, li, label {
 html.dark .auth-splash { background: #161a20; }
 /* dashboard sidebar rail follows the softer dark palette */
 .dark .dash-rail { background: linear-gradient(180deg, #20242e, #262b36); }
-/* neon glow: stronger on hover for glow buttons/links, chips and tags */
+/* Subtle color-matched glow: shadow tint follows the object itself.
+   Set --glow (RGB triplet) via a .glow-* variant; .glow-c applies it.
+   Kept restrained in both modes — a soft halo, never a floodlight. */
+.glow-c {
+  --glow: 37 99 235;
+  box-shadow: 0 6px 16px -8px rgb(var(--glow) / .45), 0 0 10px -4px rgb(var(--glow) / .32);
+}
+button.glow-c:hover, a.glow-c:hover {
+  box-shadow: 0 8px 20px -8px rgb(var(--glow) / .55), 0 0 12px -4px rgb(var(--glow) / .42);
+}
+.dark .glow-c {
+  box-shadow: 0 6px 16px -8px rgb(var(--glow) / .5), 0 0 10px -4px rgb(var(--glow) / .36);
+}
+.dark button.glow-c:hover, .dark a.glow-c:hover {
+  box-shadow: 0 8px 20px -8px rgb(var(--glow) / .6), 0 0 12px -4px rgb(var(--glow) / .46);
+}
+.glow-blue { --glow: 37 99 235; }
+.glow-sky { --glow: 14 165 233; }
+.glow-cyan { --glow: 6 182 212; }
+.glow-teal { --glow: 13 148 136; }
+.glow-green { --glow: 16 185 129; }
+.glow-purple { --glow: 99 102 241; }
+.glow-rose { --glow: 244 63 94; }
+.glow-amber { --glow: 245 158 11; }
+
+/* blue gradient objects (primary buttons, pills, banners): same restraint */
 button.shadow-glow:hover, a.shadow-glow:hover {
-  box-shadow: 0 0 22px -2px rgba(56,189,248,.9), 0 16px 34px -10px rgba(37,99,235,.9);
+  box-shadow: 0 8px 20px -8px rgba(37,99,235,.55), 0 0 12px -4px rgba(56,189,248,.42);
 }
 .dark .shadow-glow {
-  box-shadow: 0 0 20px -3px rgba(56,189,248,.8), 0 12px 30px -10px rgba(37,99,235,.85);
+  box-shadow: 0 6px 16px -8px rgba(37,99,235,.5), 0 0 10px -4px rgba(56,189,248,.36);
 }
 .dark button.shadow-glow:hover, .dark a.shadow-glow:hover {
-  box-shadow: 0 0 28px -2px rgba(56,189,248,1), 0 16px 36px -10px rgba(37,99,235,.95);
+  box-shadow: 0 8px 20px -8px rgba(37,99,235,.6), 0 0 12px -4px rgba(56,189,248,.46);
 }
-.mod-chip { box-shadow: inset 0 0 0 1px #c7dbfa, 0 0 12px -4px rgba(56,189,248,.65), 0 6px 14px -10px rgba(37,99,235,.55); }
+.mod-chip { box-shadow: inset 0 0 0 1px #c7dbfa, 0 4px 10px -7px rgba(37,99,235,.4); }
+
+/* ---------- Badges / tags: explicit tones, readable in both modes ----------
+   Each tone carries its own tinted background, bright text and a small
+   shadow in the same hue — never gray-on-gray in dark mode. */
+.badge { --glow: 100 116 139; box-shadow: 0 3px 9px -5px rgb(var(--glow) / .45); }
+.badge-slate { --glow: 100 116 139; background: #e8f0fc; color: #47648c; }
+.badge-teal  { --glow: 13 148 136;  background: #ccfbf1; color: #0f766e; }
+.badge-navy  { --glow: 37 99 235;   background: #dbeafe; color: #1e40af; }
+.badge-sky   { --glow: 14 165 233;  background: #e0f2fe; color: #0369a1; }
+.badge-green { --glow: 16 185 129;  background: #d1fae5; color: #047857; }
+.badge-amber { --glow: 245 158 11;  background: #fef3c7; color: #b45309; }
+.badge-rose  { --glow: 244 63 94;   background: #ffe4e6; color: #be123c; }
+.dark .badge-slate { background: rgba(148,163,184,.22); color: #cbd5e1; }
+.dark .badge-teal  { background: rgba(20,184,166,.24);  color: #5eead4; }
+.dark .badge-navy  { background: rgba(59,130,246,.30);  color: #bfdbfe; }
+.dark .badge-sky   { background: rgba(14,165,233,.28);  color: #7dd3fc; }
+.dark .badge-green { background: rgba(16,185,129,.26);  color: #6ee7b7; }
+.dark .badge-amber { background: rgba(245,158,11,.26);  color: #fcd34d; }
+.dark .badge-rose  { background: rgba(244,63,94,.28);   color: #fda4af; }
+
+/* date chips in upcoming/activity lists: blue tint, readable in dark */
+.chip-date { background: #dbeafe; color: #1d4ed8; box-shadow: 0 3px 9px -5px rgba(37,99,235,.4); }
+.dark .chip-date { background: rgba(59,130,246,.30); color: #bfdbfe; }
+
+/* circles trio side fills: pale blue / mint, dark-safe, matched glow above */
+.circle-pale { background: #dbeafe; color: #1e40af; }
+.circle-mint { background: #ccfbf1; color: #115e59; }
+.dark .circle-pale { background: rgba(59,130,246,.28); color: #bfdbfe; }
+.dark .circle-mint { background: rgba(16,185,129,.26); color: #6ee7b7; }
+.dark .ring-white { --tw-ring-color: #20242e; }
+
+/* ---------- Table row actions: compact + uniform, side by side ----------
+   Safety net for any button/link/label inside a table cell, whatever
+   class it was given; page CTAs outside tables keep their normal size. */
+.tbl td button, .tbl td a, .tbl td label {
+  min-height: 32px !important;
+  padding: 0 14px !important;
+  font-size: 13px !important;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.tbl td .flex { flex-wrap: nowrap; }
+
 @media (prefers-reduced-motion: reduce) {
-  button.shadow-glow:hover, a.shadow-glow:hover { transition: none !important; }
+  button.shadow-glow:hover, a.shadow-glow:hover,
+  button.glow-c:hover, a.glow-c:hover { transition: none !important; }
 }

@@ -17,7 +17,7 @@ import {
   setMaintenanceStatus, setContactStatus, DEMO_USERNAMES,
 } from '../lib/core'
 import {
-  Card, Field, inputCls, btnCls, btnGhost, btnDanger, Empty, Badge, StatCard,
+  Card, Field, inputCls, btnCls, btnGhost, btnDanger, btnRow, btnRowGhost, btnRowDanger, Empty, Badge, StatCard,
   Table, money, fmtDate, nameOf, ApptTable, PriorityBadge, StatusBadge, Modal, DashNav,
   WelcomeBanner, AnimatedNumber, tabSlug,
 } from '../components/ui'
@@ -69,7 +69,7 @@ function BarChart({ data, format = (v: number) => String(v) }: {
             {label}: {format(value)}
           </span>
           <span className="text-xs font-bold tabular-nums text-[#0f2a5c] transition-transform duration-200 group-hover:-translate-y-0.5">{format(value)}</span>
-          <div className={`w-full max-w-12 origin-bottom animate-grow-bar rounded-t-xl bg-gradient-to-t shadow-sm transition-all duration-300 group-hover:brightness-110 group-hover:shadow-glow ${gradients[i % gradients.length]}`}
+          <div className={`w-full max-w-12 origin-bottom animate-grow-bar rounded-t-xl bg-gradient-to-t shadow-sm transition-all duration-300 group-hover:brightness-110 ${gradients[i % gradients.length]}`}
             style={{ height: `${Math.max(8, Math.round((value / max) * 118))}px`, animationDelay: `${i * 80}ms` }}
             title={`${label}: ${format(value)}`} />
           <span className="w-full break-words text-center text-[11px] font-medium capitalize leading-tight text-slate-500" title={label}>
@@ -253,7 +253,7 @@ function PipelineFunnel({ stages }: { stages: [string, number][] }) {
             </span>
           </div>
           <div className="h-9 w-full overflow-hidden rounded-2xl bg-[#eef4ff]">
-            <div className={`h-full origin-left animate-grow-x rounded-2xl bg-gradient-to-r shadow-glow transition-all duration-300 group-hover:brightness-110 ${shades[i % shades.length]}`}
+            <div className={`h-full origin-left animate-grow-x rounded-2xl bg-gradient-to-r transition-all duration-300 group-hover:brightness-110 ${shades[i % shades.length]}`}
               style={{ width: `${Math.max(value ? 10 : 0, Math.round((value / max) * 100))}%`, animationDelay: `${i * 140}ms` }} />
           </div>
         </div>
@@ -295,14 +295,14 @@ function MaintenanceActions({ ctx, row }: { ctx: Ctx; row: any }) {
     else ctx.flash(`Maintenance #${row.maintenance_id} ${label}.`)
   }
   return (
-    <span className="flex flex-wrap gap-1">
+    <span className="flex flex-nowrap gap-1.5">
       {row.status === 'scheduled' && (
-        <button className={btnGhost} onClick={() => set('in_progress', 'started — machine blocks booking')}>
+        <button className={btnRowGhost} onClick={() => set('in_progress', 'started — machine blocks booking')}>
           Start work
         </button>
       )}
       {row.status === 'in_progress' && (
-        <button className={btnCls} onClick={() => set('done', 'finished — machine active again')}>
+        <button className={btnRow} onClick={() => set('done', 'finished — machine active again')}>
           Mark done
         </button>
       )}
@@ -828,7 +828,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 : <ul className="divide-y divide-[#eef4ff]">
                     {sortedAppts.slice(0, 5).map((a: any) => (
                       <li key={a.appointment_id} className="flex items-center gap-3.5 py-3 first:pt-0 last:pb-0">
-                        <span className="shrink-0 rounded-xl bg-[#dbeafe] px-2.5 py-1.5 text-center text-[11px] font-extrabold leading-tight text-[#1d4ed8]">
+                        <span className="chip-date shrink-0 rounded-xl px-2.5 py-1.5 text-center text-[11px] font-extrabold leading-tight">
                           {fmtDate(a.appt_date).replace(/^\w+, /, '')}
                           <span className="block font-semibold text-[#2563eb]/70">{a.appt_time}</span>
                         </span>
@@ -917,7 +917,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
           ) : (
             <ApptTable db={db} appts={filteredAppts}
               actions={(appt: any) => appt.status === 'booked'
-                ? <button className={btnDanger} onClick={() => cancelAppt(appt)}>Cancel</button>
+                ? <button className={btnRowDanger} onClick={() => cancelAppt(appt)}>Cancel</button>
                 : <span className="text-sm text-slate-400">—</span>} />
           )}
         </Card>
@@ -974,7 +974,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                     <span key="dr" className="whitespace-nowrap">{nameOf(db, 'doctors', 'doctor_id', r.doctor_id)}</span>,
                     <Badge key="st" tone={r.status === 'final' ? 'green' : 'amber'}>{r.status}</Badge>,
                     <span key="d" className="whitespace-nowrap">{fmtDate(r.report_date)}</span>,
-                    <button key="view" className={btnGhost} onClick={() => setViewReportId(r.report_id)}>
+                    <button key="view" className={btnRowGhost} onClick={() => setViewReportId(r.report_id)}>
                       View findings
                     </button>,
                   ]
@@ -1055,8 +1055,8 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 rows={shownExams.map((x: any) => [
                   <span key="n" className="font-medium text-slate-800">{x.exam_name}</span>, x.modality_type, x.body_part, <span key="pr" className="whitespace-nowrap">{money(x.price)}</span>,
                   `${x.duration_min} min`, x.preparation,
-                  <span key="act" className="flex flex-wrap gap-2">
-                    <button className={btnGhost} onClick={() => {
+                  <span key="act" className="flex flex-nowrap gap-2">
+                    <button className={btnRowGhost} onClick={() => {
                       setExamForm({
                         exam_id: x.exam_id, exam_name: x.exam_name,
                         modality_type: x.modality_type, body_part: x.body_part,
@@ -1065,7 +1065,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                       })
                       setExamError('')
                     }}>Edit</button>
-                    <button className={btnDanger} onClick={() => removeExam(x)}>Delete</button>
+                    <button className={btnRowDanger} onClick={() => removeExam(x)}>Delete</button>
                   </span>,
                 ])}
               />
@@ -1142,8 +1142,8 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 e.installed_year,
                 <StatusBadge key="st" status={e.status} />,
                 usageCount(db, e.equipment_id),
-                <span key="act" className="flex flex-wrap gap-2">
-                  <button className={btnGhost} onClick={() => {
+                <span key="act" className="flex flex-nowrap gap-2">
+                  <button className={btnRowGhost} onClick={() => {
                     setEqForm({
                       equipment_id: e.equipment_id, name: e.name,
                       modality_type: e.modality_type, manufacturer: e.manufacturer,
@@ -1152,7 +1152,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                     })
                     setEqError('')
                   }}>Edit</button>
-                  <button className={btnDanger} onClick={() => removeEquipment(e)}>Delete</button>
+                  <button className={btnRowDanger} onClick={() => removeEquipment(e)}>Delete</button>
                 </span>,
               ])}
             />
@@ -1251,11 +1251,11 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 <Badge key="s" tone={u.is_active === false ? 'rose' : 'green'}>
                   {u.is_active === false ? 'deactivated' : 'active'}
                 </Badge>,
-                <span key="act" className="flex flex-wrap gap-2">
-                  <button className={btnGhost} onClick={() => toggleUser(u)}>
+                <span key="act" className="flex flex-nowrap gap-2">
+                  <button className={btnRowGhost} onClick={() => toggleUser(u)}>
                     {u.is_active === false ? 'Activate' : 'Deactivate'}
                   </button>
-                  <button className={btnDanger} onClick={() => removeUser(u)}>Delete</button>
+                  <button className={btnRowDanger} onClick={() => removeUser(u)}>Delete</button>
                 </span>,
               ])}
             />
@@ -1296,22 +1296,22 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   </div>
                   <p className="mt-2 text-slate-700">{m.message}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <a className={btnGhost}
+                    <a className={btnRowGhost}
                       href={`mailto:${m.sender_email}?subject=${encodeURIComponent('Re: ' + m.subject)}`}>
                       Reply by email
                     </a>
                     {m.status === 'unread' && (
-                      <button className={btnGhost} onClick={() => setMessage(m, 'read', 'read')}>
+                      <button className={btnRowGhost} onClick={() => setMessage(m, 'read', 'read')}>
                         Mark read
                       </button>
                     )}
                     {m.status !== 'resolved' && (
-                      <button className={btnCls} onClick={() => setMessage(m, 'resolved', 'resolved')}>
+                      <button className={btnRow} onClick={() => setMessage(m, 'resolved', 'resolved')}>
                         Resolve
                       </button>
                     )}
                     {m.status === 'resolved' && (
-                      <button className={btnGhost} onClick={() => setMessage(m, 'read', 'reopened')}>
+                      <button className={btnRowGhost} onClick={() => setMessage(m, 'read', 'reopened')}>
                         Reopen
                       </button>
                     )}

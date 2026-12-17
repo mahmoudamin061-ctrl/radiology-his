@@ -55,10 +55,20 @@ export const btnCls =
   'font-semibold text-white shadow-glow transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50'
 export const btnGhost =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[#c7dbfa] bg-white px-5 py-2.5 ' +
-  'text-sm font-semibold text-[#1d4ed8] shadow-[0_0_0_1px_rgba(37,99,235,.08),0_6px_18px_-8px_rgba(37,99,235,.45)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#2563eb] hover:bg-[#eff6ff] hover:shadow-[0_0_14px_-2px_rgba(56,189,248,.65),0_14px_28px_-12px_rgba(37,99,235,.65)] active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50'
+  'text-sm font-semibold text-[#1d4ed8] shadow-[0_0_0_1px_rgba(37,99,235,.08),0_4px_12px_-7px_rgba(37,99,235,.35)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#2563eb] hover:bg-[#eff6ff] hover:shadow-[0_6px_16px_-8px_rgba(37,99,235,.45),0_0_10px_-4px_rgba(56,189,248,.35)] active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50'
 export const btnDanger =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#e11d48] to-[#f43f5e] px-5 py-2.5 text-sm ' +
-  'font-semibold text-white shadow-[0_8px_22px_-8px_rgba(225,29,72,.75),0_0_14px_-4px_rgba(244,63,94,.6)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-8px_rgba(225,29,72,.85),0_0_20px_-2px_rgba(244,63,94,.75)] active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50'
+  'font-semibold text-white shadow-[0_6px_16px_-8px_rgba(225,29,72,.5),0_0_10px_-4px_rgba(244,63,94,.38)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_-8px_rgba(225,29,72,.6),0_0_12px_-4px_rgba(244,63,94,.45)] active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50'
+/* Compact uniform row/table actions: same height/padding/font/radius. */
+const btnRowBase =
+  'inline-flex h-8 min-h-[32px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] ' +
+  'font-semibold transition-all duration-300 hover:-translate-y-px active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50'
+export const btnRow =
+  btnRowBase + ' bg-gradient-to-r from-[#2563eb] to-[#06b6d4] text-white shadow-glow'
+export const btnRowGhost =
+  btnRowBase + ' border border-[#c7dbfa] bg-white text-[#1d4ed8] shadow-[0_3px_10px_-6px_rgba(37,99,235,.35)] hover:border-[#2563eb] hover:bg-[#eff6ff]'
+export const btnRowDanger =
+  btnRowBase + ' bg-gradient-to-r from-[#e11d48] to-[#f43f5e] text-white shadow-[0_5px_14px_-7px_rgba(225,29,72,.5),0_0_8px_-3px_rgba(244,63,94,.38)]'
 
 // ---------------------------------------------------------------------------
 // Formatting / lookup helpers
@@ -161,17 +171,8 @@ export function Empty({ title, text, action }: { title: string; text?: string; a
 export function Badge({ tone = 'slate', children }: {
   tone?: 'slate' | 'teal' | 'navy' | 'green' | 'amber' | 'rose' | 'sky'; children: ReactNode
 }) {
-  const tones: Record<string, string> = {
-    slate: 'bg-slate-100 text-slate-600',
-    teal: 'bg-[#dbeafe] text-[#1d4ed8]',
-    navy: 'bg-[#dbeafe] text-[#1e40af]',
-    green: 'bg-emerald-100 text-emerald-700',
-    amber: 'bg-amber-100 text-amber-700',
-    rose: 'bg-rose-100 text-rose-700',
-    sky: 'bg-sky-100 text-sky-700',
-  }
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize leading-none shadow-[0_0_10px_-3px_rgba(56,189,248,.55),0_4px_10px_-6px_rgba(37,99,235,.5)] ${tones[tone] || tones.slate}`}>
+    <span className={`badge badge-${tone} inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize leading-none`}>
       {children}
     </span>
   )
@@ -220,15 +221,15 @@ export function AnimatedNumber({ value }: { value: ReactNode }) {
 
 /** Small gradient icon chip used on stat cards (chart glyph, tinted per card). */
 const CHIP_GRADIENTS = [
-  'from-[#2563eb] to-[#06b6d4]', 'from-[#0ea5e9] to-[#2dd4bf]',
-  'from-[#6366f1] to-[#38bdf8]', 'from-[#0891b2] to-[#34d399]',
-  'from-[#3b82f6] to-[#8b5cf6]', 'from-[#0284c7] to-[#22d3ee]',
+  'from-[#2563eb] to-[#06b6d4] glow-blue', 'from-[#0ea5e9] to-[#2dd4bf] glow-teal',
+  'from-[#6366f1] to-[#38bdf8] glow-purple', 'from-[#0891b2] to-[#34d399] glow-green',
+  'from-[#3b82f6] to-[#8b5cf6] glow-purple', 'from-[#0284c7] to-[#22d3ee] glow-cyan',
 ]
 const hashOf = (label: string) => [...label].reduce((a, c) => a + c.charCodeAt(0), 0)
 function StatChip({ label, light = false }: { label: string; light?: boolean }) {
   return (
-    <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl shadow-glow transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3 ${
-      light ? 'bg-white/20 text-white' : `bg-gradient-to-br ${CHIP_GRADIENTS[hashOf(label) % CHIP_GRADIENTS.length]} text-white`}`}>
+    <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3 ${
+      light ? 'bg-white/20 text-white' : `glow-c bg-gradient-to-br ${CHIP_GRADIENTS[hashOf(label) % CHIP_GRADIENTS.length]} text-white`}`}>
       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
         <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" />
       </svg>
@@ -364,14 +365,14 @@ export function Avatar({ name, className = 'h-10 w-10 text-[13px]' }: { name: st
   const initials = name.replace(/^Dr\.?\s+/i, '').split(/\s+/).filter(Boolean)
     .slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
   const tints = [
-    'bg-gradient-to-br from-[#2563eb] to-[#06b6d4] text-white',
-    'bg-gradient-to-br from-[#6366f1] to-[#38bdf8] text-white',
-    'bg-gradient-to-br from-[#0891b2] to-[#34d399] text-white',
-    'bg-gradient-to-br from-[#3b82f6] to-[#8b5cf6] text-white',
+    'bg-gradient-to-br from-[#2563eb] to-[#06b6d4] text-white glow-blue',
+    'bg-gradient-to-br from-[#6366f1] to-[#38bdf8] text-white glow-purple',
+    'bg-gradient-to-br from-[#0891b2] to-[#34d399] text-white glow-green',
+    'bg-gradient-to-br from-[#3b82f6] to-[#8b5cf6] text-white glow-purple',
   ]
   const tint = tints[hashOf(name) % tints.length]
   return (
-    <span aria-hidden className={`flex shrink-0 items-center justify-center rounded-full font-bold shadow-sm ${tint} ${className}`}>
+    <span aria-hidden className={`glow-c flex shrink-0 items-center justify-center rounded-full font-bold ${tint} ${className}`}>
       {initials}
     </span>
   )
@@ -410,7 +411,7 @@ export function DashNav({ items, active, onSelect, label, extra, dark = false }:
           <span>{it.label}</span>
           {!!it.badge && (
             <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-              active === it.key ? 'bg-white/25 text-white' : 'bg-rose-100 text-rose-700'}`}>
+              active === it.key ? 'bg-white/25 text-white' : 'badge badge-rose'}`}>
               {it.badge}
             </span>
           )}
@@ -432,7 +433,7 @@ export function Table({ head, rows, compact = false }: { head: ReactNode[]; rows
   return (
     <div className="min-w-0">
     <div className={`max-w-full rounded-2xl border border-[#e3ecfa] bg-white ${compact ? 'overflow-hidden' : 'overflow-x-auto [scrollbar-gutter:stable]'}`}>
-      <table className={`w-full divide-y divide-[#e8f0fc] text-[13px] tabular-nums ${compact ? 'table-fixed' : 'min-w-[680px]'}`}>
+      <table className={`tbl w-full divide-y divide-[#e8f0fc] text-[13px] tabular-nums ${compact ? 'table-fixed' : 'min-w-[680px]'}`}>
         <thead className="bg-[#f4f8ff] text-left">
           <tr>{head.map((h, i) => <th key={i} className={compact
             ? 'min-w-0 break-words px-2.5 py-2.5 text-[11px] font-bold uppercase tracking-[.08em] text-slate-500 sm:px-3.5'
@@ -543,7 +544,7 @@ export function ApptTable({ db, appts, actions, showMachine = false }: {
       ...(showMachine ? [<span key="m" className="whitespace-nowrap">{nameOf(db, 'equipment', 'equipment_id', a.equipment_id)}</span>] : []),
       <StatusBadge key="s" status={a.status} />,
     ]
-    if (actions) cells.push(<div key="a" className="flex flex-wrap gap-2">{actions(a)}</div>)
+    if (actions) cells.push(<div key="a" className="flex flex-nowrap gap-2">{actions(a)}</div>)
     return cells
   })
   return <Table head={head} rows={rows} />

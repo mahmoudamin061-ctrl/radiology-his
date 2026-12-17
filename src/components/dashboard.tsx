@@ -217,7 +217,7 @@ export function ShortcutTile({ title, summary, count, onClick }: {
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <span className="text-[15px] font-extrabold leading-snug text-[#0f2a5c]">{title}</span>
-          {!!count && <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700">{count}</span>}
+          {!!count && <span className="badge badge-rose shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold">{count}</span>}
         </span>
         <span className="mt-0.5 block text-[13px] leading-snug text-slate-500">{summary}</span>
       </span>
@@ -252,9 +252,9 @@ export function CirclesViz({ title, subtitle, items }: {
   return (
     <Card title={title} subtitle={subtitle}>
       <div className="flex items-center justify-center px-1 py-4">
-        {a && circle(a, 'z-0 h-[84px] w-[84px] bg-[#dbeafe] text-[#1e40af] min-[480px]:h-[104px] min-[480px]:w-[104px] min-[1500px]:h-[124px] min-[1500px]:w-[124px]', 0, 'pr-3.5')}
+        {a && circle(a, 'circle-pale glow-c glow-sky z-0 h-[84px] w-[84px] min-[480px]:h-[104px] min-[480px]:w-[104px] min-[1500px]:h-[124px] min-[1500px]:w-[124px]', 0, 'pr-3.5')}
         {b && circle(b, 'z-10 -mx-2.5 h-[112px] w-[112px] bg-gradient-to-br from-[#2563eb] via-[#3b82f6] to-[#06b6d4] text-white shadow-glow ring-8 ring-white min-[480px]:-mx-3 min-[480px]:h-[136px] min-[480px]:w-[136px] min-[1500px]:-mx-4 min-[1500px]:h-[156px] min-[1500px]:w-[156px]', 120)}
-        {c && circle(c, 'z-0 h-[84px] w-[84px] bg-[#ccfbf1] text-[#115e59] min-[480px]:h-[104px] min-[480px]:w-[104px] min-[1500px]:h-[124px] min-[1500px]:w-[124px]', 240, 'pl-3.5')}
+        {c && circle(c, 'circle-mint glow-c glow-green z-0 h-[84px] w-[84px] min-[480px]:h-[104px] min-[480px]:w-[104px] min-[1500px]:h-[124px] min-[1500px]:w-[124px]', 240, 'pl-3.5')}
       </div>
     </Card>
   )
@@ -333,7 +333,7 @@ export function ActivityRail({ title, subtitle, items, emptyText, actionLabel, o
       {items.length === 0
         ? <Empty title="Nothing here yet" text={emptyText} />
         : (
-          <ul className="divide-y divide-[#eef4ff]">
+          <ul className="space-y-1">
             {items.map(item => {
               const row = (
                 <>
@@ -356,10 +356,10 @@ export function ActivityRail({ title, subtitle, items, emptyText, actionLabel, o
                 <li key={item.id}>
                   {item.onClick
                     ? <button type="button" onClick={item.onClick}
-                        className="flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-left transition-all duration-200 hover:bg-[#eff6ff]">
+                        className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors duration-200 hover:bg-[#eff6ff]">
                         {row}
                       </button>
-                    : <div className="flex items-center gap-3 px-2 py-3">{row}</div>}
+                    : <div className="flex items-center gap-3 rounded-2xl px-3 py-3">{row}</div>}
                 </li>
               )
             })}
@@ -390,7 +390,7 @@ export function UpcomingList({ title, subtitle, items, emptyText, actionLabel, o
             {items.map(item => {
               const row = (
                 <>
-                  <span className="shrink-0 rounded-xl bg-[#dbeafe] px-2.5 py-1.5 text-center text-[11px] font-extrabold leading-tight text-[#1d4ed8]">
+                  <span className="chip-date shrink-0 rounded-xl px-2.5 py-1.5 text-center text-[11px] font-extrabold leading-tight">
                     {item.dateLabel}
                   </span>
                   <span className="min-w-0 flex-1">

@@ -267,8 +267,8 @@ export default function App() {
       {/* ---------- Header ---------- */}
       <header className={`sticky top-0 z-40 border-b text-[#0f2a5c] backdrop-blur-xl backdrop-saturate-150 transition-all duration-500 print:hidden ${
           scrolled
-            ? 'border-[#c7dbfa]/80 bg-white/85 shadow-[0_18px_44px_-24px_rgba(15,42,92,.45)]'
-            : 'border-white/50 bg-white/65 shadow-[0_8px_30px_-24px_rgba(37,99,235,.35)]'}`}>
+            ? 'border-[#c7dbfa]/80 bg-white/85 shadow-[0_12px_30px_-22px_rgba(15,42,92,.35)]'
+            : 'border-white/50 bg-white/65 shadow-[0_6px_20px_-18px_rgba(37,99,235,.28)]'}`}>
         <div className="mx-auto max-w-[1600px]">
         <div className="flex items-center gap-4 px-4 py-3 sm:px-6 lg:px-8">
           <button onClick={() => go('home')} className="flex min-w-0 items-center gap-3 text-left" aria-label="RadFlow home">

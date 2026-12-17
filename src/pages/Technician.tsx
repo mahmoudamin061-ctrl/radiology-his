@@ -17,7 +17,7 @@ import {
   patientOfAppointment, examOf,
 } from '../lib/core'
 import {
-  Card, Field, inputCls, btnCls, btnGhost, Empty, Badge, StatCard, DashNav, Avatar,
+  Card, Field, inputCls, btnCls, btnGhost, btnRow, btnRowGhost, Empty, Badge, StatCard, DashNav, Avatar,
   WelcomeBanner,
   Table, fmtDate, nameOf, PriorityBadge, StatusBadge, Modal, ApptTable,
   isDisplayableImage, tabSlug,
@@ -121,7 +121,7 @@ function Gallery({ db, studyId }: { db: any; studyId: number }) {
         ) : (
           <span key={img.image_id}
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
-            <span className="rounded-full bg-teal-100 px-2 py-0.5 font-semibold text-teal-800">
+            <span className="badge badge-teal rounded-full px-2 py-0.5 font-semibold">
               {img.file_format || 'IMG'}
             </span>
             {img.file_path}
@@ -467,7 +467,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                       <span className="text-slate-500">
                         {fmtDate(a.appt_date)} {a.appt_time}
                       </span>
-                      <button className={`${btnCls} ml-auto`} onClick={() => openPerform(a)}>
+                      <button className={`${btnRow} ml-auto`} onClick={() => openPerform(a)}>
                         Perform study
                       </button>
                     </div>
@@ -546,7 +546,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   <Gallery db={db} studyId={s.study_id} />
                   {reported
                     ? <p className="text-xs italic text-slate-400">Report is final — the image set is locked.</p>
-                    : <label className={`${btnGhost} inline-block cursor-pointer`}>
+                    : <label className={`${btnRowGhost} inline-flex cursor-pointer`}>
                     Add more images
                     <input type="file" multiple accept="image/*,.dcm" className="hidden"
                       onChange={e => { addImages(s, e.target.files); e.target.value = '' }} />

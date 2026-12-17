@@ -12,7 +12,7 @@ import {
   today, cancelAppointment, aiOfStudy, reportOfStudy, imagesOfStudy,
 } from '../lib/core'
 import {
-  type Ctx, Card, Field, inputCls, btnCls, btnGhost, btnDanger, Err, Empty,
+  type Ctx, Card, Field, inputCls, btnCls, btnGhost, btnDanger, btnRowGhost, btnRowDanger, Err, Empty,
   Badge, StatCard, money, fmtDate, nameOf, ApptTable,
   StatusBadge, Modal, isDisplayableImage, DashNav, WelcomeBanner,
 } from '../components/ui'
@@ -356,8 +356,8 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
               appts={myAppts.filter((a: any) => statusFilter === 'all' || a.status === statusFilter)}
               actions={(a: any) => a.status === 'booked' ? (
                 <>
-                  <button type="button" className={btnGhost} onClick={() => openReschedule(a)}>Reschedule</button>
-                  <button type="button" className={btnDanger} onClick={() => cancel(a)}>Cancel</button>
+                  <button type="button" className={btnRowGhost} onClick={() => openReschedule(a)}>Reschedule</button>
+                  <button type="button" className={btnRowDanger} onClick={() => cancel(a)}>Cancel</button>
                 </>
               ) : <span className="text-xs text-slate-400">—</span>} />
           </Card>
@@ -393,7 +393,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                               className="h-24 w-24 rounded-xl border border-slate-200 object-cover" />
                           ) : (
                             <span key={img.image_id} title={img.file_path}
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-600">
+                              className="badge badge-slate inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium">
                               <Badge tone="navy">{img.file_format}</Badge>{img.file_path}
                             </span>
                           ))}
@@ -466,7 +466,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                   }
                   return (
                     <Card key={r.report_id}
-                      action={<button type="button" className={btnGhost} onClick={() => print(r)}>Print report</button>}>
+                      action={<button type="button" className={btnRowGhost} onClick={() => print(r)}>Print report</button>}>
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-lg font-bold text-[#0f2a5c]">{x?.exam_name || 'Radiology report'}</h3>
                         <Badge tone="green">final</Badge>

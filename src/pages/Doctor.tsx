@@ -15,7 +15,7 @@ import {
   patientOfAppointment, examOf, createReport, updateReport, addSchedule, removeSchedule,
 } from '../lib/core'
 import {
-  Card, Field, inputCls, btnCls, btnGhost, btnDanger, Empty, Badge, StatCard, DashNav, Avatar,
+  Card, Field, inputCls, btnCls, btnGhost, btnDanger, btnRow, btnRowGhost, btnRowDanger, Empty, Badge, StatCard, DashNav, Avatar,
   WelcomeBanner, ProgressRing,
   Table, money, fmtDate, nameOf, ApptTable, PriorityBadge, StatusBadge, Modal,
   isDisplayableImage, tabSlug,
@@ -102,7 +102,7 @@ function Gallery({ db, studyId }: { db: any; studyId: number }) {
         ) : (
           <span key={img.image_id}
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
-            <span className="rounded-full bg-teal-100 px-2 py-0.5 font-semibold text-teal-800">
+            <span className="badge badge-teal rounded-full px-2 py-0.5 font-semibold">
               {img.file_format || 'IMG'}
             </span>
             {img.file_path}
@@ -592,8 +592,8 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
                 action={
                   <div className="flex flex-wrap gap-2">
                     {draft?.status === 'draft' && <Badge tone="amber">draft exists</Badge>}
-                    <button className={btnGhost} onClick={() => setDetailStudyId(s.study_id)}>Patient details</button>
-                    <button className={btnCls}
+                    <button className={btnRowGhost} onClick={() => setDetailStudyId(s.study_id)}>Patient details</button>
+                    <button className={btnRow}
                       onClick={() => setSelectedStudyId(open ? null : s.study_id)}>
                       {open ? 'Close report form' : draft ? 'Continue draft' : 'Write report'}
                     </button>
@@ -654,7 +654,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
                 action={
                   <div className="flex items-center gap-2">
                     <Badge tone={r.status === 'final' ? 'green' : 'amber'}>{r.status}</Badge>
-                    <button className={btnGhost} onClick={() => setPrintReportId(r.report_id)}>
+                    <button className={btnRowGhost} onClick={() => setPrintReportId(r.report_id)}>
                       Print view
                     </button>
                   </div>
@@ -685,7 +685,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
                 head={['Day', 'Start', 'End', '']}
                 rows={mySchedules.map((s: any) => [
                   DAY_NAMES[s.day_of_week], s.start_time, s.end_time,
-                  <button key="rm" className={btnDanger} onClick={() => removeMySchedule(s)}>Remove</button>,
+                  <button key="rm" className={btnRowDanger} onClick={() => removeMySchedule(s)}>Remove</button>,
                 ])}
               />
             )}
