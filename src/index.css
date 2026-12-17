@@ -350,7 +350,8 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   transform: translateY(-50%);
   display: flex; align-items: center; gap: 14px;
   color: #ffffff;
-  transition: opacity .45s ease, transform .6s cubic-bezier(.22,1,.36,1);
+  /* rail (re)appears only after the outgoing content card has faded */
+  transition: opacity .35s ease .28s, transform .6s cubic-bezier(.22,1,.36,1) .28s;
 }
 .mod-rail-name {
   font-size: 19px; font-weight: 800; letter-spacing: -.01em;
@@ -367,6 +368,7 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .mod-panel.is-active .mod-rail {
   opacity: 0; transform: translateY(-64%);
   pointer-events: none;
+  transition-delay: 0s;
 }
 
 /* active content: frosted card rising over the image */
@@ -382,12 +384,16 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   padding: 22px;
   opacity: 0; transform: translateY(34px);
   visibility: hidden;
-  transition: opacity .6s ease .18s, transform .75s cubic-bezier(.22,1.15,.36,1) .18s,
-    visibility 0s linear .85s;
+  pointer-events: none;
+  /* exit is fast and immediate so the card is gone before the panel
+     narrows enough to re-wrap its text; delay lives only on enter */
+  transition: opacity .18s ease, transform .28s cubic-bezier(.22,1,.36,1),
+    visibility 0s linear .2s;
 }
 .mod-panel.is-active .mod-content {
   opacity: 1; transform: none; visibility: visible;
-  transition: opacity .6s ease .22s, transform .75s cubic-bezier(.22,1.15,.36,1) .22s,
+  pointer-events: auto;
+  transition: opacity .6s ease .3s, transform .75s cubic-bezier(.22,1.15,.36,1) .3s,
     visibility 0s;
 }
 
@@ -416,14 +422,20 @@ h1, h2, h3 { letter-spacing: -0.02em; }
     transform: none;
     flex-direction: column;
     align-items: center;
-    padding: 26px 10px;
+    /* generous bottom padding so the vertical label's final glyph
+       clears the panel's rounded bottom edge with margin */
+    padding: 26px 10px 52px;
     gap: 18px;
   }
   .mod-rail-name {
     writing-mode: vertical-rl;
     font-size: 21px;
+    line-height: 1.15;
     letter-spacing: .04em;
     margin-top: auto;
+    margin-bottom: 6px;
+    padding-inline-end: 4px;
+    flex: none;
     white-space: nowrap;
   }
   .mod-chevron { display: none; }
@@ -431,6 +443,9 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   .mod-content {
     left: 26px; right: auto; bottom: 26px;
     width: min(548px, calc(100% - 52px));
+    /* floor keeps the card from re-wrapping while its panel collapses;
+       the panel's overflow clips the fading card instead */
+    min-width: min(448px, calc(100vw - 120px));
     padding: 28px;
   }
 }

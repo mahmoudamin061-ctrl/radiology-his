@@ -30,6 +30,9 @@ export type Ctx = {
   reload?: () => Promise<void>
   bookIntent?: any
   setBookIntent?: (intent: any) => void
+  /* one-shot catalog filter: modality_type values to pre-select on Exams */
+  examIntent?: { modalities: string[] } | null
+  setExamIntent?: (intent: { modalities: string[] } | null) => void
 }
 
 // ---------------------------------------------------------------------------

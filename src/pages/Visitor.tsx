@@ -281,7 +281,7 @@ const MOD_ICONS: Record<string, ReactNode> = {
 }
 
 function ModalityPanels({ panels, onSeeExams }: {
-  panels: ModalityPanelData[]; onSeeExams: () => void
+  panels: ModalityPanelData[]; onSeeExams: (panel: ModalityPanelData) => void
 }) {
   const [active, setActive] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -482,7 +482,8 @@ function ModalityPanels({ panels, onSeeExams }: {
                       Exams for this modality are being added to the catalog.
                     </p>
                   )}
-                  <button type="button" tabIndex={isActive ? 0 : -1} onClick={onSeeExams}
+                  <button type="button" tabIndex={isActive ? 0 : -1}
+                    onClick={(e) => { e.stopPropagation(); onSeeExams(m) }}
                     className={`${btnCls} group/cta mt-4 !px-6 !py-3`}>
                     See exams
                     <span aria-hidden className="transition-transform duration-300 group-hover/cta:translate-x-1">→</span>
@@ -748,7 +749,15 @@ export function Home({ ctx }: { ctx: Ctx }) {
           <SectionTitle kicker="Modalities" title="Imaging services"
             text="Every modality below is bookable online; only times with both a radiologist and a machine free are offered." />
         </Reveal>
-        <ModalityPanels panels={modalityPanels} onSeeExams={() => ctx.go('exams')} />
+        <ModalityPanels panels={modalityPanels} onSeeExams={(panel) => {
+          // Pre-filter the catalog to this panel's modality_type values
+          // (the X-Ray & Mammography panel spans both catalog values).
+          const fromExams = [...new Set(panel.exams.map((x: any) => String(x.modality_type)))]
+          const fallback = panel.name === 'X-Ray & Mammography'
+            ? ['X-Ray', 'Mammography'] : [panel.name]
+          ctx.setExamIntent?.({ modalities: fromExams.length ? fromExams : fallback })
+          ctx.go('exams')
+        }} />
       </section>
 
       {/* ---- Care pathway: circular bubbles on a dotted path (pin 3) ---- */}
@@ -857,11 +866,17 @@ export function Home({ ctx }: { ctx: Ctx }) {
 // ===========================================================================
 export function ExamsPage({ ctx }: { ctx: Ctx }) {
   const [q, setQ] = useState('')
-  const [modality, setModality] = useState('All')
+  // Selected modality_type values; ['All'] means unfiltered. A one-shot
+  // examIntent (e.g. from a homepage modality panel) pre-selects them —
+  // the combined X-Ray & Mammography panel passes both values.
+  const [modality, setModality] = useState<string[]>(() =>
+    ctx.examIntent?.modalities?.length ? ctx.examIntent.modalities : ['All'])
   const [sort, setSort] = useState('name')
+  // Consume the intent so later plain navigation to Exams starts at All.
+  useEffect(() => { ctx.setExamIntent?.(null) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const exams = useMemo(() => {
     let rows = ctx.db.exam_catalog.filter((x: any) =>
-      (modality === 'All' || x.modality_type === modality) &&
+      (modality.includes('All') || modality.includes(x.modality_type)) &&
       (`${x.exam_name} ${x.body_part} ${x.description}`.toLowerCase().includes(q.trim().toLowerCase())))
     rows = [...rows].sort((a: any, b: any) =>
       sort === 'price-asc' ? a.price - b.price
@@ -869,7 +884,7 @@ export function ExamsPage({ ctx }: { ctx: Ctx }) {
           : a.exam_name.localeCompare(b.exam_name))
     return rows
   }, [ctx.db, q, modality, sort])
-  const clear = () => { setQ(''); setModality('All'); setSort('name') }
+  const clear = () => { setQ(''); setModality(['All']); setSort('name') }
   return (
     <div>
       <SectionTitle kicker="Exam catalog" title="Exams, prices & preparation"
@@ -879,9 +894,10 @@ export function ExamsPage({ ctx }: { ctx: Ctx }) {
           placeholder="Search exam, body part…" aria-label="Search exams" />
         <div className="flex flex-wrap gap-2">
           {['All', ...MODALITIES].map((m) => (
-            <button key={m} type="button" onClick={() => setModality(m)}
+            <button key={m} type="button" onClick={() => setModality([m])}
+              aria-pressed={modality.includes(m)}
               className={`min-h-[40px] rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all duration-300 active:scale-[.95] ${
-                modality === m ? 'bg-gradient-to-r from-[#2563eb] to-[#06b6d4] text-white shadow-glow' : 'border border-[#c7dbfa] bg-white text-slate-600 shadow-sm hover:-translate-y-px hover:border-[#2563eb] hover:text-[#1d4ed8]'}`}>
+                modality.includes(m) ? 'bg-gradient-to-r from-[#2563eb] to-[#06b6d4] text-white shadow-glow' : 'border border-[#c7dbfa] bg-white text-slate-600 shadow-sm hover:-translate-y-px hover:border-[#2563eb] hover:text-[#1d4ed8]'}`}>
               {m}
             </button>
           ))}

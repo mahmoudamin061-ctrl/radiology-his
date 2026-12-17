@@ -51,6 +51,7 @@ export default function App() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
   const [bookIntent, setBookIntent] = useState<any>(null)
+  const [examIntent, setExamIntent] = useState<{ modalities: string[] } | null>(null)
   const dbRef = useRef(db)
   dbRef.current = db
 
@@ -138,7 +139,7 @@ export default function App() {
   // Data now lives in Postgres; "reset" only reloads the current truth.
   const resetDemo = () => { reload(); flash('Data reloaded from the database.') }
 
-  const ctx: Ctx = { db, update, flash, go, user, profile, resetDemo, reload, bookIntent, setBookIntent }
+  const ctx: Ctx = { db, update, flash, go, user, profile, resetDemo, reload, bookIntent, setBookIntent, examIntent, setExamIntent }
 
   const nav: [string, string][] = [
     ['home', 'Home'], ['exams', 'Exams & Prices'], ['doctors', 'Doctors'],
