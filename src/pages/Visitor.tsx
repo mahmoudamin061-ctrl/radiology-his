@@ -6,12 +6,12 @@
 // so admin edits appear here immediately. Booking always routes through
 // registration / the patient dashboard — visitors cannot book directly.
 // ============================================================================
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { MODALITIES, DAY_NAMES, addContactMessage } from '../lib/core'
 import { heroCt, mriRoom, ultrasound, xrayRoom } from '../assets/photos'
 import {
   type Ctx, Card, Field, inputCls, btnCls, btnGhost, Err, Empty, Badge,
-  StatCard, Table, money, fmtDate, StatusBadge, SectionTitle, Avatar,
+  Table, money, fmtDate, StatusBadge, SectionTitle, Avatar, AnimatedNumber,
 } from '../components/ui'
 
 /** Book click: patients go to booking (intent preselected), visitors
@@ -127,8 +127,140 @@ function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
 }
 
 // ===========================================================================
-// HOME
+// HOME — split 3D-ring hero, overlapping interface card, blue stats band,
+// bento modalities, dotted-path steps, doctor bubbles, scroll reveals.
 // ===========================================================================
+
+/** Scroll-triggered reveal wrapper (once-only, transform/opacity).
+ *  Adds .is-in when the element enters the viewport; CSS in index.css
+ *  handles the motion and the reduced-motion fallback. */
+function Reveal({ children, variant = 'up', delay = 0, className = '' }: {
+  children: ReactNode; variant?: 'up' | 'left' | 'right' | 'zoom'; delay?: number; className?: string
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (typeof IntersectionObserver === 'undefined') { el.classList.add('is-in'); return }
+    const io = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting) { el.classList.add('is-in'); io.disconnect() }
+    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  return (
+    <div ref={ref} className={`sr sr-${variant} ${className}`}
+      style={{ transitionDelay: `${delay}ms` }}>
+      {children}
+    </div>
+  )
+}
+
+/** Glossy 3D scanner-ring visual, pure CSS/SVG: layered gradient torus
+ *  rings with specular highlights around the circular CT photo, slow
+ *  float/rotation, mouse-move parallax tilt, floating live-data chips. */
+function RingVisual({ stats }: { stats: [string, number][] }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const raf = useRef(0)
+  const onMove = (e: React.MouseEvent) => {
+    const el = ref.current
+    if (!el || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const r = el.getBoundingClientRect()
+    const x = (e.clientX - r.left) / r.width - 0.5
+    const y = (e.clientY - r.top) / r.height - 0.5
+    cancelAnimationFrame(raf.current)
+    raf.current = requestAnimationFrame(() => {
+      el.style.setProperty('--ry', `${(x * 10).toFixed(2)}deg`)
+      el.style.setProperty('--rx', `${(-y * 8).toFixed(2)}deg`)
+    })
+  }
+  const onLeave = () => {
+    const el = ref.current
+    if (!el) return
+    cancelAnimationFrame(raf.current)
+    el.style.setProperty('--ry', '0deg')
+    el.style.setProperty('--rx', '0deg')
+  }
+  const chipPos = [
+    'right-0 top-[6%] sm:right-[2%]',
+    'left-0 top-[38%] sm:left-[1%]',
+    'bottom-[4%] right-[6%] sm:right-[10%]',
+  ]
+  return (
+    <div ref={ref} onMouseMove={onMove} onMouseLeave={onLeave}
+      className="hero-ring-in relative mx-auto aspect-square w-full max-w-[430px] sm:max-w-[520px] lg:max-w-[580px]"
+      style={{ perspective: '1100px' }}>
+      {/* soft floor shadow */}
+      <span aria-hidden className="absolute bottom-[2%] left-1/2 h-10 w-[72%] -translate-x-1/2 rounded-full bg-[#2563eb]/20 blur-2xl" />
+      <div className="ring-tilt absolute inset-0">
+        <div className="ring-float absolute inset-0">
+          <svg viewBox="0 0 600 600" className="h-full w-full" role="img"
+            aria-label="Stylised 3D scanner ring">
+            <defs>
+              <linearGradient id="torus-main" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#7dd3fc" />
+                <stop offset="32%" stopColor="#2563eb" />
+                <stop offset="62%" stopColor="#1d4ed8" />
+                <stop offset="100%" stopColor="#06b6d4" />
+              </linearGradient>
+              <linearGradient id="torus-second" x1="1" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#a5f3fc" />
+                <stop offset="45%" stopColor="#0ea5e9" />
+                <stop offset="100%" stopColor="#1e40af" />
+              </linearGradient>
+              <radialGradient id="torus-shade" cx="0.35" cy="0.3" r="0.9">
+                <stop offset="55%" stopColor="#ffffff" stopOpacity="0" />
+                <stop offset="100%" stopColor="#0b2a5b" stopOpacity="0.28" />
+              </radialGradient>
+              <filter id="soft-blur" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="7" />
+              </filter>
+            </defs>
+            {/* interlocking second ring, behind */}
+            <circle cx="392" cy="392" r="128" fill="none" stroke="url(#torus-second)"
+              strokeWidth="64" opacity="0.92" />
+            <circle cx="392" cy="392" r="128" fill="none" stroke="url(#torus-shade)"
+              strokeWidth="64" />
+            {/* main torus */}
+            <g className="ring-spin">
+              <circle cx="282" cy="282" r="196" fill="none" stroke="url(#torus-main)"
+                strokeWidth="104" />
+              <circle cx="282" cy="282" r="196" fill="none" stroke="url(#torus-shade)"
+                strokeWidth="104" />
+              {/* specular highlight arcs */}
+              <path d="M 128 196 A 196 196 0 0 1 300 88" fill="none" stroke="#ffffff"
+                strokeWidth="26" strokeLinecap="round" opacity="0.75" filter="url(#soft-blur)" />
+              <path d="M 392 420 A 196 196 0 0 1 300 476" fill="none" stroke="#bae6fd"
+                strokeWidth="18" strokeLinecap="round" opacity="0.55" filter="url(#soft-blur)" />
+              {/* inner rim light */}
+              <circle cx="282" cy="282" r="146" fill="none" stroke="#e0f2fe"
+                strokeWidth="5" opacity="0.8" />
+            </g>
+            {/* second-ring highlight */}
+            <path d="M 300 320 A 128 128 0 0 1 420 272" fill="none" stroke="#ffffff"
+              strokeWidth="16" strokeLinecap="round" opacity="0.6" filter="url(#soft-blur)" />
+          </svg>
+          {/* circular scan photo inside the ring */}
+          <img src={heroCt} alt="CT scanner in the radiology department"
+            className="absolute left-[16%] top-[16%] aspect-square w-[62%] rounded-full border-[6px] border-white object-cover shadow-lift" />
+          <img src={mriRoom} alt="" aria-hidden
+            className="absolute bottom-[13%] left-[3%] hidden aspect-square w-[21%] rounded-full border-4 border-white object-cover shadow-lift sm:block" />
+        </div>
+      </div>
+      {/* floating live-data chips */}
+      {stats.map(([label, value], k) => (
+        <div key={label} style={{ animationDelay: `${k * 1100}ms` }}
+          className={`animate-float absolute z-10 rounded-2xl border border-[#e3ecfa] bg-white px-4 py-3 shadow-lift ${chipPos[k]}`}>
+          <div className="text-xl font-extrabold tabular-nums leading-none text-[#0f2a5c]">
+            <AnimatedNumber value={value} />
+          </div>
+          <div className="mt-1 text-[11px] font-semibold leading-tight text-slate-500">{label}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function Home({ ctx }: { ctx: Ctx }) {
   const { db } = ctx
   const featured = db.exam_catalog.slice(0, 3)
@@ -149,172 +281,276 @@ export function Home({ ctx }: { ctx: Ctx }) {
     ['Radiologists', db.doctors.length],
     ['Reports issued', db.public_stats?.final_reports ?? db.reports.filter((r: any) => r.status === 'final').length],
   ]
+  const bandStats: [string, number, string?][] = [
+    ['Exams in catalog', db.exam_catalog.length],
+    ['Radiologists', db.doctors.length],
+    ['Registered patients', db.public_stats?.patients ?? db.patients.length],
+    ['Studies performed', db.public_stats?.studies ?? db.studies.length],
+    ['Reports issued', db.public_stats?.final_reports ?? db.reports.filter((r: any) => r.status === 'final').length, 'final, doctor-signed'],
+  ]
+  const modalityCounts = modalities.map((m) => ({
+    name: m.name,
+    count: db.exam_catalog.filter((x: any) =>
+      m.name.toLowerCase().includes(String(x.modality_type).toLowerCase()) ||
+      String(x.modality_type).toLowerCase().includes(m.name.split(' ')[0].toLowerCase())).length,
+  }))
+  const maxCount = Math.max(1, ...modalityCounts.map((m) => m.count))
+
   return (
-    <div className="space-y-16">
-      {/* ---- Hero: clean hospital welcome — light blue gradient panel,
-           navy headline with blue gradient accent, scan photo card with
-           floating live stat mini-cards ---- */}
-      <section className="animate-fade-up relative overflow-hidden rounded-[28px] border border-[#e3ecfa] bg-gradient-to-br from-white via-[#eef4ff] to-[#e0f2fe] shadow-card">
-        <span aria-hidden className="absolute -left-24 -top-28 h-72 w-72 rounded-full bg-[#bfdbfe]/50 blur-2xl" />
-        <span aria-hidden className="absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-[#a5f3fc]/40 blur-2xl" />
-        <div className="relative grid items-center gap-10 px-6 py-12 sm:px-10 lg:grid-cols-2 lg:py-16">
-          <div>
-            <p className="inline-flex items-center gap-2 rounded-full border border-[#c7dbfa] bg-white/80 px-3.5 py-1.5 text-[12px] font-bold uppercase tracking-[.14em] text-[#2563eb] shadow-sm">
-              CT · MRI · Ultrasound · X-Ray
-            </p>
-            <h1 className="mt-5 max-w-xl text-[clamp(2.4rem,5vw,3.9rem)] font-extrabold leading-[1.04] tracking-tight text-[#0f2a5c]">
-              Book your scan, follow your study, read your doctor’s{' '}
-              <span className="bg-gradient-to-r from-[#2563eb] to-[#06b6d4] bg-clip-text text-transparent">report</span>
-              {' '}— in one place.
-            </h1>
-            <p className="mt-5 max-w-lg text-base leading-relaxed text-slate-600">
-              CT, MRI, X-Ray, Ultrasound and Mammography with transparent catalog prices,
-              preparation guidance, and reports signed by our radiologists.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <button type="button" className={`${btnCls} group !px-6 !py-3 text-[15px]`} onClick={() => ctx.go(bookTarget(ctx))}>
-                {ctx.user?.role === 'patient' ? 'Book an appointment' : 'Create a patient account'}
-                <span aria-hidden className="transition-transform duration-300 group-hover:translate-x-1">→</span>
-              </button>
-              <button type="button" onClick={() => ctx.go('exams')} className={`${btnGhost} !py-3 text-[15px]`}>
-                Browse exams &amp; prices
-              </button>
+    <div className="space-y-20 sm:space-y-24">
+      {/* ---- Hero (pin 1 split layout + pin 3 entrance): stacked headline
+           with one blue word + doodle underline, glossy 3D ring right ---- */}
+      <div>
+        <section className="relative overflow-hidden rounded-[32px] border border-[#e3ecfa] bg-white px-6 pb-24 pt-12 shadow-card sm:px-10 lg:px-14 lg:pb-28 lg:pt-16">
+          <span aria-hidden className="absolute -right-32 -top-32 h-96 w-96 rounded-full bg-[#e0f2fe]" />
+          <span aria-hidden className="absolute -bottom-40 -left-24 h-80 w-80 rounded-full bg-[#eef4ff]" />
+          <div className="relative grid items-center gap-12 lg:grid-cols-[45fr_55fr] lg:gap-8">
+            <div className="min-w-0">
+              <h1 className="text-[clamp(2.5rem,4.6vw,4.1rem)] font-extrabold leading-[1.06] tracking-tight text-[#0f2a5c]">
+                <span className="hero-line"><span style={{ animationDelay: '60ms' }}>Book your scan,</span></span>
+                <span className="hero-line"><span style={{ animationDelay: '200ms' }}>follow your study,</span></span>
+                <span className="hero-line"><span style={{ animationDelay: '340ms' }}>
+                  read your doctor’s{' '}
+                  <span className="relative inline-block text-[#2563eb]">report
+                    <svg aria-hidden viewBox="0 0 220 14" preserveAspectRatio="none"
+                      className="absolute -bottom-2 left-0 h-[0.22em] w-full">
+                      <path className="doodle-underline" d="M4 10 C 60 3, 150 3, 216 8"
+                        fill="none" stroke="#06b6d4" strokeWidth="5" strokeLinecap="round" />
+                    </svg>
+                  </span>
+                  {' '}— in one place.
+                </span></span>
+              </h1>
+              <p className="hero-fade mt-6 max-w-lg text-base leading-relaxed text-slate-600 sm:text-lg"
+                style={{ animationDelay: '520ms' }}>
+                CT, MRI, X-Ray, Ultrasound and Mammography with transparent catalog prices,
+                preparation guidance, and reports signed by our radiologists.
+              </p>
+              <div className="hero-fade mt-9 flex flex-wrap items-center gap-3.5"
+                style={{ animationDelay: '660ms' }}>
+                <button type="button" className={`${btnCls} group !px-7 !py-3.5 text-[15px]`} onClick={() => ctx.go(bookTarget(ctx))}>
+                  {ctx.user?.role === 'patient' ? 'Book an appointment' : 'Create a patient account'}
+                  <span aria-hidden className="transition-transform duration-300 group-hover:translate-x-1">→</span>
+                </button>
+                <button type="button" onClick={() => ctx.go('exams')} className={`${btnGhost} !px-7 !py-3.5 text-[15px]`}>
+                  Browse exams &amp; prices
+                </button>
+              </div>
+              <ul className="hero-fade mt-11 grid max-w-xl gap-x-5 gap-y-3 border-t border-[#d7e3f5] pt-6 text-[13px] font-semibold text-slate-600 sm:grid-cols-3"
+                style={{ animationDelay: '800ms' }}>
+                {['Transparent catalog prices', 'No double-booking — doctor or machine', 'Doctor-signed reports online'].map(t => (
+                  <li key={t} className="flex items-start gap-2">
+                    <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#2563eb] text-[11px] font-bold text-white">✓</span>
+                    {t}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <ul className="mt-10 grid max-w-xl gap-x-4 gap-y-2.5 border-t border-[#d7e3f5] pt-5 text-[13px] font-semibold text-slate-600 sm:grid-cols-3">
-              {['Transparent catalog prices', 'No double-booking — doctor or machine', 'Doctor-signed reports online'].map(t => (
-                <li key={t} className="flex items-start gap-2">
-                  <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2563eb] to-[#06b6d4] text-[11px] font-bold text-white">✓</span>
-                  {t}
-                </li>
-              ))}
-            </ul>
+            <RingVisual stats={heroStats} />
           </div>
-          <div className="relative mx-auto w-full max-w-lg lg:max-w-none">
-            <div className="group relative overflow-hidden rounded-[24px] shadow-lift">
-              <img src={heroCt} alt="CT scanner in the radiology department"
-                className="h-[340px] w-full object-cover transition-transform duration-700 group-hover:scale-[1.04] sm:h-[440px]" />
-              <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#0b2a5b]/35 via-transparent to-transparent" />
+        </section>
+
+        {/* ---- Wide interface card overlapping the hero's lower edge (pin 2) ---- */}
+        <Reveal variant="zoom" className="relative z-10 mx-auto -mt-16 max-w-5xl px-1 sm:-mt-20">
+          <div className="overflow-hidden rounded-[28px] border border-[#e3ecfa] bg-white shadow-lift">
+            <div className="flex items-center gap-2 border-b border-[#e8f0fc] bg-[#f7faff] px-6 py-3.5">
+              <span aria-hidden className="h-3 w-3 rounded-full bg-[#bfdbfe]" />
+              <span aria-hidden className="h-3 w-3 rounded-full bg-[#93c5fd]" />
+              <span aria-hidden className="h-3 w-3 rounded-full bg-[#38bdf8]" />
+              <span className="ml-3 text-[13px] font-bold text-[#0f2a5c]">Department at a glance</span>
             </div>
-            <img src={mriRoom} alt="" aria-hidden
-              className="absolute -left-4 bottom-16 hidden h-32 w-32 rounded-full border-[5px] border-white object-cover shadow-lift sm:block lg:-left-8" />
-            <div className="absolute -bottom-5 left-4 right-4 grid grid-cols-3 gap-2.5 sm:left-8 sm:right-auto sm:gap-3">
-              {heroStats.map(([label, value], k) => (
-                <div key={label} style={{ animationDelay: `${k * 900}ms` }}
-                  className="animate-float rounded-2xl border border-[#e3ecfa] bg-white/95 px-3.5 py-3 shadow-lift backdrop-blur">
-                  <div className="text-xl font-extrabold tabular-nums leading-none text-[#0f2a5c]">{value}</div>
-                  <div className="mt-1 text-[11px] font-semibold leading-tight text-slate-500">{label}</div>
+            <div className="grid gap-8 p-6 sm:p-8 md:grid-cols-2">
+              <div>
+                <p className="text-[12px] font-bold uppercase tracking-[.16em] text-[#2563eb]">Exams by modality</p>
+                <div className="mt-5 flex h-36 items-end gap-5 sm:gap-7">
+                  {modalityCounts.map((m, k) => (
+                    <div key={m.name} className="flex min-w-0 flex-1 flex-col items-center gap-2.5">
+                      <span className="text-sm font-extrabold tabular-nums text-[#0f2a5c]">{m.count}</span>
+                      <span className="flex h-24 w-full max-w-[52px] items-end overflow-hidden rounded-t-2xl bg-[#eef4ff]">
+                        <span className="mini-bar block w-full rounded-t-2xl bg-gradient-to-t from-[#2563eb] to-[#38bdf8]"
+                          style={{ height: `${Math.max(10, (m.count / maxCount) * 100)}%`, transitionDelay: `${k * 130}ms` }} />
+                      </span>
+                      <span className="text-center text-[11px] font-semibold leading-tight text-slate-500">{m.name}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
+              <div>
+                <p className="text-[12px] font-bold uppercase tracking-[.16em] text-[#2563eb]">Featured exams</p>
+                <ul className="mt-4 divide-y divide-[#e8f0fc]">
+                  {featured.map((x: any) => (
+                    <li key={x.exam_id} className="flex items-center justify-between gap-4 py-3">
+                      <span className="min-w-0">
+                        <span className="block truncate font-bold text-[#0f2a5c]">{x.exam_name}</span>
+                        <span className="text-[13px] text-slate-500">{x.modality_type} · ≈ {x.duration_min} min</span>
+                      </span>
+                      <span className="shrink-0 font-extrabold tabular-nums text-[#1d4ed8]">{money(x.price)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" className={`${btnGhost} mt-3`} onClick={() => ctx.go('exams')}>
+                  View all {db.exam_catalog.length} exams
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </Reveal>
+      </div>
 
-      {/* ---- Live department stats (computed from the tables) ---- */}
-      <section className="pt-2">
-        <div className="stagger grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
-          <StatCard label="Exams in catalog" value={db.exam_catalog.length} />
-          <StatCard label="Radiologists" value={db.doctors.length} />
-          <StatCard label="Registered patients" value={db.public_stats?.patients ?? db.patients.length} />
-          <StatCard label="Studies performed" value={db.public_stats?.studies ?? db.studies.length} />
-          <StatCard label="Reports issued" value={db.public_stats?.final_reports ?? db.reports.filter((r: any) => r.status === 'final').length} sub="final, doctor-signed" />
-        </div>
-      </section>
+      {/* ---- Solid blue stats band (pin 3), live numbers count up ---- */}
+      <Reveal>
+        <section className="rounded-[28px] bg-[#1d4ed8] px-6 py-10 shadow-glow sm:px-10">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3 xl:grid-cols-5">
+            {bandStats.map(([label, value, sub]) => (
+              <div key={label} className="min-w-0 text-center xl:text-left">
+                <dd className="text-4xl font-extrabold tabular-nums tracking-tight text-white sm:text-[42px]">
+                  <AnimatedNumber value={value} />
+                </dd>
+                <dt className="mt-1.5 text-[13px] font-semibold leading-snug text-blue-100">{label}</dt>
+                {sub && <p className="text-xs text-blue-200/90">{sub}</p>}
+              </div>
+            ))}
+          </dl>
+        </section>
+      </Reveal>
 
-      {/* ---- Modalities: light band, white image cards with live counts ---- */}
-      <section className="reveal rounded-[28px] border border-[#e3ecfa] bg-gradient-to-b from-white to-[#eef4ff] px-5 py-10 shadow-card sm:px-8">
-        <SectionTitle kicker="Modalities" title="Imaging services"
-          text="Every modality below is bookable online; only times with both a radiologist and a machine free are offered." />
-        <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {modalities.map((m) => {
+      {/* ---- Modalities bento (pin 2): unequal cards, live counts ---- */}
+      <section>
+        <Reveal variant="left">
+          <SectionTitle kicker="Modalities" title="Imaging services"
+            text="Every modality below is bookable online; only times with both a radiologist and a machine free are offered." />
+        </Reveal>
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {modalities.map((m, i) => {
             const inCatalog = db.exam_catalog.filter((x: any) =>
               m.name.toLowerCase().includes(String(x.modality_type).toLowerCase()) ||
               String(x.modality_type).toLowerCase().includes(m.name.split(' ')[0].toLowerCase()))
             const from = inCatalog.length ? Math.min(...inCatalog.map((x: any) => x.price)) : null
+            const wide = i === 0 || i === 3
             return (
-            <button key={m.name} type="button" onClick={() => ctx.go('exams')}
-              className="group overflow-hidden rounded-3xl border border-[#e3ecfa] bg-white text-left shadow-card transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lift active:scale-[.99]">
-              <span className="relative block overflow-hidden">
-                <img loading="lazy" src={m.img} alt={`${m.name} imaging`}
-                  className="h-44 w-full object-cover transition duration-700 group-hover:scale-[1.06]" />
-                <span className="absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-[#1d4ed8] shadow-sm backdrop-blur">
-                  {inCatalog.length} exam{inCatalog.length === 1 ? '' : 's'}{from !== null ? ` · from ${money(from)}` : ''}
-                </span>
-              </span>
-              <div className="p-5">
-                <h3 className="font-bold text-[#0f2a5c]">{m.name}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-slate-500">{m.text}</p>
-                <p className="mt-3 text-sm font-bold text-[#2563eb]">See exams <span aria-hidden className="inline-block transition-transform duration-200 group-hover:translate-x-1">→</span></p>
-              </div>
-            </button>
+              <Reveal key={m.name} delay={i * 110} className={wide ? 'lg:col-span-2' : ''}>
+                <button type="button" onClick={() => ctx.go('exams')}
+                  className="group block h-full w-full overflow-hidden rounded-[28px] border border-[#e3ecfa] bg-white text-left shadow-card transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lift active:scale-[.99]">
+                  <span className="relative block overflow-hidden">
+                    <img loading="lazy" src={m.img} alt={`${m.name} imaging`}
+                      className={`w-full object-cover transition duration-700 group-hover:scale-[1.05] ${wide ? 'h-52 sm:h-60' : 'h-52 sm:h-60'}`} />
+                    <span aria-hidden className="absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-[#2563eb] shadow-lift transition-transform duration-300 group-hover:scale-110">
+                      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                        <circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="3" />
+                      </svg>
+                    </span>
+                    <span className="absolute bottom-4 left-4 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-bold text-[#1d4ed8] shadow-lift">
+                      {inCatalog.length} exam{inCatalog.length === 1 ? '' : 's'}{from !== null ? ` · from ${money(from)}` : ''}
+                    </span>
+                  </span>
+                  <span className="block p-6">
+                    <span className="block text-lg font-bold text-[#0f2a5c]">{m.name}</span>
+                    <span className="mt-1 block text-sm leading-relaxed text-slate-500">{m.text}</span>
+                    <span className="mt-3.5 block text-sm font-bold text-[#2563eb]">See exams <span aria-hidden className="inline-block transition-transform duration-200 group-hover:translate-x-1">→</span></span>
+                  </span>
+                </button>
+              </Reveal>
             )
           })}
         </div>
       </section>
 
-      {/* ---- How it works ---- */}
+      {/* ---- Care pathway: circular bubbles on a dotted path (pin 3) ---- */}
       <section>
-        <SectionTitle kicker="How it works" title="From booking to report in four steps" />
-        <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {steps.map(([t, text], i) => (
-            <li key={t} style={{ animationDelay: `${i * 90}ms` }} className="animate-fade-up rounded-3xl border border-[#e3ecfa] bg-white p-6 shadow-card transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lift">
-              <span aria-hidden className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2563eb] to-[#06b6d4] text-lg font-extrabold text-white shadow-glow">{t.charAt(0)}</span>
-              <h3 className="mt-4 font-bold text-[#0f2a5c]">{t.slice(4)}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-slate-500">{text}</p>
-            </li>
-          ))}
-        </ol>
+        <Reveal variant="right">
+          <SectionTitle kicker="How it works" title="From booking to report in four steps" />
+        </Reveal>
+        <div className="relative">
+          <svg aria-hidden viewBox="0 0 1200 60" preserveAspectRatio="none"
+            className="absolute left-0 right-0 top-9 hidden h-14 w-full lg:block">
+            <path className="dotted-path" d="M40 30 C 260 -6, 420 66, 600 30 S 940 -6, 1160 30"
+              fill="none" stroke="#93c5fd" strokeWidth="3" strokeLinecap="round" strokeDasharray="1 14" />
+          </svg>
+          <ol className="relative grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+            {steps.map(([t, text], i) => (
+              <Reveal key={t} variant="zoom" delay={i * 150}>
+                <li className="group flex h-full flex-col items-center px-2 text-center">
+                  <span aria-hidden
+                    className="animate-float flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-full border-[5px] border-white bg-gradient-to-br from-[#2563eb] to-[#06b6d4] text-[26px] font-extrabold text-white shadow-lift transition-transform duration-300 group-hover:scale-110"
+                    style={{ animationDelay: `${i * 700}ms` }}>
+                    {t.charAt(0)}
+                  </span>
+                  <h3 className="mt-5 font-bold text-[#0f2a5c]">{t.slice(4)}</h3>
+                  <p className="mt-1.5 max-w-[280px] text-sm leading-relaxed text-slate-500">{text}</p>
+                </li>
+              </Reveal>
+            ))}
+          </ol>
+        </div>
       </section>
 
       {/* ---- Featured exams ---- */}
       <section>
-        <SectionTitle kicker="Exam catalog" title="Featured exams"
-          text="Prices, durations and preparation exactly as stored in the catalog." />
-        <div className="stagger grid gap-4 md:grid-cols-3 [&>section]:transition-all [&>section]:duration-300 [&>section:hover]:-translate-y-1 [&>section:hover]:shadow-lift">
-          {featured.map((x: any) => <ExamCard key={x.exam_id} ctx={ctx} exam={x} />)}
-        </div>
-        <div className="mt-4 text-center">
-          <button type="button" className={btnGhost} onClick={() => ctx.go('exams')}>View all {db.exam_catalog.length} exams</button>
-        </div>
-      </section>
-
-      {/* ---- Doctors preview ---- */}
-      <section>
-        <SectionTitle kicker="Our radiologists" title="Meet the doctors" />
-        <div className="stagger grid items-stretch gap-4 md:grid-cols-3">
-          {db.doctors.map((doc: any) => (
-            <Card key={doc.doctor_id} className="h-full">
-              <div className="flex items-center gap-3">
-                <Avatar name={doc.full_name} className="h-12 w-12 text-sm" />
-                <div className="min-w-0">
-                  <h3 className="truncate font-bold text-[#0f2a5c]">{doc.full_name}</h3>
-                  <p className="text-[13px] font-medium text-teal-700">{doc.specialization}</p>
-                </div>
-              </div>
-              <p className="mt-3 text-sm leading-relaxed text-slate-500">{doc.bio}</p>
-              <p className="mt-2 text-xs text-slate-400">
-                {db.doctor_schedules.filter((s: any) => s.doctor_id === doc.doctor_id)
-                  .map((s: any) => `${DAY_NAMES[s.day_of_week]} ${s.start_time}–${s.end_time}`).join(' · ') || 'No schedule yet'}
-              </p>
-            </Card>
+        <Reveal variant="left">
+          <SectionTitle kicker="Exam catalog" title="Featured exams"
+            text="Prices, durations and preparation exactly as stored in the catalog." />
+        </Reveal>
+        <div className="grid gap-5 md:grid-cols-3 [&>div>section]:h-full [&>div>section]:transition-all [&>div>section]:duration-300 [&>div>section:hover]:-translate-y-1 [&>div>section:hover]:shadow-lift">
+          {featured.map((x: any, i: number) => (
+            <Reveal key={x.exam_id} delay={i * 110} className="h-full">
+              <ExamCard ctx={ctx} exam={x} />
+            </Reveal>
           ))}
         </div>
-        <div className="mt-4 text-center">
-          <button type="button" className={btnGhost} onClick={() => ctx.go('doctors')}>Doctor schedules &amp; details</button>
+        <Reveal className="mt-6 text-center">
+          <button type="button" className={btnGhost} onClick={() => ctx.go('exams')}>View all {db.exam_catalog.length} exams</button>
+        </Reveal>
+      </section>
+
+      {/* ---- Doctors: circular bubbles with dotted connectors (pin 3) ---- */}
+      <section>
+        <Reveal variant="right">
+          <SectionTitle kicker="Our radiologists" title="Meet the doctors" />
+        </Reveal>
+        <div className="relative">
+          <svg aria-hidden viewBox="0 0 1200 60" preserveAspectRatio="none"
+            className="absolute left-0 right-0 top-14 hidden h-14 w-full lg:block">
+            <path className="dotted-path" d="M60 34 C 320 0, 520 62, 760 30 S 1040 4, 1140 30"
+              fill="none" stroke="#bfdbfe" strokeWidth="3" strokeLinecap="round" strokeDasharray="1 14" />
+          </svg>
+          <div className="relative grid items-stretch gap-5 md:grid-cols-3">
+            {db.doctors.map((doc: any, i: number) => (
+              <Reveal key={doc.doctor_id} variant="zoom" delay={i * 140} className="h-full">
+                <Card className="h-full !rounded-[28px] text-center">
+                  <div className="flex flex-col items-center px-2 py-2">
+                    <span className="animate-float rounded-full border-[5px] border-white shadow-lift"
+                      style={{ animationDelay: `${i * 800}ms` }}>
+                      <Avatar name={doc.full_name} className="h-20 w-20 text-xl" />
+                    </span>
+                    <h3 className="mt-4 font-bold text-[#0f2a5c]">{doc.full_name}</h3>
+                    <p className="text-[13px] font-medium text-teal-700">{doc.specialization}</p>
+                    <p className="mt-3 text-sm leading-relaxed text-slate-500">{doc.bio}</p>
+                    <p className="mt-3 text-xs leading-relaxed text-slate-400">
+                      {db.doctor_schedules.filter((s: any) => s.doctor_id === doc.doctor_id)
+                        .map((s: any) => `${DAY_NAMES[s.day_of_week]} ${s.start_time}–${s.end_time}`).join(' · ') || 'No schedule yet'}
+                    </p>
+                  </div>
+                </Card>
+              </Reveal>
+            ))}
+          </div>
         </div>
+        <Reveal className="mt-6 text-center">
+          <button type="button" className={btnGhost} onClick={() => ctx.go('doctors')}>Doctor schedules &amp; details</button>
+        </Reveal>
       </section>
 
       {/* ---- FAQ + contact ---- */}
-      <section className="grid gap-8 lg:grid-cols-2">
-        <div>
+      <section className="grid gap-10 lg:grid-cols-2">
+        <Reveal variant="left">
           <SectionTitle kicker="FAQ" title="Common questions" />
           <Faq />
-        </div>
-        <div>
+        </Reveal>
+        <Reveal variant="right" delay={120}>
           <SectionTitle kicker="Contact" title="Ask the department"
             text="Messages go to the department inbox; we reply by email." />
           <Card><ContactForm ctx={ctx} /></Card>
-        </div>
+        </Reveal>
       </section>
     </div>
   )
