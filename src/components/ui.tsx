@@ -417,21 +417,25 @@ export function DashNav({ items, active, onSelect, label, extra, dark = false }:
  * Simple responsive table. `head` is the header labels; `rows` is an array of
  * cell arrays (ReactNodes). Scrolls horizontally on small screens.
  */
-export function Table({ head, rows }: { head: ReactNode[]; rows: ReactNode[][] }) {
+export function Table({ head, rows, compact = false }: { head: ReactNode[]; rows: ReactNode[][]; compact?: boolean }) {
   const CAP = 8
   const [expanded, setExpanded] = useState(false)
   const shown = expanded ? rows : rows.slice(0, CAP)
   return (
-    <div>
-    <div className="max-w-full overflow-x-auto rounded-2xl border border-[#e3ecfa] bg-white [scrollbar-gutter:stable]">
-      <table className="w-full min-w-[680px] divide-y divide-[#e8f0fc] text-[13px] tabular-nums">
+    <div className="min-w-0">
+    <div className={`max-w-full rounded-2xl border border-[#e3ecfa] bg-white ${compact ? 'overflow-hidden' : 'overflow-x-auto [scrollbar-gutter:stable]'}`}>
+      <table className={`w-full divide-y divide-[#e8f0fc] text-[13px] tabular-nums ${compact ? 'table-fixed' : 'min-w-[680px]'}`}>
         <thead className="bg-[#f4f8ff] text-left">
-          <tr>{head.map((h, i) => <th key={i} className="whitespace-nowrap px-3.5 py-3 text-[11px] font-bold uppercase tracking-[.12em] text-slate-500">{h}</th>)}</tr>
+          <tr>{head.map((h, i) => <th key={i} className={compact
+            ? 'min-w-0 break-words px-2.5 py-2.5 text-[11px] font-bold uppercase tracking-[.08em] text-slate-500 sm:px-3.5'
+            : 'whitespace-nowrap px-3.5 py-3 text-[11px] font-bold uppercase tracking-[.12em] text-slate-500'}>{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-[#eef4ff] bg-white">
           {shown.map((cells, i) => (
             <tr key={i} className="transition-colors duration-150 hover:bg-[#eff6ff]">
-              {cells.map((c, j) => <td key={j} className="px-3.5 py-3 align-middle leading-snug text-slate-700">{c}</td>)}
+              {cells.map((c, j) => <td key={j} className={compact
+                ? 'min-w-0 break-words px-2.5 py-2.5 align-middle leading-snug text-slate-700 sm:px-3.5 [&>button]:max-w-full'
+                : 'px-3.5 py-3 align-middle leading-snug text-slate-700'}>{c}</td>)}
             </tr>
           ))}
         </tbody>

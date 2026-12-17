@@ -710,9 +710,9 @@ export function DoctorsPage({ ctx }: { ctx: Ctx }) {
                   License <span className="font-semibold text-slate-700">{doc.license_no}</span> · Phone{' '}
                   <span className="font-semibold text-slate-700">{doc.phone}</span>
                 </p>
-                <div className="mb-4 mt-3">
+                <div className="mb-4 mt-3 min-w-0">
                   {sched.length ? (
-                    <Table head={['Day', 'Working hours']}
+                    <Table compact head={['Day', 'Working hours']}
                       rows={sched.map((s: any) => [DAY_NAMES[s.day_of_week], `${s.start_time} – ${s.end_time}`])} />
                   ) : <Empty title="No weekly schedule published yet" />}
                 </div>

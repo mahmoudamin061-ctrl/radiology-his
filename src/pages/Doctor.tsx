@@ -673,7 +673,7 @@ export function DoctorDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) 
             {mySchedules.length === 0 ? (
               <Empty title="No hours set" text="Add your first working day using the form." />
             ) : (
-              <Table
+              <Table compact
                 head={['Day', 'Start', 'End', '']}
                 rows={mySchedules.map((s: any) => [
                   DAY_NAMES[s.day_of_week], s.start_time, s.end_time,
