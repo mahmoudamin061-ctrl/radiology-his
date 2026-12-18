@@ -111,12 +111,12 @@ export function isDisplayableImage(img: any): boolean {
 // ---------------------------------------------------------------------------
 /** White card with optional title/subtitle header and a right-side action.
  *  `dark` renders the deep-navy gradient variant (banner-style panels). */
-export function Card({ title, subtitle, children, action, className = '', dark = false }: {
+export function Card({ title, subtitle, children, action, className = '', dark = false, style }: {
   title?: ReactNode; subtitle?: ReactNode; children: ReactNode; action?: ReactNode
-  className?: string; dark?: boolean
+  className?: string; dark?: boolean; style?: React.CSSProperties
 }) {
   return (
-    <section className={`min-w-0 rounded-3xl border p-5 transition-shadow duration-300 sm:p-7 ${dark
+    <section style={style} className={`min-w-0 rounded-3xl border p-5 transition-shadow duration-300 sm:p-7 ${dark
       ? 'border-transparent bg-gradient-to-br from-[#0b2a5b] via-[#154a99] to-[#0e7490] text-white shadow-lift'
       : 'border-[#e3ecfa] bg-white shadow-card hover:shadow-lift'} ${className}`}>
       {(title || action) && (

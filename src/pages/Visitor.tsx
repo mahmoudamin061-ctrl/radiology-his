@@ -6,7 +6,7 @@
 // so admin edits appear here immediately. Booking always routes through
 // registration / the patient dashboard — visitors cannot book directly.
 // ============================================================================
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { MODALITIES, DAY_NAMES, addContactMessage } from '../lib/core'
 import { heroCt, mriRoom, ctRoom, mriSuite, ultrasoundRoom, xraySuite } from '../assets/photos'
 import {
@@ -100,28 +100,125 @@ export function ContactForm({ ctx }: { ctx: Ctx }) {
 }
 
 // ---------------------------------------------------------------------------
-// Exam card — used on Home (featured) and the catalog page.
+// Exam card — used on Home (featured) and the catalog page (visitor only;
+// booking/dashboard/admin always show the price plainly). The price is a
+// little gift: blurred under a bow, revealed on hover (desktop) or by
+// click/tap/Enter (touch + keyboard). Card accent follows the modality.
 // ---------------------------------------------------------------------------
-function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
+const MODALITY_STYLE: Record<string, { accent: string; bright: string; tone: 'navy' | 'violet' | 'sky' | 'teal' | 'rose' }> = {
+  CT: { accent: '37 99 235', bright: '125 211 252', tone: 'navy' },
+  MRI: { accent: '124 58 237', bright: '196 181 253', tone: 'violet' },
+  'X-Ray': { accent: '2 132 199', bright: '125 211 252', tone: 'sky' },
+  Ultrasound: { accent: '13 148 136', bright: '94 234 212', tone: 'teal' },
+  Mammography: { accent: '219 39 119', bright: '249 168 212', tone: 'rose' },
+}
+
+/** Small modality glyph for the exam-card icon chip. */
+function ModalityIcon({ modality }: { modality: string }) {
+  const common = {
+    viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9,
+    strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true,
+  }
+  if (modality === 'MRI') return (
+    <svg {...common} className="h-5 w-5"><path d="M6 3v8a6 6 0 0 0 12 0V3" /><path d="M6 3h4M14 3h4M6 7h4M14 7h4" /></svg>
+  )
+  if (modality === 'Ultrasound') return (
+    <svg {...common} className="h-5 w-5"><path d="M4 10a8 8 0 0 1 16 0" /><path d="M7.5 13.5a4.5 4.5 0 0 1 9 0" /><circle cx="12" cy="17.5" r="1.4" fill="currentColor" stroke="none" /></svg>
+  )
+  if (modality === 'X-Ray') return (
+    <svg {...common} className="h-5 w-5"><path d="M12 3v18M5 7l14 10M19 7L5 17" opacity=".55" /><circle cx="12" cy="12" r="3.2" /></svg>
+  )
+  if (modality === 'Mammography') return (
+    <svg {...common} className="h-5 w-5"><path d="M12 20s-6.5-4.1-6.5-9A3.6 3.6 0 0 1 12 8a3.6 3.6 0 0 1 6.5 3c0 4.9-6.5 9-6.5 9Z" /></svg>
+  )
+  /* CT (default): scanner ring */
   return (
-    <Card>
-      <div className="flex items-start justify-between gap-3">
-        <h3 className="min-w-0 break-words font-bold text-[#0f2a5c]">{exam.exam_name}</h3>
-        <Badge tone="teal">{exam.modality_type}</Badge>
+    <svg {...common} className="h-5 w-5"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="3.4" /><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3" opacity=".55" /></svg>
+  )
+}
+
+/** Cute gift bow sitting on the blurred price; lifts away on reveal. */
+function GiftBow() {
+  const gid = useId().replace(/[^a-zA-Z0-9]/g, '')
+  return (
+    <svg viewBox="0 0 44 30" aria-hidden className="price-gift-bow">
+      <defs>
+        <linearGradient id={`bow-${gid}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fb7185" />
+          <stop offset="55%" stopColor="#f43f5e" />
+          <stop offset="100%" stopColor="#db2777" />
+        </linearGradient>
+      </defs>
+      {/* ribbon tails */}
+      <path d="M19 16 13 27l4.5-2.2L21 28l-1-11Z" fill={`url(#bow-${gid})`} opacity=".85" />
+      <path d="M25 16l6 11-4.5-2.2L23 28l1-11Z" fill={`url(#bow-${gid})`} opacity=".85" />
+      {/* loops */}
+      <path d="M21 13C14 4 4 3.5 3.5 9.5 3 15.5 13 17 21 14Z" fill={`url(#bow-${gid})`} />
+      <path d="M23 13c7-9 17-9.5 17.5-3.5C41 15.5 31 17 23 14Z" fill={`url(#bow-${gid})`} />
+      <path d="M20.5 12.5C15.5 7 9 6.5 8.6 9.6c-.4 3.2 6.4 4 11.9 3.4Z" fill="#fff" opacity=".28" />
+      <path d="M23.5 12.5c5-5.5 11.5-6 11.9-2.9.4 3.2-6.4 4-11.9 3.4Z" fill="#fff" opacity=".28" />
+      {/* knot */}
+      <rect x="19.2" y="10.6" width="5.6" height="6" rx="2.4" fill="#e11d48" />
+      <rect x="20.4" y="11.4" width="1.6" height="4.4" rx=".8" fill="#fff" opacity=".35" />
+    </svg>
+  )
+}
+
+/** Blurred gift price: hover unblurs on desktop, click/tap pins it open. */
+function GiftPrice({ price }: { price: any }) {
+  const [revealed, setRevealed] = useState(false)
+  return (
+    <button type="button" onClick={() => setRevealed((v) => !v)}
+      aria-expanded={revealed}
+      aria-label={revealed ? 'Hide price' : 'Reveal price'}
+      title={revealed ? 'Hide price' : 'Reveal price'}
+      className={`price-gift ${revealed ? 'is-revealed' : ''}`}>
+      <span aria-hidden={!revealed} className="price-gift-value">{money(price)}</span>
+      <GiftBow />
+      <span aria-hidden className="price-gift-spark price-gift-spark-a" />
+      <span aria-hidden className="price-gift-spark price-gift-spark-b" />
+    </button>
+  )
+}
+
+function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
+  const style = MODALITY_STYLE[exam.modality_type] || MODALITY_STYLE.CT
+  return (
+    <Card className="exam-card group relative flex h-full flex-col overflow-hidden"
+      // modality accent drives the top edge, icon chip and hover tint
+      style={{ '--accent': style.accent, '--accent-bright': style.bright } as React.CSSProperties}>
+      <div className="flex items-start gap-3">
+        <span aria-hidden className="exam-icon">
+          <ModalityIcon modality={exam.modality_type} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="exam-title min-w-0 break-words font-bold text-[#0f2a5c]">{exam.exam_name}</h3>
+            <Badge tone={style.tone}>{exam.modality_type}</Badge>
+          </div>
+          <p className="mt-1 text-sm text-slate-500">{exam.description}</p>
+        </div>
       </div>
-      <p className="mt-1 text-sm text-slate-500">{exam.description}</p>
-      <dl className="mt-3 space-y-1 text-sm tabular-nums text-slate-600">
+      <dl className="mt-4 space-y-1.5 text-sm tabular-nums text-slate-600">
         <div className="flex justify-between"><dt>Body part</dt><dd className="font-semibold">{exam.body_part || '—'}</dd></div>
         <div className="flex justify-between"><dt>Duration</dt><dd className="font-semibold">≈ {exam.duration_min} min</dd></div>
-        <div className="flex justify-between border-t border-slate-100 pt-1">
-          <dt>Price</dt><dd className="text-base font-extrabold text-[#1d4ed8]">{money(exam.price)}</dd></div>
+        <div className="flex items-center justify-between border-t border-slate-100 pt-2.5">
+          <dt>Price</dt>
+          <dd><GiftPrice price={exam.price} /></dd>
+        </div>
       </dl>
-      <p className="mt-3 rounded-2xl border border-[#e3ecfa] bg-[#f4f8ff] px-3.5 py-2.5 text-xs leading-relaxed text-slate-700">
+      <p className="exam-prep mt-3 rounded-2xl border border-[#e3ecfa] bg-[#f4f8ff] px-3.5 py-2.5 text-xs leading-relaxed text-slate-700">
         <span className="font-bold">Preparation:</span> {exam.preparation || 'No special preparation.'}
       </p>
-      <button type="button" className={`${btnCls} mt-4 w-full`} onClick={() => ctx.go(bookTarget(ctx, { examId: exam.exam_id }))}>
-        {ctx.user?.role === 'patient' ? 'Book this exam' : 'Register to book'}
-      </button>
+      <div className="mt-auto pt-4">
+        <button type="button" className={`${btnCls} w-full`} onClick={() => ctx.go(bookTarget(ctx, { examId: exam.exam_id }))}>
+          {ctx.user?.role === 'patient' ? 'Book this exam' : 'Register to book'}
+          <svg viewBox="0 0 24 24" aria-hidden className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5"
+            fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 12h15M13 5l7 7-7 7" />
+          </svg>
+        </button>
+      </div>
     </Card>
   )
 }

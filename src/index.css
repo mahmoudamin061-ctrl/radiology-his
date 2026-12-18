@@ -1161,3 +1161,94 @@ button.shadow-glow:hover, a.shadow-glow:hover {
   border-color: #5b7fb8;
   box-shadow: 0 4px 12px -8px rgba(37,99,235,.45);
 }
+
+/* ---------- Visitor exam cards + gift-blur price ----------
+   Neutral card keeps a neutral shadow; only the small modality accent
+   (top edge, icon chip, prep edge) carries colour. The price is blurred
+   under a gift bow: hover unblurs on desktop, click/tap/Enter pins it. */
+.exam-card {
+  --accent: 37 99 235;
+  --accent-bright: 125 211 252;
+  transition: transform .35s cubic-bezier(.22,1,.36,1), box-shadow .35s ease, border-color .35s ease;
+}
+.exam-card::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 4px;
+  background: linear-gradient(90deg, rgb(var(--accent)), rgb(var(--accent) / .35), transparent 85%);
+  transform: scaleX(.38); transform-origin: left;
+  transition: transform .45s cubic-bezier(.22,1,.36,1);
+}
+.exam-card:hover {
+  transform: translateY(-5px);
+  border-color: rgb(var(--accent) / .38);
+  box-shadow: 0 2px 6px rgba(15,23,42,.06), 0 18px 34px -22px rgba(15,23,42,.30),
+    0 6px 16px -12px rgb(var(--accent) / .45);
+}
+.exam-card:hover::before { transform: scaleX(1); }
+.dark .exam-card:hover {
+  border-color: rgb(var(--accent-bright) / .42);
+  box-shadow: 0 2px 6px rgba(0,0,0,.4), 0 18px 34px -22px rgba(0,0,0,.7),
+    0 6px 16px -12px rgb(var(--accent) / .55);
+}
+.exam-icon {
+  display: flex; align-items: center; justify-content: center;
+  width: 42px; height: 42px; flex-shrink: 0; border-radius: 14px;
+  background: rgb(var(--accent) / .11); color: rgb(var(--accent));
+  box-shadow: inset 0 0 0 1px rgb(var(--accent) / .18);
+  transition: transform .35s cubic-bezier(.22,1,.36,1), background .35s ease;
+}
+.exam-card:hover .exam-icon { transform: translateY(-2px) rotate(-4deg) scale(1.05); background: rgb(var(--accent) / .17); }
+.dark .exam-icon { background: rgb(var(--accent) / .20); color: rgb(var(--accent-bright)); box-shadow: inset 0 0 0 1px rgb(var(--accent-bright) / .25); }
+.exam-title { transition: color .3s ease; }
+.exam-card:hover .exam-title { color: rgb(var(--accent)); }
+.dark .exam-card:hover .exam-title { color: rgb(var(--accent-bright)); }
+.exam-prep {
+  border-left: 3px solid rgb(var(--accent) / .55);
+  transition: background .35s ease, border-color .35s ease;
+}
+.exam-card:hover .exam-prep { border-left-color: rgb(var(--accent)); }
+.dark .exam-prep { border-left-color: rgb(var(--accent-bright) / .6); }
+.dark .exam-card:hover .exam-prep { border-left-color: rgb(var(--accent-bright)); }
+
+/* gift price */
+.price-gift {
+  position: relative; display: inline-flex; align-items: center;
+  padding: 2px 10px; margin: -2px -10px; border-radius: 10px;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.price-gift-value {
+  font-size: 16px; font-weight: 800; color: #1d4ed8; white-space: nowrap;
+  filter: blur(7px); opacity: .75; user-select: none;
+  transition: filter .45s cubic-bezier(.22,1,.36,1), opacity .45s ease, transform .45s cubic-bezier(.22,1,.36,1);
+}
+.dark .price-gift-value { color: #8ab4f8; }
+.price-gift-bow {
+  position: absolute; left: 50%; top: -15px; width: 34px; height: auto;
+  transform: translateX(-50%) rotate(-5deg);
+  filter: drop-shadow(0 3px 5px rgba(225,29,72,.40));
+  transition: transform .45s cubic-bezier(.34,1.56,.64,1), opacity .35s ease;
+  pointer-events: none;
+}
+.price-gift-spark {
+  position: absolute; width: 5px; height: 5px; border-radius: 999px;
+  background: #fb7185; opacity: 0; pointer-events: none;
+  transition: opacity .3s ease, transform .45s cubic-bezier(.22,1,.36,1);
+}
+.price-gift-spark-a { left: 6px; top: -8px; }
+.price-gift-spark-b { right: 4px; top: -4px; background: #fbbf24; }
+.price-gift.is-revealed .price-gift-value { filter: blur(0); opacity: 1; transform: scale(1.04); }
+.price-gift.is-revealed .price-gift-bow { transform: translate(-50%, -9px) rotate(9deg) scale(.82); opacity: 0; }
+.price-gift.is-revealed .price-gift-spark { opacity: .9; }
+.price-gift.is-revealed .price-gift-spark-a { transform: translate(-5px, -6px) scale(.7); }
+.price-gift.is-revealed .price-gift-spark-b { transform: translate(5px, -8px) scale(.7); }
+@media (hover: hover) {
+  .price-gift:hover .price-gift-value { filter: blur(0); opacity: 1; transform: scale(1.04); }
+  .price-gift:hover .price-gift-bow { transform: translate(-50%, -9px) rotate(9deg) scale(.82); opacity: 0; }
+  .price-gift:hover .price-gift-spark { opacity: .9; }
+  .price-gift:hover .price-gift-spark-a { transform: translate(-5px, -6px) scale(.7); }
+  .price-gift:hover .price-gift-spark-b { transform: translate(5px, -8px) scale(.7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .exam-card, .exam-card::before, .exam-icon, .exam-title, .exam-prep,
+  .price-gift-value, .price-gift-bow, .price-gift-spark { transition: none !important; }
+  .exam-card:hover, .exam-card:hover .exam-icon { transform: none; }
+}
