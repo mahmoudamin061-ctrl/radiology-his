@@ -215,6 +215,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
             <NotificationBell items={notifItems} tables={['appointments', 'studies', 'reports']}
               channelKey={`patient-${patient.patient_id}`} reload={ctx.reload}
               onNavigate={(v) => setTab(v as Tab)} />
+            <button className="inline-flex min-h-[44px] items-center justify-center gap-2 btn-on-gradient rounded-full px-5 py-2.5 text-sm font-bold transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => ctx.go('chat')}>Assistant chat</button>
             <button type="button" className="inline-flex min-h-[44px] items-center justify-center gap-2 btn-on-gradient rounded-full px-5 py-2.5 text-sm font-bold transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97]" onClick={() => setTab('book')}>Book a scan</button>
           </>} />
 
