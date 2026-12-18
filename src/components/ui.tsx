@@ -419,21 +419,36 @@ export function DashNav({ items, active, onSelect, label, extra, dark = false }:
   extra?: ReactNode
   dark?: boolean
 }) {
+  /* Tap pill glide: one gradient pill slides behind the active tab. */
+  const navRef = useRef<HTMLElement>(null)
+  const [pill, setPill] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
+  useEffect(() => {
+    const measure = () => {
+      const el = navRef.current?.querySelector<HTMLElement>('[data-active="true"]')
+      if (el) setPill({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight })
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [active, items.length])
   return (
-    <nav aria-label={label}
-      className={`flex flex-wrap gap-1 self-start rounded-3xl border p-2.5 lg:sticky lg:top-24 lg:flex-col lg:flex-nowrap ${
+    <nav ref={navRef} aria-label={label}
+      className={`relative flex flex-wrap gap-1 self-start rounded-3xl border p-2.5 lg:sticky lg:top-24 lg:flex-col lg:flex-nowrap ${
         dark
           ? 'dash-rail border-transparent bg-gradient-to-b from-[#0b2a5b] to-[#103a7a] shadow-lift'
           : 'border-[#e3ecfa] bg-white shadow-card'}`}>
+      {pill && <span aria-hidden className="dash-glide-pill" style={{
+        transform: `translate(${pill.x}px, ${pill.y}px)`, width: pill.w, height: pill.h,
+      }} />}
       {items.map(it => (
-        <button key={it.key} type="button" onClick={() => onSelect(it.key)}
+        <button key={it.key} type="button" data-active={active === it.key} onClick={() => onSelect(it.key)}
           aria-current={active === it.key ? 'page' : undefined}
-          className={`flex min-h-[44px] items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-left text-sm transition-all duration-300 lg:w-full ${
+          className={`relative z-10 flex min-h-[44px] items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-left text-sm transition-colors duration-300 lg:w-full ${
             active === it.key
-              ? 'bg-gradient-to-r from-[#2563eb] to-[#06b6d4] font-semibold text-white shadow-glow'
+              ? 'font-semibold text-white'
               : dark
-                ? 'font-medium text-blue-100/75 hover:translate-x-0.5 hover:bg-white/10 hover:text-white'
-                : 'font-medium text-slate-600 hover:translate-x-0.5 hover:bg-[#eff6ff] hover:text-[#1d4ed8]'}`}>
+                ? 'font-medium text-blue-100/75 hover:bg-white/10 hover:text-white'
+                : 'font-medium text-slate-600 hover:bg-[#eff6ff] hover:text-[#1d4ed8]'}`}>
           <span>{it.label}</span>
           {!!it.badge && (
             <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${

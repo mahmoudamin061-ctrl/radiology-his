@@ -26,6 +26,7 @@ import {
   NotificationBell, ViewShell, ShortcutTile, CirclesViz, HealthCard, smoothPath,
   ActivityRail, UpcomingList, QuickAction, Capped, type NotifItem,
 } from '../components/dashboard'
+import { HoldToConfirm, SearchExpand } from '../components/micro'
 
 type Ctx = {
   db: any
@@ -573,7 +574,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       : `Exam "${res.exam.exam_name}" added to the catalog.`)
   }
   const removeExam = (exam: any) => {
-    if (!window.confirm(`Delete "${exam.exam_name}" from the exam catalog?`)) return
+    // Hold-to-confirm button is the confirmation.
     const res = ctx.update((draft: any) => deleteExam(draft, exam.exam_id))
     if (!res?.ok) ctx.flash(res?.error ?? 'Could not delete the exam.', 'error')
     else ctx.flash(`Exam "${exam.exam_name}" deleted.`)
@@ -602,7 +603,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       : `${res.equipment.name} added to the fleet.`)
   }
   const removeEquipment = (eq: any) => {
-    if (!window.confirm(`Delete ${eq.name} from the equipment list?`)) return
+    // Hold-to-confirm button is the confirmation.
     const res = ctx.update((draft: any) => deleteEquipment(draft, eq.equipment_id))
     if (!res?.ok) ctx.flash(res?.error ?? 'Could not delete the equipment.', 'error')
     else ctx.flash(`${eq.name} deleted.`)
@@ -626,7 +627,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       : `Account ${u.username} deactivated — sign-in is now blocked.`)
   }
   const removeUser = async (u: any) => {
-    if (!window.confirm(`Delete account ${u.username} (${u.role})? This cannot be undone.`)) return
+    // Hold-to-confirm button is the confirmation.
     try { await adminApi({ action: 'delete_user', user_id: u.user_id }) }
     catch (e: any) { ctx.flash(e?.message ?? 'Could not delete the account.', 'error'); return }
     ctx.flash(`Account ${u.username} deleted.`)
@@ -910,9 +911,8 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       {tab === 'Appointments' && (
         <Card title="All appointments" subtitle="Search patient, doctor or exam; cancel frees the slot">
           <div className="mb-4 flex flex-wrap gap-3">
-            <input className={`${inputCls} max-w-xs`} value={apptSearch}
-              onChange={e => setApptSearch(e.target.value)}
-              placeholder="Search patient, doctor or exam…" aria-label="Search appointments" />
+            <SearchExpand value={apptSearch} onChange={setApptSearch}
+              placeholder="Search patient, doctor or exam…" ariaLabel="Search appointments" />
             <select className={`${inputCls} max-w-[180px]`} value={apptStatus}
               onChange={e => setApptStatus(e.target.value)} aria-label="Filter by status">
               <option value="all">All statuses</option>
@@ -1136,7 +1136,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                       })
                       setExamError('')
                     }}>Edit</button>
-                    <button className={btnRowDanger} onClick={() => removeExam(x)}>Delete</button>
+                    <HoldToConfirm label="Hold to delete" holdLabel="Deleting…" className={btnRowDanger} onConfirm={() => removeExam(x)} title={`Press and hold to delete "${x.exam_name}" from the exam catalog`} />
                   </span>,
                 ])}
               />
@@ -1223,7 +1223,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                     })
                     setEqError('')
                   }}>Edit</button>
-                  <button className={btnRowDanger} onClick={() => removeEquipment(e)}>Delete</button>
+                  <HoldToConfirm label="Hold to delete" holdLabel="Deleting…" className={btnRowDanger} onConfirm={() => removeEquipment(e)} title={`Press and hold to delete ${e.name} from the equipment list`} />
                 </span>,
               ])}
             />
@@ -1326,7 +1326,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   <button className={btnRowGhost} onClick={() => toggleUser(u)}>
                     {u.is_active === false ? 'Activate' : 'Deactivate'}
                   </button>
-                  <button className={btnRowDanger} onClick={() => removeUser(u)}>Delete</button>
+                  <HoldToConfirm label="Hold to delete" holdLabel="Deleting…" className={btnRowDanger} onConfirm={() => removeUser(u)} title={`Press and hold to delete account ${u.username} (${u.role}) — this cannot be undone`} />
                 </span>,
               ])}
             />

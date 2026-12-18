@@ -24,6 +24,7 @@ import {
   NotificationBell, ViewShell, ShortcutTile, CirclesViz, HealthCard,
   ActivityRail, UpcomingList, QuickAction, Capped, type NotifItem,
 } from '../components/dashboard'
+import { HoldToConfirm } from '../components/micro'
 
 type Ctx = {
   db: any
@@ -286,9 +287,9 @@ function ReportForm({ ctx, study, onDone }: { ctx: Ctx; study: any; onDone?: () 
       {error && <p className="text-sm font-medium text-red-600">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button className={btnGhost} onClick={() => save('draft')}>Save as draft</button>
-        <button className={btnCls} onClick={() => {
-          if (window.confirm('Finalize this report? A final report is locked, the patient can read it, and it cannot be edited or reopened.')) save('final')
-        }}>Finalize report</button>
+        <HoldToConfirm label="Hold to finalize report" holdLabel="Finalizing…" className={btnCls}
+          title="Press and hold to finalize — a final report is locked, the patient can read it, and it cannot be edited or reopened"
+          onConfirm={() => save('final')} />
       </div>
     </div>
   )

@@ -20,6 +20,7 @@ import {
   NotificationBell, ViewShell, ShortcutTile, CirclesViz, HealthCard,
   ActivityRail, UpcomingList, QuickAction, Capped, type NotifItem,
 } from '../components/dashboard'
+import { HoldToConfirm, ProgressButton } from '../components/micro'
 
 type Tab = 'overview' | 'book' | 'appointments' | 'studies' | 'reports'
 const TABS: [Tab, string][] = [
@@ -88,6 +89,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
   const [time, setTime] = useState('')
   const [reason, setReason] = useState('')
   const [bookError, setBookError] = useState('')
+  const [booking, setBooking] = useState(false)
 
   // ---- Reschedule modal state ----
   const [resched, setResched] = useState<any>(null) // appointment being moved
@@ -130,9 +132,11 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
 
   const confirmBooking = async () => {
     if (!reason.trim()) { setBookError('A reason for the exam is required.'); return }
+    setBooking(true)
     const { data, error } = await supabase!.rpc('book_appointment_auto', {
       p_exam_id: examId, p_date: date, p_time: time, p_reason: reason.trim(),
     })
+    setBooking(false)
     if (error) { setBookError(error.message); return }
     setBookError(''); setTime(''); setReason('')
     await ctx.reload?.()
@@ -141,7 +145,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
   }
 
   const cancel = (a: any) => {
-    if (!window.confirm(`Cancel your ${examOfAppt(a)?.exam_name || 'appointment'} on ${fmtDate(a.appt_date)} at ${a.appt_time}? The slot will be freed.`)) return
+    // Hold-to-confirm button is the confirmation; slot frees immediately.
     const r = ctx.update((d: any) => cancelAppointment(d, a.appointment_id))
     if (!r?.ok) { ctx.flash(r?.error || 'Could not cancel.', 'error'); return }
     ctx.flash('Appointment cancelled — the doctor and machine slot is free again.')
@@ -332,10 +336,10 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                   <div className="text-xl font-extrabold">{exam ? money(exam.price) : '—'}
                     <span className="ml-2 text-sm font-medium text-slate-500">payable at reception</span></div>
                 </div>
-                <button type="button" className={btnCls} disabled={!date || !time || !reason.trim()}
-                  onClick={confirmBooking}>
+                <ProgressButton pending={booking} pendingLabel="Booking…" className={btnCls}
+                  disabled={!date || !time || !reason.trim()} onClick={confirmBooking}>
                   Confirm booking
-                </button>
+                </ProgressButton>
               </div>
             </div>
           </Card>
@@ -358,7 +362,7 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
               actions={(a: any) => a.status === 'booked' ? (
                 <>
                   <button type="button" className={btnRowGhost} onClick={() => openReschedule(a)}>Reschedule</button>
-                  <button type="button" className={btnRowDanger} onClick={() => cancel(a)}>Cancel</button>
+                  <HoldToConfirm label="Hold to cancel" holdLabel="Cancelling…" className={btnRowDanger} onConfirm={() => cancel(a)} title={`Press and hold to cancel your ${examOfAppt(a)?.exam_name || 'appointment'} — the slot will be freed`} />
                 </>
               ) : <span className="text-xs text-slate-400">—</span>} />
           </Card>

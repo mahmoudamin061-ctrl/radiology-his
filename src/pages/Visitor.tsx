@@ -13,6 +13,7 @@ import {
   type Ctx, Card, Field, inputCls, btnCls, btnGhost, Err, Empty, Badge,
   Table, money, fmtDate, StatusBadge, SectionTitle, Avatar, AnimatedNumber,
 } from '../components/ui'
+import { MagneticButton, TapPillGlide, SearchExpand, VelocityTilt, LiquidHeart, ProgressButton } from '../components/micro'
 
 /** Book click: patients go to booking (intent preselected), visitors
  *  register first, signed-in staff are told to use a patient account. */
@@ -73,14 +74,20 @@ export function Faq() {
 export function ContactForm({ ctx }: { ctx: Ctx }) {
   const [f, setF] = useState({ sender_name: '', sender_email: '', subject: '', message: '' })
   const [error, setError] = useState('')
+  const [sending, setSending] = useState(false)
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value })
   const submit = () => {
-    // addContactMessage enforces name/email/message; surface its error.
-    const r = ctx.update((d: any) => addContactMessage(d, f))
-    if (!r?.ok) { setError(r?.error || 'Could not send your message.'); return }
-    setError('')
-    setF({ sender_name: '', sender_email: '', subject: '', message: '' })
-    ctx.flash('Message sent — the department will reply by email.')
+    if (sending) return
+    setSending(true)
+    // Button-to-progress while the message is written; core validates.
+    setTimeout(() => {
+      const r = ctx.update((d: any) => addContactMessage(d, f))
+      setSending(false)
+      if (!r?.ok) { setError(r?.error || 'Could not send your message.'); return }
+      setError('')
+      setF({ sender_name: '', sender_email: '', subject: '', message: '' })
+      ctx.flash('Message sent — the department will reply by email.')
+    }, 650)
   }
   return (
     <div className="space-y-4">
@@ -94,7 +101,7 @@ export function ContactForm({ ctx }: { ctx: Ctx }) {
         <textarea className={inputCls} rows={4} value={f.message} onChange={set('message')}
           placeholder="Ask about booking, preparation, prices or your report…" />
       </Field>
-      <button type="button" className={btnCls} onClick={submit}>Send message</button>
+      <ProgressButton pending={sending} pendingLabel="Sending…" className={btnCls} onClick={submit}>Send message</ProgressButton>
     </div>
   )
 }
@@ -184,6 +191,7 @@ function GiftPrice({ price }: { price: any }) {
 function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
   const style = MODALITY_STYLE[exam.modality_type] || MODALITY_STYLE.CT
   return (
+    <VelocityTilt>
     <Card className="exam-card group relative flex h-full flex-col overflow-hidden"
       // modality accent drives the top edge, icon chip and hover tint
       style={{ '--accent': style.accent, '--accent-bright': style.bright } as React.CSSProperties}>
@@ -194,7 +202,10 @@ function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
             <h3 className="exam-title min-w-0 break-words font-bold text-[#0f2a5c]">{exam.exam_name}</h3>
-            <Badge tone={style.tone}>{exam.modality_type}</Badge>
+            <span className="flex shrink-0 items-center gap-1">
+              <LiquidHeart id={exam.exam_id} name={exam.exam_name} />
+              <Badge tone={style.tone}>{exam.modality_type}</Badge>
+            </span>
           </div>
           <p className="mt-1 text-sm text-slate-500">{exam.description}</p>
         </div>
@@ -220,6 +231,7 @@ function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
         </button>
       </div>
     </Card>
+    </VelocityTilt>
   )
 }
 
@@ -701,10 +713,10 @@ export function Home({ ctx }: { ctx: Ctx }) {
               </p>
               <div className="hero-fade mt-9 flex flex-wrap items-center gap-3.5"
                 style={{ animationDelay: '660ms' }}>
-                <button type="button" className={`${btnCls} group !px-7 !py-3.5 text-[15px]`} onClick={() => ctx.go(bookTarget(ctx))}>
+                <MagneticButton className={`${btnCls} group !px-7 !py-3.5 text-[15px]`} onClick={() => ctx.go(bookTarget(ctx))}>
                   {ctx.user?.role === 'patient' ? 'Book an appointment' : 'Create a patient account'}
                   <span aria-hidden className="transition-transform duration-300 group-hover:translate-x-1">→</span>
-                </button>
+                </MagneticButton>
                 <button type="button" onClick={() => ctx.go('exams')} className={`${btnGhost} !px-7 !py-3.5 text-[15px]`}>
                   Browse exams &amp; prices
                 </button>
@@ -987,17 +999,9 @@ export function ExamsPage({ ctx }: { ctx: Ctx }) {
       <SectionTitle title="Exams, prices & preparation"
         text="Check the price and preparation for your exam before you book." />
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <input className={`${inputCls} w-full sm:max-w-xs`} value={q} onChange={(e) => setQ(e.target.value)}
-          placeholder="Search exam, body part…" aria-label="Search exams" />
-        <div className="flex flex-wrap gap-2">
-          {['All', ...MODALITIES].map((m) => (
-            <button key={m} type="button" onClick={() => setModality([m])}
-              aria-pressed={modality.includes(m)}
-              className={`chip-btn min-h-[40px] rounded-full px-4 py-1.5 text-[13px] ${modality.includes(m) ? 'chip-btn-active' : ''}`}>
-              {m}
-            </button>
-          ))}
-        </div>
+        <SearchExpand value={q} onChange={setQ} placeholder="Search exam, body part…" ariaLabel="Search exams" />
+        <TapPillGlide label="Filter by modality" items={['All', ...MODALITIES]}
+          value={modality.length === 1 ? modality[0] : ''} onChange={(m) => setModality([m])} />
         <label className="flex flex-wrap items-center gap-2 text-sm text-slate-600 sm:ml-auto">
           Sort
           <select className={`${inputCls} w-auto max-w-full`} value={sort} onChange={(e) => setSort(e.target.value)}>
@@ -1032,8 +1036,8 @@ export function DoctorsPage({ ctx }: { ctx: Ctx }) {
     <div>
       <SectionTitle title="Our doctors & their working hours"
         text="Appointments are booked within these working hours." />
-      <input className={`${inputCls} mb-5 w-full sm:max-w-sm`} value={q} onChange={(e) => setQ(e.target.value)}
-        placeholder="Search by name or specialization…" aria-label="Search doctors" />
+      <div className="mb-5"><SearchExpand value={q} onChange={setQ}
+        placeholder="Search by name or specialization…" ariaLabel="Search doctors" /></div>
       {doctors.length === 0 ? (
         <Empty title="No doctor matches your search"
           action={<button type="button" className={btnCls} onClick={() => setQ('')}>Clear search</button>} />

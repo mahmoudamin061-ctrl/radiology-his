@@ -12,6 +12,7 @@ import { profileOf, type DB, type Row } from './lib/core'
 import { supabase, supabaseConfigured } from './lib/supabase'
 import { emptyDb, loadRemoteDb, syncDiff } from './lib/remote'
 import { Avatar, LogoMark, Wordmark, type Ctx } from './components/ui'
+import { SkeletonHandoff } from './components/micro'
 import { armNotificationSounds, playNotificationSound } from './lib/sound'
 // Route-level code splitting: each role dashboard (and the photo bundle)
 // loads only when its screen is opened.
@@ -73,7 +74,9 @@ export default function App() {
   // else system preference); state here only mirrors it for the toggle icon.
   const [dark, setDark] = useState(() =>
     typeof document !== 'undefined' && document.documentElement.classList.contains('dark'))
+  const [squash, setSquash] = useState(0)
   const toggleDark = () => {
+    setSquash((n) => n + 1)
     const next = !dark
     setDark(next)
     document.documentElement.classList.toggle('dark', next)
@@ -82,10 +85,10 @@ export default function App() {
       ?.setAttribute('content', next ? '#161a20' : '#eef4ff')
   }
   const themeToggle = (
-    <button type="button" onClick={toggleDark}
+    <button key={squash} type="button" onClick={toggleDark}
       aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       aria-pressed={dark} title={dark ? 'Light mode' : 'Dark mode'}
-      className="btn-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-all duration-300 hover:-translate-y-px active:scale-[.96]">
+      className={`btn-icon ${squash ? 'toggle-squash' : ''} flex h-11 w-11 shrink-0 items-center justify-center rounded-full`}>
       {dark ? (
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden>
           <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
@@ -315,7 +318,7 @@ export default function App() {
 
         {/* Mobile nav */}
         {menuOpen && (
-          <nav className="grid gap-1 border-t border-white/60 bg-white/90 px-4 py-3 text-sm backdrop-blur-xl backdrop-saturate-150 lg:hidden" aria-label="Mobile">
+          <nav className="origin-menu grid gap-1 border-t border-white/60 bg-white/90 px-4 py-3 text-sm backdrop-blur-xl backdrop-saturate-150 lg:hidden" aria-label="Mobile">
             {nav.map(([v, label]) => (
               <button key={v} onClick={() => go(v)} aria-current={view === v ? 'page' : undefined}
                 className={`min-h-[44px] rounded-2xl px-4 py-2.5 text-left transition-all duration-300 ${view === v ? 'bg-gradient-to-r from-[#2563eb] to-[#06b6d4] font-semibold text-white shadow-glow' : 'text-slate-600 hover:bg-[#eff6ff] hover:text-[#1d4ed8]'}`}>
@@ -365,13 +368,9 @@ export default function App() {
             {loadError}
           </div>
         )}
-        {loading && <p className="py-10 text-center text-sm font-semibold text-slate-500" role="status">Loading department data…</p>}
-        <Suspense fallback={(
-          <div className="flex flex-col items-center gap-3 py-20 text-slate-500" role="status">
-            <span aria-hidden className="h-10 w-10 animate-spin rounded-full border-4 border-[#bfdbfe] border-t-[#2563eb]" />
-            <p className="text-sm font-semibold">Loading…</p>
-          </div>
-        )}>
+        {loading && <p className="sr-only" role="status">Loading department data…</p>}
+        <SkeletonHandoff ready={!loading}>
+        <Suspense fallback={<div className="py-20" role="status" aria-label="Loading" />}>
         {view === 'home' && !user && <Home ctx={ctx} />}
         {view === 'home' && user && (
           user.role === 'patient' ? <PatientDash ctx={ctx} home />
@@ -397,6 +396,7 @@ export default function App() {
         )}
         {!PUBLIC_VIEWS.includes(view) && !user && <LoginPage ctx={ctx} onLogin={onLogin} />}
         </Suspense>
+        </SkeletonHandoff>
       </main>
 
       {/* ---------- Footer ---------- */}

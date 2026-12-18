@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { accessToken } from '../lib/supabase'
 import { type Ctx, Card, inputCls, btnCls, Empty, SectionTitle } from '../components/ui'
+import { ProgressButton } from '../components/micro'
 
 /** Suggested questions; each one maps to a live-data answer in core. */
 const SUGGESTIONS = [
@@ -125,7 +126,7 @@ export function ChatPage({ ctx }: { ctx: Ctx }) {
           <input className={inputCls} value={text} onChange={(e) => setText(e.target.value)}
             placeholder="Ask about prices, preparation, schedules, booking…"
             aria-label="Chat message" />
-          <button type="submit" className={btnCls} disabled={!text.trim() || sending}>{sending ? 'Thinking…' : 'Send'}</button>
+          <ProgressButton type="submit" pending={sending} pendingLabel="Thinking…" className={btnCls} disabled={!text.trim()}>Send</ProgressButton>
         </form>
         <p className="mt-3 text-xs italic text-slate-400">
           Assist only: the assistant gives department information and never diagnoses.
