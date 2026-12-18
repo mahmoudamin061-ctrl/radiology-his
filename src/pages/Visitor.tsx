@@ -109,7 +109,7 @@ export function ContactForm({ ctx }: { ctx: Ctx }) {
 // ---------------------------------------------------------------------------
 // Exam card — used on Home (featured) and the catalog page (visitor only;
 // booking/dashboard/admin always show the price plainly). The price is a
-// little gift: blurred under a bow, revealed on hover (desktop) or by
+// scan-reveal: blurred under a scan line, revealed on hover (desktop) or by
 // click/tap/Enter (touch + keyboard). Card accent follows the modality.
 // ---------------------------------------------------------------------------
 const MODALITY_STYLE: Record<string, { accent: string; bright: string; tone: 'navy' | 'violet' | 'sky' | 'teal' | 'rose' }> = {
@@ -144,34 +144,8 @@ function ModalityIcon({ modality }: { modality: string }) {
   )
 }
 
-/** Cute gift bow sitting on the blurred price; lifts away on reveal. */
-function GiftBow() {
-  const gid = useId().replace(/[^a-zA-Z0-9]/g, '')
-  return (
-    <svg viewBox="0 0 44 30" aria-hidden className="price-gift-bow">
-      <defs>
-        <linearGradient id={`bow-${gid}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#fb7185" />
-          <stop offset="55%" stopColor="#f43f5e" />
-          <stop offset="100%" stopColor="#db2777" />
-        </linearGradient>
-      </defs>
-      {/* ribbon tails */}
-      <path d="M19 16 13 27l4.5-2.2L21 28l-1-11Z" fill={`url(#bow-${gid})`} opacity=".85" />
-      <path d="M25 16l6 11-4.5-2.2L23 28l1-11Z" fill={`url(#bow-${gid})`} opacity=".85" />
-      {/* loops */}
-      <path d="M21 13C14 4 4 3.5 3.5 9.5 3 15.5 13 17 21 14Z" fill={`url(#bow-${gid})`} />
-      <path d="M23 13c7-9 17-9.5 17.5-3.5C41 15.5 31 17 23 14Z" fill={`url(#bow-${gid})`} />
-      <path d="M20.5 12.5C15.5 7 9 6.5 8.6 9.6c-.4 3.2 6.4 4 11.9 3.4Z" fill="#fff" opacity=".28" />
-      <path d="M23.5 12.5c5-5.5 11.5-6 11.9-2.9.4 3.2-6.4 4-11.9 3.4Z" fill="#fff" opacity=".28" />
-      {/* knot */}
-      <rect x="19.2" y="10.6" width="5.6" height="6" rx="2.4" fill="#e11d48" />
-      <rect x="20.4" y="11.4" width="1.6" height="4.4" rx=".8" fill="#fff" opacity=".35" />
-    </svg>
-  )
-}
-
-/** Blurred gift price: hover unblurs on desktop, click/tap pins it open. */
+/** Scan-reveal price: blurred under a moving scan line + eye chip;
+ *  hover unblurs on desktop, click/tap/Enter pins it open. */
 function GiftPrice({ price }: { price: any }) {
   const [revealed, setRevealed] = useState(false)
   return (
@@ -179,11 +153,15 @@ function GiftPrice({ price }: { price: any }) {
       aria-expanded={revealed}
       aria-label={revealed ? 'Hide price' : 'Reveal price'}
       title={revealed ? 'Hide price' : 'Reveal price'}
-      className={`price-gift ${revealed ? 'is-revealed' : ''}`}>
-      <span aria-hidden={!revealed} className="price-gift-value">{money(price)}</span>
-      <GiftBow />
-      <span aria-hidden className="price-gift-spark price-gift-spark-a" />
-      <span aria-hidden className="price-gift-spark price-gift-spark-b" />
+      className={`price-scan ${revealed ? 'is-revealed' : ''}`}>
+      <span aria-hidden={!revealed} className="price-scan-value">{money(price)}</span>
+      <span aria-hidden className="price-scan-line" />
+      <span aria-hidden className="price-scan-eye">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      </span>
     </button>
   )
 }
