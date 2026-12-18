@@ -13,7 +13,7 @@ import {
   type Ctx, Card, Field, inputCls, btnCls, btnGhost, Err, Empty, Badge,
   Table, money, fmtDate, StatusBadge, SectionTitle, Avatar, AnimatedNumber,
 } from '../components/ui'
-import { MagneticButton, TapPillGlide, SearchExpand, VelocityTilt, LiquidHeart, ProgressButton } from '../components/micro'
+import { MagneticButton, TapPillGlide, SearchExpand, VelocityTilt, LiquidHeart, ProgressButton, TextDecode, AvatarFanout } from '../components/micro'
 
 /** Book click: patients go to booking (intent preselected), visitors
  *  register first, signed-in staff are told to use a patient account. */
@@ -214,6 +214,49 @@ function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
 }
 
 // ===========================================================================
+/** Carousel depth: horizontal snap carousel; the centred card stays
+ *  sharp/full-size, side cards shrink, blur and fade by distance. */
+function DepthCarousel({ children }: { children: ReactNode[] }) {
+  const track = useRef<HTMLDivElement>(null)
+  const paint = () => {
+    const el = track.current
+    if (!el) return
+    const mid = el.scrollLeft + el.clientWidth / 2
+    ;[...el.children].forEach((child) => {
+      const c = child as HTMLElement
+      const dist = Math.min(1, Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid) / (el.clientWidth / 2))
+      c.style.transform = `scale(${1 - dist * 0.09})`
+      c.style.filter = dist > 0.12 ? `blur(${(dist * 2.2).toFixed(1)}px)` : ''
+      c.style.opacity = String(1 - dist * 0.35)
+    })
+  }
+  useEffect(() => {
+    paint()
+    window.addEventListener('resize', paint)
+    return () => window.removeEventListener('resize', paint)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [children.length])
+  const nudge = (dir: number) => track.current?.scrollBy({ left: dir * 360, behavior: 'smooth' })
+  return (
+    <div className="relative">
+      <div ref={track} onScroll={paint} tabIndex={0} role="region" aria-label="Featured exams carousel"
+        className="depth-carousel flex snap-x snap-mandatory gap-5 overflow-x-auto px-1 py-3">
+        {children.map((child, i) => (
+          <div key={i} className="depth-carousel-item w-[min(84vw,360px)] shrink-0 snap-center [&>section]:h-full">
+            {child}
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex justify-center gap-2">
+        <button type="button" aria-label="Previous featured exams" onClick={() => nudge(-1)}
+          className="btn-ghost flex h-11 w-11 items-center justify-center rounded-full text-lg font-bold">‹</button>
+        <button type="button" aria-label="Next featured exams" onClick={() => nudge(1)}
+          className="btn-ghost flex h-11 w-11 items-center justify-center rounded-full text-lg font-bold">›</button>
+      </div>
+    </div>
+  )
+}
+
 // HOME — split 3D-ring hero, overlapping interface card, blue stats band,
 // bento modalities, dotted-path steps, doctor bubbles, scroll reveals.
 // ===========================================================================
@@ -615,7 +658,7 @@ function ModalityPanels({ panels, onSeeExams }: {
 
 export function Home({ ctx }: { ctx: Ctx }) {
   const { db } = ctx
-  const featured = db.exam_catalog.slice(0, 3)
+  const featured = db.exam_catalog.slice(0, 6)
   const modalities = [
     { name: 'CT', img: ctRoom, pos: '60% 50%', icon: 'ct', text: 'Fast cross-section imaging for head, chest and abdomen.' },
     { name: 'MRI', img: mriSuite, pos: '42% 50%', icon: 'mri', text: 'Detailed soft-tissue imaging without ionising radiation.' },
@@ -670,7 +713,7 @@ export function Home({ ctx }: { ctx: Ctx }) {
           <div className="relative grid items-center gap-12 lg:grid-cols-[45fr_55fr] lg:gap-8">
             <div className="min-w-0">
               <h1 className="text-[clamp(2.5rem,4.6vw,4.1rem)] font-extrabold leading-[1.06] tracking-tight text-[#0f2a5c]">
-                <span className="hero-line"><span style={{ animationDelay: '60ms' }}>Book your scan,</span></span>
+                <span className="hero-line"><span style={{ animationDelay: '60ms' }}><TextDecode text="Book your scan," delay={150} /></span></span>
                 <span className="hero-line"><span style={{ animationDelay: '200ms' }}>follow your study,</span></span>
                 <span className="hero-line"><span style={{ animationDelay: '340ms' }}>
                   read your doctor’s{' '}
@@ -708,6 +751,21 @@ export function Home({ ctx }: { ctx: Ctx }) {
                   </li>
                 ))}
               </ul>
+              {/* Avatar fan-out: stacked radiologists spread on hover */}
+              <div className="hero-fade mt-7 flex items-center gap-4" style={{ animationDelay: '920ms' }}>
+                <AvatarFanout label={`Our radiologists: ${db.doctors.map((d: any) => d.full_name).join(', ')}`}>
+                  {db.doctors.slice(0, 5).map((d: any) => (
+                    <span key={d.doctor_id} title={d.full_name} className="rounded-full ring-[3px] ring-white">
+                      <Avatar name={d.full_name} className="h-11 w-11 text-xs" />
+                    </span>
+                  ))}
+                </AvatarFanout>
+                <button type="button" onClick={() => ctx.go('doctors')}
+                  className="text-left text-[13px] font-bold leading-snug text-[#0f2a5c] underline-offset-4 transition hover:text-[#2563eb] hover:underline">
+                  Meet our radiologists
+                  <span className="block text-xs font-medium text-slate-500">Hover the faces — tap for schedules</span>
+                </button>
+              </div>
             </div>
             <RingVisual stats={heroStats} />
           </div>
@@ -882,13 +940,12 @@ export function Home({ ctx }: { ctx: Ctx }) {
           <SectionTitle title="Featured exams"
             text="Prices, durations and preparation for each exam." />
         </Reveal>
-        <div className="card-grid-hover grid gap-5 md:grid-cols-3 [&>div>section]:h-full">
-          {featured.map((x: any, i: number) => (
-            <Reveal key={x.exam_id} delay={i * 110} className="h-full">
-              <ExamCard ctx={ctx} exam={x} />
-            </Reveal>
+        {/* Carousel depth: centre card sharp, side cards shrink + blur */}
+        <DepthCarousel>
+          {featured.map((x: any) => (
+            <ExamCard key={x.exam_id} ctx={ctx} exam={x} />
           ))}
-        </div>
+        </DepthCarousel>
         <Reveal className="mt-6 text-center">
           <button type="button" className={btnGhost} onClick={() => ctx.go('exams')}>View all {db.exam_catalog.length} exams</button>
         </Reveal>

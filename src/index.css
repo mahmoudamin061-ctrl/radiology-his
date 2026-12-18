@@ -1341,3 +1341,60 @@ button.shadow-glow:hover, a.shadow-glow:hover {
   .skeleton-layer,.liquid-heart,.liquid-heart-wave { transition:none !important; }
   .progress-spinner { animation-duration:1.6s; }
 }
+
+/* ===== Second micro-interaction list ===== */
+/* 1 dark-mode wipe: new theme spreads from the toggle like ink */
+::view-transition-old(root), ::view-transition-new(root) { animation:none; mix-blend-mode:normal; }
+::view-transition-new(root) { animation:dark-wipe .65s cubic-bezier(.22,1,.36,1) both; }
+@keyframes dark-wipe {
+  from { clip-path:circle(0 at var(--wipe-x,50%) var(--wipe-y,50%)); }
+  to { clip-path:circle(150vmax at var(--wipe-x,50%) var(--wipe-y,50%)); }
+}
+/* 2 number odometer */
+.odometer { display:inline-flex; align-items:baseline; }
+.odometer-digit { display:inline-block; height:1em; overflow:hidden; line-height:1; }
+.odometer-strip { display:flex; flex-direction:column; transition:transform .9s cubic-bezier(.22,1.2,.36,1); }
+.odometer-strip > span { height:1em; line-height:1; }
+/* 4 drag lift */
+.drag-lift { cursor:grab; transition:transform .3s cubic-bezier(.22,1,.36,1), box-shadow .3s ease, opacity .25s ease; }
+.drag-lift:active { cursor:grabbing; }
+.drag-lift.is-dragging { transform:scale(1.02) rotate(.4deg); box-shadow:0 24px 44px -18px rgba(15,42,92,.45);
+  opacity:.92; position:relative; z-index:5; }
+.drag-part { transition:transform .3s cubic-bezier(.22,1,.36,1); }
+/* 5 avatar fan-out */
+.avatar-fanout { display:inline-flex; align-items:center; outline:none; }
+.avatar-fanout > * { margin-left:-14px; transition:transform .45s cubic-bezier(.34,1.4,.64,1), margin .45s cubic-bezier(.34,1.4,.64,1); }
+.avatar-fanout > *:first-child { margin-left:0; }
+.avatar-fanout:hover > *, .avatar-fanout:focus-visible > * { margin-left:4px; }
+.avatar-fanout:hover > *:first-child, .avatar-fanout:focus-visible > *:first-child { margin-left:0; }
+.avatar-fanout:hover > *:nth-child(odd), .avatar-fanout:focus-visible > *:nth-child(odd) { transform:translateY(-4px) rotate(-3deg); }
+.avatar-fanout:hover > *:nth-child(even), .avatar-fanout:focus-visible > *:nth-child(even) { transform:translateY(3px) rotate(3deg); }
+/* 6 toast stack */
+.toast-stack .toast-item { transition:transform .45s cubic-bezier(.22,1,.36,1), opacity .35s ease, margin .45s cubic-bezier(.22,1,.36,1); }
+/* 7 swipe actions */
+.swipe-actions { position:relative; overflow:hidden; border-radius:16px; }
+.swipe-actions-behind { position:absolute; inset:0 0 0 auto; width:128px; display:flex;
+  align-items:stretch; justify-content:flex-end; gap:6px; padding:6px; }
+.swipe-actions-behind > * { flex:1; }
+.swipe-actions-front { position:relative; transition:transform .4s cubic-bezier(.22,1,.36,1); touch-action:pan-y; }
+/* 8 checkmark draw */
+.checkmark-circle { stroke-dasharray:57; stroke-dashoffset:57; animation:check-circle .55s ease-out forwards; }
+.checkmark-tick { stroke-dasharray:14; stroke-dashoffset:14; animation:check-tick .35s ease-out .45s forwards; }
+@keyframes check-circle { to { stroke-dashoffset:0; } }
+@keyframes check-tick { to { stroke-dashoffset:0; } }
+/* 9 carousel depth */
+.depth-carousel { scrollbar-width:none; }
+.depth-carousel::-webkit-scrollbar { display:none; }
+.depth-carousel-item { transition:transform .35s ease-out, filter .35s ease-out, opacity .35s ease-out; will-change:transform,filter; }
+/* 10 delete collapse */
+.delete-collapse { animation:delete-collapse .38s cubic-bezier(.55,0,.85,.36) forwards; }
+.delete-collapse td { animation:delete-collapse-cell .38s ease forwards; overflow:hidden; }
+@keyframes delete-collapse { to { opacity:0; transform:scaleY(.4); } }
+@keyframes delete-collapse-cell { to { padding-top:0; padding-bottom:0; font-size:0; line-height:0; } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) { animation:none; }
+  .odometer-strip,.drag-lift,.drag-part,.avatar-fanout > *,.toast-stack .toast-item,
+  .swipe-actions-front,.depth-carousel-item { transition:none !important; }
+  .checkmark-circle,.checkmark-tick { animation:none; stroke-dashoffset:0; }
+  .delete-collapse,.delete-collapse td { animation-duration:.01s; }
+}

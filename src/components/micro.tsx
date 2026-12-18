@@ -244,3 +244,125 @@ export function LiquidHeart({ id, name }: { id: string | number; name: string })
     </button>
   )
 }
+
+/* ==========================================================================
+   Second list of 10 (Mahmoud's screenshot):
+   1 dark-mode wipe (App toggle + ::view-transition CSS)
+   2 Odometer  3 TextDecode  4 drag lift (Admin inbox cards, .drag-lift)
+   5 AvatarFanout  6 toast stack (App, .toast-stack)
+   7 SwipeActions  8 CheckmarkDraw  9 carousel depth (Visitor featured)
+   10 delete collapse (Admin rows, .delete-collapse)
+   ========================================================================== */
+
+/* 2 — Number odometer: every digit is a 0-9 strip that rolls into place;
+   value changes roll too, never swap. Non-digits render as-is. */
+export function Odometer({ value }: { value: string }) {
+  return (
+    <span className="odometer" aria-label={value}>
+      {[...value].map((ch, i) => /\d/.test(ch) ? (
+        <span key={i} aria-hidden className="odometer-digit">
+          <span className="odometer-strip" style={{
+            transform: `translateY(-${Number(ch)}em)`,
+            transitionDelay: `${i * 45}ms`,
+          }}>
+            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => <span key={d}>{d}</span>)}
+          </span>
+        </span>
+      ) : <span key={i} aria-hidden>{ch}</span>)}
+    </span>
+  )
+}
+
+/* 3 — Text decode: letters scramble through glyphs, then resolve left to
+   right into the headline. Runs once on mount; reduced motion = plain. */
+export function TextDecode({ text, delay = 0 }: { text: string; delay?: number }) {
+  const [shown, setShown] = useState(text)
+  useEffect(() => {
+    if (reduced()) return
+    const glyphs = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#*+='
+    let frame = 0
+    let raf = 0
+    const startAt = performance.now() + delay
+    const tick = (now: number) => {
+      if (now < startAt) { raf = requestAnimationFrame(tick); return }
+      frame++
+      const resolved = Math.floor(frame / 2.2)
+      if (resolved >= text.length) { setShown(text); return }
+      setShown([...text].map((ch, i) =>
+        i < resolved || ch === ' ' ? ch : glyphs[Math.floor(Math.random() * glyphs.length)],
+      ).join(''))
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [text, delay])
+  return <span aria-label={text}><span aria-hidden>{shown}</span></span>
+}
+
+/* 5 — Avatar fan-out: stacked faces spread apart on hover/focus. */
+export function AvatarFanout({ children, label }: { children: ReactNode; label: string }) {
+  return (
+    <span className="avatar-fanout" role="img" aria-label={label} tabIndex={0}>
+      {children}
+    </span>
+  )
+}
+
+/* 8 — Checkmark draw: circle closes, then the tick draws itself. */
+export function CheckmarkDraw({ className = 'h-5 w-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={`checkmark-draw ${className}`} fill="none"
+      stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle className="checkmark-circle" cx="12" cy="12" r="9" />
+      <path className="checkmark-tick" d="m8 12.5 2.7 2.7L16.5 9" />
+    </svg>
+  )
+}
+
+/* 7 — Swipe actions: drag/swipe a row left and the actions stretch in
+   behind it. Snaps open past a threshold; actions stay keyboard-focusable
+   (focusing one opens the row), and the row's own click still works. */
+export function SwipeActions({ actions, children, label }: {
+  actions: ReactNode; children: ReactNode; label: string
+}) {
+  const [dx, setDx] = useState(0)
+  const [open, setOpen] = useState(false)
+  const start = useRef<{ x: number; y: number; base: number; moved: boolean } | null>(null)
+  const WIDTH = 128
+  const shown = open ? -WIDTH : dx
+  return (
+    <div className="swipe-actions" role="group" aria-label={label}
+      onFocus={() => setOpen(true)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false) }}>
+      <div aria-hidden={!open} className="swipe-actions-behind"
+        style={{ opacity: Math.min(1, Math.abs(shown) / WIDTH) }}>
+        {actions}
+      </div>
+      <div className="swipe-actions-front"
+        style={{ transform: `translateX(${shown}px)`, transition: start.current ? 'none' : undefined }}
+        onPointerDown={(e) => {
+          if (reduced()) return
+          start.current = { x: e.clientX, y: e.clientY, base: open ? -WIDTH : 0, moved: false }
+        }}
+        onPointerMove={(e) => {
+          const s = start.current
+          if (!s) return
+          const mx = e.clientX - s.x
+          if (Math.abs(mx) > 6 && Math.abs(mx) > Math.abs(e.clientY - s.y)) {
+            s.moved = true
+            setOpen(false)
+            setDx(Math.max(-WIDTH, Math.min(0, s.base + mx)))
+          }
+        }}
+        onPointerUp={() => {
+          const s = start.current
+          start.current = null
+          if (s?.moved) { setOpen(dx < -WIDTH / 2); setDx(0) }
+        }}
+        onPointerCancel={() => { start.current = null; setDx(0) }}
+        onClickCapture={(e) => { if (open) { e.preventDefault(); e.stopPropagation(); setOpen(false) } }}>
+        {children}
+      </div>
+    </div>
+  )
+}

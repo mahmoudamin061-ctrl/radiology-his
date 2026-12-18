@@ -6,6 +6,7 @@
 // reload, and newly appearing items surface as toasts + a bell badge.
 // ============================================================================
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { SwipeActions } from './micro'
 import { supabase } from '../lib/supabase'
 import { isSoundMuted, playNotificationSound, setSoundMuted } from '../lib/sound'
 import { AnimatedNumber, Avatar, Badge, Card, Empty, StatusBadge, btnCls } from './ui'
@@ -499,10 +500,15 @@ export function UpcomingList({ title, subtitle, items, emptyText, actionLabel, o
               return (
                 <li key={item.id}>
                   {item.onClick
-                    ? <button type="button" onClick={item.onClick}
-                        className="flex w-full items-center gap-3 rounded-2xl border border-[#e3ecfa] bg-[#f8fbff] px-3.5 py-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[#a9c3ea] hover:shadow-card">
-                        {row}
-                      </button>
+                    ? /* Swipe actions: swipe left, Open stretches in behind */
+                      <SwipeActions label={`${item.title} actions`}
+                        actions={<button type="button" onClick={item.onClick}
+                          className="btn-primary rounded-2xl text-sm font-bold text-white">Open</button>}>
+                        <button type="button" onClick={item.onClick}
+                          className="flex w-full items-center gap-3 rounded-2xl border border-[#e3ecfa] bg-[#f8fbff] px-3.5 py-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[#a9c3ea] hover:shadow-card">
+                          {row}
+                        </button>
+                      </SwipeActions>
                     : <div className="flex items-center gap-3 rounded-2xl border border-[#e3ecfa] bg-[#f8fbff] px-3.5 py-3">{row}</div>}
                 </li>
               )

@@ -12,7 +12,7 @@ import { profileOf, type DB, type Row } from './lib/core'
 import { supabase, supabaseConfigured } from './lib/supabase'
 import { emptyDb, loadRemoteDb, syncDiff } from './lib/remote'
 import { Avatar, LogoMark, Wordmark, type Ctx } from './components/ui'
-import { SkeletonHandoff } from './components/micro'
+import { SkeletonHandoff, CheckmarkDraw } from './components/micro'
 import { armNotificationSounds, playNotificationSound } from './lib/sound'
 // Route-level code splitting: each role dashboard (and the photo bundle)
 // loads only when its screen is opened.
@@ -69,17 +69,30 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [menuOpen, setMenuOpen] = useState(false)
+  const [toastsExpanded, setToastsExpanded] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   // Dark mode: index.html sets the class before first paint (saved choice,
   // else system preference); state here only mirrors it for the toggle icon.
   const [dark, setDark] = useState(() =>
     typeof document !== 'undefined' && document.documentElement.classList.contains('dark'))
   const [squash, setSquash] = useState(0)
-  const toggleDark = () => {
+  const toggleDark = (e?: React.MouseEvent) => {
     setSquash((n) => n + 1)
     const next = !dark
-    setDark(next)
-    document.documentElement.classList.toggle('dark', next)
+    const apply = () => {
+      setDark(next)
+      document.documentElement.classList.toggle('dark', next)
+    }
+    // Dark-mode wipe: the new theme spreads from the toggle like ink
+    // (View Transitions clip-path circle; instant fallback elsewhere).
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const startVT = (document as any).startViewTransition?.bind(document)
+    if (startVT && !reducedMotion) {
+      const r = (e?.currentTarget as HTMLElement | undefined)?.getBoundingClientRect()
+      document.documentElement.style.setProperty('--wipe-x', r ? `${r.left + r.width / 2}px` : '50%')
+      document.documentElement.style.setProperty('--wipe-y', r ? `${r.top + r.height / 2}px` : '50%')
+      startVT(apply)
+    } else apply()
     try { localStorage.setItem('radflow-theme', next ? 'dark' : 'light') } catch { /* private mode */ }
     document.querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', next ? '#161a20' : '#eef4ff')
@@ -336,18 +349,30 @@ export default function App() {
       </header>
 
       {/* ---------- Toasts ---------- */}
-      <div className="fixed bottom-4 right-4 z-50 grid w-[min(92vw,384px)] gap-2 print:hidden" aria-live="polite">
-        {toasts.map(t => (
+      {/* Toast stack: notifications compress into a pile, expand on hover/focus */}
+      <div className="toast-stack fixed bottom-4 right-4 z-50 grid w-[min(92vw,384px)] print:hidden" aria-live="polite"
+        onMouseEnter={() => setToastsExpanded(true)} onMouseLeave={() => setToastsExpanded(false)}
+        onFocus={() => setToastsExpanded(true)}
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setToastsExpanded(false) }}>
+        {toasts.map((t, i) => {
+          const depth = toasts.length - 1 - i
+          const piled = !toastsExpanded && depth > 0
+          return (
           <div key={t.id} role={t.kind === 'error' || t.kind === 'warning' ? 'alert' : 'status'}
-            className={`toast-fill toast-${t.kind} animate-toast-in flex items-start gap-3 rounded-3xl p-4 text-sm font-semibold`}>
+            style={piled ? {
+              transform: `translateY(${depth * 14}px) scale(${1 - depth * 0.045})`,
+              marginTop: depth === toasts.length - 1 && i === 0 ? 0 : -52,
+              opacity: Math.max(0.35, 1 - depth * 0.3), zIndex: i,
+            } : { marginTop: i === 0 ? 0 : 8, zIndex: i }}
+            className={`toast-item toast-fill toast-${t.kind} animate-toast-in relative flex items-start gap-3 rounded-3xl p-4 text-sm font-semibold`}>
             <span aria-hidden className="toast-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl">
+              {t.kind === 'success' ? <CheckmarkDraw /> : (
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                {t.kind === 'success'
-                  ? <path d="m5 12.5 4.5 4.5L19 7.5" />
-                  : t.kind === 'info'
+                {t.kind === 'info'
                     ? <><path d="M12 11v6" /><path d="M12 7.5h.01" /></>
                     : <><path d="M12 7v6" /><path d="M12 16.5h.01" /></>}
               </svg>
+              )}
             </span>
             <span className="min-w-0 flex-1 leading-snug">{t.msg}</span>
             <button type="button" aria-label="Dismiss notification"
@@ -358,7 +383,8 @@ export default function App() {
               </svg>
             </button>
           </div>
-        ))}
+          )
+        })}
       </div>
 
       {/* ---------- Routed screens ---------- */}

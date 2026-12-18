@@ -6,6 +6,7 @@
 // loose records, so `any` is used deliberately for database rows.
 // ============================================================================
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Odometer } from './micro'
 
 /**
  * The context object App.tsx passes to every page as `{ ctx }`.
@@ -214,7 +215,8 @@ export function AnimatedNumber({ value }: { value: ReactNode }) {
   const formatted = (shown ?? 0).toLocaleString(undefined, {
     minimumFractionDigits: decimals, maximumFractionDigits: decimals,
   })
-  return <span ref={ref}>{text.slice(0, match.index)}{formatted}{text.slice((match.index ?? 0) + match[1].length)}</span>
+  // Number odometer: digits roll into place (and roll on value change)
+  return <span ref={ref}>{text.slice(0, match.index)}<Odometer value={formatted} />{text.slice((match.index ?? 0) + match[1].length)}</span>
 }
 
 /** Small gradient icon chip used on stat cards (chart glyph, tinted per card). */
@@ -467,7 +469,7 @@ export function DashNav({ items, active, onSelect, label, extra, dark = false }:
  * Simple responsive table. `head` is the header labels; `rows` is an array of
  * cell arrays (ReactNodes). Scrolls horizontally on small screens.
  */
-export function Table({ head, rows, compact = false }: { head: ReactNode[]; rows: ReactNode[][]; compact?: boolean }) {
+export function Table({ head, rows, compact = false, rowClassName }: { head: ReactNode[]; rows: ReactNode[][]; compact?: boolean; rowClassName?: (index: number) => string }) {
   const CAP = 8
   const [expanded, setExpanded] = useState(false)
   const shown = expanded ? rows : rows.slice(0, CAP)
@@ -482,7 +484,7 @@ export function Table({ head, rows, compact = false }: { head: ReactNode[]; rows
         </thead>
         <tbody className="divide-y divide-[#eef4ff] bg-white">
           {shown.map((cells, i) => (
-            <tr key={i} className="transition-colors duration-150 hover:bg-[#eff6ff]">
+            <tr key={i} className={`transition-colors duration-150 hover:bg-[#eff6ff] ${rowClassName?.(i) ?? ''}`}>
               {cells.map((c, j) => <td key={j} className={compact
                 ? 'min-w-0 break-words px-2.5 py-2.5 align-middle leading-snug text-slate-700 sm:px-3.5 [&>button]:max-w-full'
                 : 'px-3.5 py-3 align-middle leading-snug text-slate-700'}>{c}</td>)}
