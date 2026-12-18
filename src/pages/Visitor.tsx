@@ -1127,32 +1127,33 @@ const LinkedInIcon = () => (
 )
 
 export function TeamPage({ ctx: _ctx }: { ctx: Ctx }) {
-  // Spotlight: the hovered / focused / tapped member moves to the centre,
-  // enlarged, with their contribution underneath; the other two sit below.
+  // Three circular avatars in a row below; hovering / focusing / tapping one
+  // opens their full card above the circles, growing from that circle.
   const [activeId, setActiveId] = useState(TEAM[0].id)
-  const active = TEAM.find((m) => m.id === activeId) ?? TEAM[0]
-  const others = TEAM.filter((m) => m.id !== active.id)
+  const activeIndex = Math.max(0, TEAM.findIndex((m) => m.id === activeId))
+  const active = TEAM[activeIndex]
   return (
     <div className="mx-auto max-w-3xl">
       <SectionTitle title="Project team"
-        text="SBES150 Database Systems for Medical Data — Final Project, Phase 2. Biomedical & Healthcare Data Engineering, Faculty of Engineering, Cairo University. Hover or tap a member to see what they built." />
-      {/* Centre spotlight */}
-      <div key={active.id} className="team-spotlight mx-auto max-w-md">
+        text="SBES150 Database Systems for Medical Data — Final Project, Phase 2. Biomedical & Healthcare Data Engineering, Faculty of Engineering, Cairo University. Hover or tap a circle to open each member." />
+      {/* Open card — everything about the selected member */}
+      <div key={active.id} className="team-open mx-auto max-w-xl"
+        style={{ transformOrigin: `${(activeIndex * 100) / (TEAM.length - 1)}% 100%` }}>
         <Card>
-          <div className="flex flex-col items-center py-3 text-center">
+          <div className="flex min-h-[300px] flex-col items-center justify-center py-3 text-center sm:min-h-[260px]">
             {active.photo ? (
               <img src={active.photo} alt={active.name}
-                className="h-36 w-36 rounded-full object-cover shadow-glow ring-4 ring-teal-500/30 sm:h-44 sm:w-44" />
+                className="h-32 w-32 rounded-full object-cover shadow-glow ring-4 ring-teal-500/30 sm:h-36 sm:w-36" />
             ) : (
               <span aria-hidden
-                className="flex h-36 w-36 items-center justify-center rounded-full bg-teal-700 text-4xl font-bold tracking-wide text-white sm:h-44 sm:w-44">
+                className="flex h-32 w-32 items-center justify-center rounded-full bg-teal-700 text-4xl font-bold tracking-wide text-white sm:h-36 sm:w-36">
                 {active.initials}
               </span>
             )}
             <p className="mt-4 text-xl font-bold text-[#0f2a5c]">{active.name}</p>
             {active.role && <p className="mt-0.5 text-xs font-bold uppercase tracking-widest text-teal-600">{active.role}</p>}
             <p className="mt-0.5 text-sm text-slate-500">Student ID {active.id}</p>
-            <p className="mt-3 max-w-sm text-sm leading-relaxed text-slate-600">{active.contribution}</p>
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-600">{active.contribution}</p>
             <a href={active.linkedin} target="_blank" rel="noreferrer"
               aria-label={`${active.name} on LinkedIn`}
               className="mt-3 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-[#0f2a5c] transition-all duration-200 hover:-translate-y-px hover:border-[#0f2a5c] active:scale-[.97]">
@@ -1161,29 +1162,32 @@ export function TeamPage({ ctx: _ctx }: { ctx: Ctx }) {
           </div>
         </Card>
       </div>
-      {/* The other two, below — hover / focus / tap to bring to centre */}
-      <div className="mx-auto mt-5 grid max-w-md grid-cols-2 gap-4">
-        {others.map((m) => (
-          <button key={m.id} type="button"
-            onMouseEnter={() => setActiveId(m.id)}
-            onFocus={() => setActiveId(m.id)}
-            onClick={() => setActiveId(m.id)}
-            aria-label={`Show ${m.name} — ${m.role ?? ''}`}
-            className="team-mini group rounded-3xl border border-[#e3ecfa] bg-white p-4 text-center shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-teal-400 hover:shadow-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
-            {m.photo ? (
-              <img src={m.photo} alt={m.name}
-                className="mx-auto h-16 w-16 rounded-full object-cover transition-transform duration-300 group-hover:scale-110 sm:h-20 sm:w-20" />
-            ) : (
-              <span aria-hidden
-                className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-teal-700 text-xl font-bold tracking-wide text-white transition-transform duration-300 group-hover:scale-110 sm:h-20 sm:w-20">
-                {m.initials}
-              </span>
-            )}
-            <p className="mt-2 text-sm font-bold text-[#0f2a5c]">{m.name}</p>
-            {m.role && <p className="mt-0.5 text-[11px] font-bold uppercase tracking-widest text-teal-600">{m.role}</p>}
-            <p className="mt-0.5 text-xs text-slate-500">Student ID {m.id}</p>
-          </button>
-        ))}
+      {/* The three circles, below — hover / focus / tap to open */}
+      <div className="mx-auto mt-6 flex max-w-xl items-start justify-center gap-3 sm:gap-8" role="group" aria-label="Team members">
+        {TEAM.map((m) => {
+          const isActive = m.id === active.id
+          return (
+            <button key={m.id} type="button"
+              onMouseEnter={() => setActiveId(m.id)}
+              onFocus={() => setActiveId(m.id)}
+              onClick={() => setActiveId(m.id)}
+              aria-pressed={isActive}
+              aria-label={`Open ${m.name} — ${m.role ?? ''}`}
+              className="group flex w-24 flex-col items-center rounded-3xl p-2 text-center transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 sm:w-32">
+              {m.photo ? (
+                <img src={m.photo} alt={m.name}
+                  className={`team-circle h-20 w-20 rounded-full object-cover sm:h-24 sm:w-24 ${isActive ? 'scale-110 shadow-glow ring-4 ring-teal-500/50' : 'opacity-80 ring-2 ring-slate-200 group-hover:scale-105 group-hover:opacity-100'}`} />
+              ) : (
+                <span aria-hidden
+                  className={`team-circle flex h-20 w-20 items-center justify-center rounded-full bg-teal-700 text-xl font-bold tracking-wide text-white sm:h-24 sm:w-24 ${isActive ? 'scale-110 shadow-glow ring-4 ring-teal-500/50' : 'opacity-80 ring-2 ring-slate-200 group-hover:scale-105 group-hover:opacity-100'}`}>
+                  {m.initials}
+                </span>
+              )}
+              <span className={`mt-2 text-xs font-bold sm:text-sm ${isActive ? 'text-teal-700' : 'text-[#0f2a5c]'}`}>{m.name}</span>
+              {m.role && <span className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-teal-600">{m.role}</span>}
+            </button>
+          )
+        })}
       </div>
       <p className="mt-6 text-center text-sm text-slate-500">
         RadFlow — Radiology Hospital Information System, built on the 16-entity

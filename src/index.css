@@ -87,17 +87,13 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 }
 .fade-in { animation: fade-in 0.4s cubic-bezier(.22,1,.36,1) both; }
 
-/* Team spotlight: member glides to centre enlarged, contribution fades in. */
-@keyframes team-spotlight-in {
-  from { opacity: 0; transform: translateY(18px) scale(.92); }
+/* Team circles: three circular avatars below; the hovered one opens above. */
+@keyframes team-open-in {
+  from { opacity: 0; transform: translateY(16px) scale(.93); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
-.team-spotlight { animation: team-spotlight-in .5s cubic-bezier(.22,1,.36,1) both; }
-@keyframes team-mini-in {
-  from { opacity: 0; transform: translateY(-10px) scale(.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.team-mini { animation: team-mini-in .45s cubic-bezier(.22,1,.36,1) both; }
+.team-open { animation: team-open-in .45s cubic-bezier(.22,1,.36,1) both; }
+.team-circle { transition: transform .35s cubic-bezier(.22,1,.36,1), opacity .3s ease, box-shadow .3s ease; }
 
 /* Staggered entrance for card/stat grids: add .stagger to the grid. */
 .stagger > * { animation: fade-in .55s cubic-bezier(.22,1,.36,1) both; }
@@ -544,7 +540,7 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   .fade-in, .stagger > *, .reveal, .chart-line, .chart-area, .chart-dot,
   .animate-fade-up, .animate-grow-bar, .animate-grow-x, .animate-pop, .animate-float,
   .animate-view-in, .animate-toast-in, .animate-bell-pulse, .animate-circle-pop,
-  .team-spotlight, .team-mini,
+  .team-open,
   .flow-dash, .flow-dot, .flow-node, .flow-halo,
   .hero-line > span, .hero-fade, .hero-ring-in, .ring-float, .ring-spin,
   .doodle-underline {
