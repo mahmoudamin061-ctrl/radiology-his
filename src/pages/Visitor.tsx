@@ -1108,46 +1108,81 @@ export function ContactPage({ ctx }: { ctx: Ctx }) {
 // Photos: drop files into public/images/team/ and set `photo` below
 // (e.g. '/images/team/mahmoud.jpg'); until then clean initials avatars show.
 // ============================================================================
-const TEAM: { name: string; id: string; initials: string; photo?: string; role?: string; linkedin: string }[] = [
+const TEAM: { name: string; id: string; initials: string; photo?: string; role?: string; linkedin: string; contribution: string }[] = [
   { name: 'Mahmoud Yossef', id: '4250196', initials: 'MY', role: 'Team Leader',
-    photo: '/images/team/mahmoud.jpg', linkedin: 'https://www.linkedin.com/in/mahmoud-yusif-623677329/' },
-  { name: 'Omar Ehab', id: '4250185', initials: 'OE',
-    photo: '/images/team/omar.jpg', linkedin: 'https://www.linkedin.com/in/omar-ehab-54545637b/' },
-  { name: 'Abdelrahman Nagy', id: '4250207', initials: 'AN',
-    photo: '/images/team/abdelrahman.jpg', linkedin: 'https://www.linkedin.com/in/aelnagdy/' },
+    photo: '/images/team/mahmoud.jpg', linkedin: 'https://www.linkedin.com/in/mahmoud-yusif-623677329/',
+    contribution: 'Project leadership and system design. Built the Supabase backend integration (Auth, Row Level Security and scan Storage), the automatic doctor + machine assignment booking logic, and the AI assistant chat. Led testing, deployment and discussion preparation.' },
+  { name: 'Omar Ehab', id: '4250185', initials: 'OE', role: 'Database & SQL',
+    photo: '/images/team/omar.jpg', linkedin: 'https://www.linkedin.com/in/omar-ehab-54545637b/',
+    contribution: 'Designed the SQL database: the 16-table schema, entity relations, integrity constraints and seed data that the whole system is built on.' },
+  { name: 'Abdelrahman Nagy', id: '4250207', initials: 'AN', role: 'UI / UX',
+    photo: '/images/team/abdelrahman.jpg', linkedin: 'https://www.linkedin.com/in/aelnagdy/',
+    contribution: 'Designed and polished the user interface: dark mode, the hero and dashboard redesigns, animations and micro-interactions across the site.' },
 ]
 
+const LinkedInIcon = () => (
+  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
+    <path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.47-.9 1.63-1.85 3.36-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45z" />
+  </svg>
+)
+
 export function TeamPage({ ctx: _ctx }: { ctx: Ctx }) {
+  // Spotlight: the hovered / focused / tapped member moves to the centre,
+  // enlarged, with their contribution underneath; the other two sit below.
+  const [activeId, setActiveId] = useState(TEAM[0].id)
+  const active = TEAM.find((m) => m.id === activeId) ?? TEAM[0]
+  const others = TEAM.filter((m) => m.id !== active.id)
   return (
     <div className="mx-auto max-w-3xl">
       <SectionTitle title="Project team"
-        text="SBES150 Database Systems for Medical Data — Final Project, Phase 2. Biomedical & Healthcare Data Engineering, Faculty of Engineering, Cairo University." />
-      <div className="grid gap-4 sm:grid-cols-3">
-        {TEAM.map((m) => (
-          <Card key={m.id}>
-            <div className="flex flex-col items-center py-2 text-center">
-              {m.photo ? (
-                <img src={m.photo} alt={m.name}
-                  className="h-16 w-16 rounded-full object-cover" />
-              ) : (
-                <span aria-hidden
-                  className="flex h-16 w-16 items-center justify-center rounded-full bg-teal-700 text-xl font-bold tracking-wide text-white">
-                  {m.initials}
-                </span>
-              )}
-              <p className="mt-3 font-bold text-[#0f2a5c]">{m.name}</p>
-              {m.role && <p className="mt-0.5 text-xs font-bold uppercase tracking-widest text-teal-600">{m.role}</p>}
-              <p className="mt-0.5 text-sm text-slate-500">Student ID {m.id}</p>
-              <a href={m.linkedin} target="_blank" rel="noreferrer"
-                aria-label={`${m.name} on LinkedIn`}
-                className="mt-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-[#0f2a5c] transition-all duration-200 hover:-translate-y-px hover:border-[#0f2a5c] active:scale-[.97]">
-                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
-                  <path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.47-.9 1.63-1.85 3.36-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45z" />
-                </svg>
-                LinkedIn
-              </a>
-            </div>
-          </Card>
+        text="SBES150 Database Systems for Medical Data — Final Project, Phase 2. Biomedical & Healthcare Data Engineering, Faculty of Engineering, Cairo University. Hover or tap a member to see what they built." />
+      {/* Centre spotlight */}
+      <div key={active.id} className="team-spotlight mx-auto max-w-md">
+        <Card>
+          <div className="flex flex-col items-center py-3 text-center">
+            {active.photo ? (
+              <img src={active.photo} alt={active.name}
+                className="h-36 w-36 rounded-full object-cover shadow-glow ring-4 ring-teal-500/30 sm:h-44 sm:w-44" />
+            ) : (
+              <span aria-hidden
+                className="flex h-36 w-36 items-center justify-center rounded-full bg-teal-700 text-4xl font-bold tracking-wide text-white sm:h-44 sm:w-44">
+                {active.initials}
+              </span>
+            )}
+            <p className="mt-4 text-xl font-bold text-[#0f2a5c]">{active.name}</p>
+            {active.role && <p className="mt-0.5 text-xs font-bold uppercase tracking-widest text-teal-600">{active.role}</p>}
+            <p className="mt-0.5 text-sm text-slate-500">Student ID {active.id}</p>
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-slate-600">{active.contribution}</p>
+            <a href={active.linkedin} target="_blank" rel="noreferrer"
+              aria-label={`${active.name} on LinkedIn`}
+              className="mt-3 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-[#0f2a5c] transition-all duration-200 hover:-translate-y-px hover:border-[#0f2a5c] active:scale-[.97]">
+              <LinkedInIcon /> LinkedIn
+            </a>
+          </div>
+        </Card>
+      </div>
+      {/* The other two, below — hover / focus / tap to bring to centre */}
+      <div className="mx-auto mt-5 grid max-w-md grid-cols-2 gap-4">
+        {others.map((m) => (
+          <button key={m.id} type="button"
+            onMouseEnter={() => setActiveId(m.id)}
+            onFocus={() => setActiveId(m.id)}
+            onClick={() => setActiveId(m.id)}
+            aria-label={`Show ${m.name} — ${m.role ?? ''}`}
+            className="team-mini group rounded-3xl border border-[#e3ecfa] bg-white p-4 text-center shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-teal-400 hover:shadow-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+            {m.photo ? (
+              <img src={m.photo} alt={m.name}
+                className="mx-auto h-16 w-16 rounded-full object-cover transition-transform duration-300 group-hover:scale-110 sm:h-20 sm:w-20" />
+            ) : (
+              <span aria-hidden
+                className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-teal-700 text-xl font-bold tracking-wide text-white transition-transform duration-300 group-hover:scale-110 sm:h-20 sm:w-20">
+                {m.initials}
+              </span>
+            )}
+            <p className="mt-2 text-sm font-bold text-[#0f2a5c]">{m.name}</p>
+            {m.role && <p className="mt-0.5 text-[11px] font-bold uppercase tracking-widest text-teal-600">{m.role}</p>}
+            <p className="mt-0.5 text-xs text-slate-500">Student ID {m.id}</p>
+          </button>
         ))}
       </div>
       <p className="mt-6 text-center text-sm text-slate-500">
