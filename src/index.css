@@ -1475,3 +1475,9 @@ button.shadow-glow:hover, a.shadow-glow:hover {
 .glass-team-letters-b{top:34%;color:rgba(45,212,191,.10);transform:translateX(-50%) rotate(-4deg)}
 .glass-team-canvas{display:block;width:100%;touch-action:pan-y}
 @media(prefers-reduced-motion:reduce){.glass-team-letters{transform:translateX(-50%)}}
+/* Glass team polish: hover pill + staggered label reveals */
+.glass-hover-pill{position:absolute;left:50%;top:10px;transform:translate(-50%,-8px) scale(.92);opacity:0;pointer-events:none;z-index:5;background:rgba(2,6,14,.88);color:#fff;border:1px solid rgba(125,211,252,.45);border-radius:999px;padding:7px 16px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;white-space:nowrap;transition:opacity .28s ease,transform .34s cubic-bezier(.65,0,.25,1)}
+.glass-hover-pill.is-on{opacity:1;transform:translate(-50%,0) scale(1)}
+@keyframes glass-label-in{from{opacity:0;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}
+.glass-label-in{animation:glass-label-in .8s cubic-bezier(.65,0,.25,1) both}
+@media(prefers-reduced-motion:reduce){.glass-label-in{animation:none}.glass-hover-pill{transition:none}}
