@@ -28,8 +28,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 </style>
 <script type="importmap">
 {"imports":{
- "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
- "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+ "three":"/vendor/three.module.min.js",
+ "three/addons/utils/":"/vendor/"
 }}
 </script>
 </head>
@@ -53,7 +53,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
-try { await main(); } catch (e) { console.error(e); document.getElementById('err').textContent = 'Error: ' + (e && e.message || e); }
+try { await main(); } catch (e) { console.error(e); document.getElementById('err').textContent = 'Error: ' + (e && e.message || e); parent.postMessage({type:'radflow-team-error'},'*'); }
 
 async function main(){
 /* ================================================================
@@ -994,6 +994,7 @@ requestAnimationFrame(frame);
 // intro: hero labels wipe in
 setTimeout(() => heroUI.forEach(e => setOn(e, true)), 150);
 window.__teamCards = { goHand, goHero, state: () => state };
+parent.postMessage({type:'radflow-team-ready'},'*');
 addEventListener('message', e => { const d=e.data||{}; if(d.type!=='radflow-team')return;
   if(d.action==='deal') goHand(); else if(d.action==='reset') goHero();
   else if(d.action==='pick' && cards[d.index]) { if(state==='hero') goHand().then(()=>pick(cards[d.index])); else pick(cards[d.index]); }
