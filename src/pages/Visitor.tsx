@@ -254,6 +254,47 @@ function Reveal({ children, variant = 'up', delay = 0, className = '' }: {
   )
 }
 
+
+/** Hero motion via Web Animations API: runs directly in JS, so the
+ *  prefers-reduced-motion CSS block cannot freeze the hero. */
+function useHeroAnimations() {
+  const rootRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root || typeof Element === 'undefined' || !Element.prototype.animate) return
+    const anims: Animation[] = []
+    const run = (el: Element, frames: Keyframe[], opts: KeyframeAnimationOptions) => {
+      try { anims.push(el.animate(frames, opts)) } catch { /* older browser */ }
+    }
+    root.querySelectorAll('[data-waapi="line"]').forEach((el, i) =>
+      run(el, [{ opacity: 0, transform: 'translateY(110%)' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: 850, delay: 60 + i * 140, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'both' }))
+    root.querySelectorAll('[data-waapi="fade"]').forEach((el, i) =>
+      run(el, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: 800, delay: 520 + i * 140, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'both' }))
+    root.querySelectorAll('[data-waapi="pulse"]').forEach((el) =>
+      run(el, [{ strokeDashoffset: 230 }, { strokeDashoffset: 0 }],
+        { duration: 900, delay: 950, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' }))
+    root.querySelectorAll('[data-waapi="ring-in"]').forEach((el) =>
+      run(el, [{ opacity: 0, transform: 'translate(46px,56px) scale(.94)' }, { opacity: 1, transform: 'translate(0,0) scale(1)' }],
+        { duration: 1100, delay: 350, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'both' }))
+    root.querySelectorAll('[data-waapi="ring-float"]').forEach((el) =>
+      run(el, [{ transform: 'translateY(0) rotate(-1.2deg)' }, { transform: 'translateY(-14px) rotate(1.2deg)' }, { transform: 'translateY(0) rotate(-1.2deg)' }],
+        { duration: 7000, iterations: Infinity, easing: 'ease-in-out' }))
+    root.querySelectorAll('[data-waapi="ring-spin"]').forEach((el) =>
+      run(el, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }],
+        { duration: 46000, iterations: Infinity, easing: 'linear' }))
+    root.querySelectorAll('[data-waapi="chip"]').forEach((el, i) =>
+      run(el, [{ transform: 'translateY(0)' }, { transform: 'translateY(-10px)' }, { transform: 'translateY(0)' }],
+        { duration: 5000, delay: i * 1100, iterations: Infinity, easing: 'ease-in-out' }))
+    root.querySelectorAll('[data-waapi="strip"]').forEach((el, i) =>
+      run(el, [{ transform: 'scaleX(0)', transformOrigin: 'left' }, { transform: 'scaleX(1)', transformOrigin: 'left' }],
+        { duration: 900, delay: 300 + i * 140, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'both' }))
+    return () => anims.forEach((a) => a.cancel())
+  }, [])
+  return rootRef
+}
+
 /** Glossy 3D scanner-ring visual, pure CSS/SVG: layered gradient torus
  *  rings with specular highlights around the circular CT photo, slow
  *  float/rotation, mouse-move parallax tilt, floating live-data chips. */
@@ -262,7 +303,7 @@ function RingVisual({ stats }: { stats: [string, number][] }) {
   const raf = useRef(0)
   const onMove = (e: React.MouseEvent) => {
     const el = ref.current
-    if (!el || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    if (!el) return
     const r = el.getBoundingClientRect()
     const x = (e.clientX - r.left) / r.width - 0.5
     const y = (e.clientY - r.top) / r.height - 0.5
@@ -286,12 +327,12 @@ function RingVisual({ stats }: { stats: [string, number][] }) {
   ]
   return (
     <div ref={ref} onMouseMove={onMove} onMouseLeave={onLeave}
-      className="hero-ring-in relative mx-auto aspect-square w-full max-w-[430px] sm:max-w-[520px] lg:max-w-[580px]"
+      data-waapi="ring-in" className="hero-ring-in relative mx-auto aspect-square w-full max-w-[430px] sm:max-w-[520px] lg:max-w-[580px]"
       style={{ perspective: '1100px' }}>
       {/* soft floor shadow */}
       <span aria-hidden className="absolute bottom-[2%] left-1/2 h-10 w-[72%] -translate-x-1/2 rounded-full bg-[#2563eb]/20 blur-2xl" />
       <div className="ring-tilt absolute inset-0">
-        <div className="ring-float absolute inset-0">
+        <div data-waapi="ring-float" className="ring-float absolute inset-0">
           <svg viewBox="0 0 600 600" className="h-full w-full" role="img"
             aria-label="Stylised 3D scanner ring">
             <defs>
@@ -320,7 +361,7 @@ function RingVisual({ stats }: { stats: [string, number][] }) {
             <circle cx="392" cy="392" r="128" fill="none" stroke="url(#torus-shade)"
               strokeWidth="64" />
             {/* main torus */}
-            <g className="ring-spin">
+            <g className="ring-spin" data-waapi="ring-spin">
               <circle cx="282" cy="282" r="196" fill="none" stroke="url(#torus-main)"
                 strokeWidth="104" />
               <circle cx="282" cy="282" r="196" fill="none" stroke="url(#torus-shade)"
@@ -348,7 +389,7 @@ function RingVisual({ stats }: { stats: [string, number][] }) {
       {/* floating live-data chips */}
       {stats.map(([label, value], k) => (
         <div key={label} style={{ animationDelay: `${k * 1100}ms` }}
-          className={`animate-float absolute z-10 max-w-[46%] rounded-2xl border border-[#e3ecfa] bg-white px-3 py-2 shadow-lift sm:px-4 sm:py-3 ${chipPos[k]}`}>
+          data-waapi="chip" className={`absolute z-10 max-w-[46%] rounded-2xl border border-[#e3ecfa] bg-white px-3 py-2 shadow-lift sm:px-4 sm:py-3 ${chipPos[k]}`}>
           <div className="text-lg font-extrabold tabular-nums leading-none text-[#0f2a5c] sm:text-xl">
             <AnimatedNumber value={value} />
           </div>
@@ -670,8 +711,9 @@ export function Home({ ctx }: { ctx: Ctx }) {
   const totalExams = Math.max(1, db.exam_catalog.length)
   const maxBand = Math.max(1, ...bandStats.map(([, v]) => v))
 
+  const heroRef = useHeroAnimations()
   return (
-    <div className="space-y-20 sm:space-y-24">
+    <div ref={heroRef} className="space-y-20 sm:space-y-24">
       {/* ---- Hero (pin 1 split layout + pin 3 entrance): stacked headline
            with one blue word + doodle underline, glossy 3D ring right ---- */}
       <div>
@@ -681,27 +723,25 @@ export function Home({ ctx }: { ctx: Ctx }) {
           <div className="relative grid items-center gap-12 lg:grid-cols-[45fr_55fr] lg:gap-8">
             <div className="min-w-0">
               <h1 className="text-[clamp(2.5rem,4.6vw,4.1rem)] font-extrabold leading-[1.06] tracking-tight text-[#0f2a5c]">
-                <span className="hero-line"><span style={{ animationDelay: '60ms' }}>Book your scan,</span></span>
-                <span className="hero-line"><span style={{ animationDelay: '200ms' }}>follow your study,</span></span>
-                <span className="hero-line"><span style={{ animationDelay: '340ms' }}>
+                <span className="hero-line"><span data-waapi="line">Book your scan,</span></span>
+                <span className="hero-line"><span data-waapi="line">follow your study,</span></span>
+                <span className="hero-line"><span data-waapi="line">
                   read your doctor’s{' '}
                   <span className="relative inline-block text-[#2563eb]">report
                     <svg aria-hidden viewBox="0 0 220 14" preserveAspectRatio="none"
                       className="absolute -bottom-2 left-0 h-[0.22em] w-full">
-                      <path className="doodle-underline" d="M4 10 C 60 3, 150 3, 216 8"
+                      <path className="doodle-underline" data-waapi="pulse" d="M4 10 C 60 3, 150 3, 216 8"
                         fill="none" stroke="#06b6d4" strokeWidth="5" strokeLinecap="round" />
                     </svg>
                   </span>
                   {' '}— in one place.
                 </span></span>
               </h1>
-              <p className="hero-fade mt-6 max-w-lg text-base leading-relaxed text-slate-600 sm:text-lg"
-                style={{ animationDelay: '520ms' }}>
+              <p data-waapi="fade" className="hero-fade mt-6 max-w-lg text-base leading-relaxed text-slate-600 sm:text-lg">
                 CT, MRI, X-Ray, Ultrasound and Mammography with transparent catalog prices,
                 preparation guidance, and reports signed by our radiologists.
               </p>
-              <div className="hero-fade mt-9 flex flex-wrap items-center gap-3.5"
-                style={{ animationDelay: '660ms' }}>
+              <div data-waapi="fade" className="hero-fade mt-9 flex flex-wrap items-center gap-3.5">
                 <button type="button" className={`${btnCls} group !px-7 !py-3.5 text-[15px]`} onClick={() => ctx.go(bookTarget(ctx))}>
                   {ctx.user?.role === 'patient' ? 'Book an appointment' : 'Create a patient account'}
                   <span aria-hidden className="transition-transform duration-300 group-hover:translate-x-1">→</span>
@@ -710,8 +750,7 @@ export function Home({ ctx }: { ctx: Ctx }) {
                   Browse exams &amp; prices
                 </button>
               </div>
-              <ul className="hero-fade mt-11 grid max-w-xl gap-x-5 gap-y-3 border-t border-[#d7e3f5] pt-6 text-[13px] font-semibold text-slate-600 sm:grid-cols-3"
-                style={{ animationDelay: '800ms' }}>
+              <ul data-waapi="fade" className="hero-fade mt-11 grid max-w-xl gap-x-5 gap-y-3 border-t border-[#d7e3f5] pt-6 text-[13px] font-semibold text-slate-600 sm:grid-cols-3">
                 {['Transparent catalog prices', 'No double-booking — doctor or machine', 'Doctor-signed reports online'].map(t => (
                   <li key={t} className="flex items-start gap-2">
                     <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#2563eb] text-[11px] font-bold text-white">✓</span>
@@ -772,7 +811,7 @@ export function Home({ ctx }: { ctx: Ctx }) {
                     aria-label={`Catalog share: ${modalityCounts.map((m) => `${m.name} ${Math.round((m.count / totalExams) * 100)}%`).join(', ')}`}>
                     {modalityCounts.map((m, k) => (
                       <span key={m.name} aria-hidden
-                        className={`share-seg h-full ${['bg-[#1d4ed8] glow-blue', 'bg-[#2563eb] glow-blue', 'bg-[#0ea5e9] glow-sky', 'bg-[#38bdf8] glow-sky'][k % 4]}`}
+                        data-waapi="strip" className={`share-seg h-full ${['bg-[#1d4ed8] glow-blue', 'bg-[#2563eb] glow-blue', 'bg-[#0ea5e9] glow-sky', 'bg-[#38bdf8] glow-sky'][k % 4]}`}
                         style={{ width: `${(m.count / totalExams) * 100}%`, transitionDelay: `${300 + k * 140}ms` }} />
                     ))}
                   </div>
