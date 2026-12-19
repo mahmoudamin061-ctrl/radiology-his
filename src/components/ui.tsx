@@ -6,7 +6,6 @@
 // loose records, so `any` is used deliberately for database rows.
 // ============================================================================
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Odometer } from './micro'
 
 /**
  * The context object App.tsx passes to every page as `{ ctx }`.
@@ -215,8 +214,7 @@ export function AnimatedNumber({ value }: { value: ReactNode }) {
   const formatted = (shown ?? 0).toLocaleString(undefined, {
     minimumFractionDigits: decimals, maximumFractionDigits: decimals,
   })
-  // Number odometer: digits roll into place (and roll on value change)
-  return <span ref={ref}>{text.slice(0, match.index)}<Odometer value={formatted} />{text.slice((match.index ?? 0) + match[1].length)}</span>
+  return <span ref={ref}>{text.slice(0, match.index)}{formatted}{text.slice((match.index ?? 0) + match[1].length)}</span>
 }
 
 /** Small gradient icon chip used on stat cards (chart glyph, tinted per card). */
@@ -421,36 +419,21 @@ export function DashNav({ items, active, onSelect, label, extra, dark = false }:
   extra?: ReactNode
   dark?: boolean
 }) {
-  /* Tap pill glide: one gradient pill slides behind the active tab. */
-  const navRef = useRef<HTMLElement>(null)
-  const [pill, setPill] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
-  useEffect(() => {
-    const measure = () => {
-      const el = navRef.current?.querySelector<HTMLElement>('[data-active="true"]')
-      if (el) setPill({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight })
-    }
-    measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [active, items.length])
   return (
-    <nav ref={navRef} aria-label={label}
-      className={`relative flex flex-wrap gap-1 self-start rounded-3xl border p-2.5 lg:sticky lg:top-24 lg:flex-col lg:flex-nowrap ${
+    <nav aria-label={label}
+      className={`flex flex-wrap gap-1 self-start rounded-3xl border p-2.5 lg:sticky lg:top-24 lg:flex-col lg:flex-nowrap ${
         dark
           ? 'dash-rail border-transparent bg-gradient-to-b from-[#0b2a5b] to-[#103a7a] shadow-lift'
           : 'border-[#e3ecfa] bg-white shadow-card'}`}>
-      {pill && <span aria-hidden className="dash-glide-pill" style={{
-        transform: `translate(${pill.x}px, ${pill.y}px)`, width: pill.w, height: pill.h,
-      }} />}
       {items.map(it => (
-        <button key={it.key} type="button" data-active={active === it.key} onClick={() => onSelect(it.key)}
+        <button key={it.key} type="button" onClick={() => onSelect(it.key)}
           aria-current={active === it.key ? 'page' : undefined}
-          className={`relative z-10 flex min-h-[44px] items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-left text-sm transition-colors duration-300 lg:w-full ${
+          className={`flex min-h-[44px] items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-left text-sm transition-all duration-300 lg:w-full ${
             active === it.key
-              ? 'font-semibold text-white'
+              ? 'bg-gradient-to-r from-[#2563eb] to-[#06b6d4] font-semibold text-white shadow-glow'
               : dark
-                ? 'font-medium text-blue-100/75 hover:bg-white/10 hover:text-white'
-                : 'font-medium text-slate-600 hover:bg-[#eff6ff] hover:text-[#1d4ed8]'}`}>
+                ? 'font-medium text-blue-100/75 hover:translate-x-0.5 hover:bg-white/10 hover:text-white'
+                : 'font-medium text-slate-600 hover:translate-x-0.5 hover:bg-[#eff6ff] hover:text-[#1d4ed8]'}`}>
           <span>{it.label}</span>
           {!!it.badge && (
             <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
@@ -469,7 +452,7 @@ export function DashNav({ items, active, onSelect, label, extra, dark = false }:
  * Simple responsive table. `head` is the header labels; `rows` is an array of
  * cell arrays (ReactNodes). Scrolls horizontally on small screens.
  */
-export function Table({ head, rows, compact = false, rowClassName }: { head: ReactNode[]; rows: ReactNode[][]; compact?: boolean; rowClassName?: (index: number) => string }) {
+export function Table({ head, rows, compact = false }: { head: ReactNode[]; rows: ReactNode[][]; compact?: boolean }) {
   const CAP = 8
   const [expanded, setExpanded] = useState(false)
   const shown = expanded ? rows : rows.slice(0, CAP)
@@ -484,7 +467,7 @@ export function Table({ head, rows, compact = false, rowClassName }: { head: Rea
         </thead>
         <tbody className="divide-y divide-[#eef4ff] bg-white">
           {shown.map((cells, i) => (
-            <tr key={i} className={`transition-colors duration-150 hover:bg-[#eff6ff] ${rowClassName?.(i) ?? ''}`}>
+            <tr key={i} className="transition-colors duration-150 hover:bg-[#eff6ff]">
               {cells.map((c, j) => <td key={j} className={compact
                 ? 'min-w-0 break-words px-2.5 py-2.5 align-middle leading-snug text-slate-700 sm:px-3.5 [&>button]:max-w-full'
                 : 'px-3.5 py-3 align-middle leading-snug text-slate-700'}>{c}</td>)}

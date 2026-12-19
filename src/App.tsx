@@ -12,7 +12,6 @@ import { profileOf, type DB, type Row } from './lib/core'
 import { supabase, supabaseConfigured } from './lib/supabase'
 import { emptyDb, loadRemoteDb, syncDiff } from './lib/remote'
 import { Avatar, LogoMark, Wordmark, type Ctx } from './components/ui'
-import { SkeletonHandoff, CheckmarkDraw } from './components/micro'
 import { armNotificationSounds, playNotificationSound } from './lib/sound'
 // Route-level code splitting: each role dashboard (and the photo bundle)
 // loads only when its screen is opened.
@@ -69,39 +68,24 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [menuOpen, setMenuOpen] = useState(false)
-  const [toastsExpanded, setToastsExpanded] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   // Dark mode: index.html sets the class before first paint (saved choice,
   // else system preference); state here only mirrors it for the toggle icon.
   const [dark, setDark] = useState(() =>
     typeof document !== 'undefined' && document.documentElement.classList.contains('dark'))
-  const [squash, setSquash] = useState(0)
-  const toggleDark = (e?: React.MouseEvent) => {
-    setSquash((n) => n + 1)
+  const toggleDark = () => {
     const next = !dark
-    const apply = () => {
-      setDark(next)
-      document.documentElement.classList.toggle('dark', next)
-    }
-    // Dark-mode wipe: the new theme spreads from the toggle like ink
-    // (View Transitions clip-path circle; instant fallback elsewhere).
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    const startVT = (document as any).startViewTransition?.bind(document)
-    if (startVT && !reducedMotion) {
-      const r = (e?.currentTarget as HTMLElement | undefined)?.getBoundingClientRect()
-      document.documentElement.style.setProperty('--wipe-x', r ? `${r.left + r.width / 2}px` : '50%')
-      document.documentElement.style.setProperty('--wipe-y', r ? `${r.top + r.height / 2}px` : '50%')
-      startVT(apply)
-    } else apply()
+    setDark(next)
+    document.documentElement.classList.toggle('dark', next)
     try { localStorage.setItem('radflow-theme', next ? 'dark' : 'light') } catch { /* private mode */ }
     document.querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', next ? '#161a20' : '#eef4ff')
   }
   const themeToggle = (
-    <button key={squash} type="button" onClick={toggleDark}
+    <button type="button" onClick={toggleDark}
       aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       aria-pressed={dark} title={dark ? 'Light mode' : 'Dark mode'}
-      className={`btn-icon ${squash ? 'toggle-squash' : ''} flex h-11 w-11 shrink-0 items-center justify-center rounded-full`}>
+      className="btn-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-all duration-300 hover:-translate-y-px active:scale-[.96]">
       {dark ? (
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden>
           <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
@@ -331,7 +315,7 @@ export default function App() {
 
         {/* Mobile nav */}
         {menuOpen && (
-          <nav className="origin-menu grid gap-1 border-t border-white/60 bg-white/90 px-4 py-3 text-sm backdrop-blur-xl backdrop-saturate-150 lg:hidden" aria-label="Mobile">
+          <nav className="grid gap-1 border-t border-white/60 bg-white/90 px-4 py-3 text-sm backdrop-blur-xl backdrop-saturate-150 lg:hidden" aria-label="Mobile">
             {nav.map(([v, label]) => (
               <button key={v} onClick={() => go(v)} aria-current={view === v ? 'page' : undefined}
                 className={`min-h-[44px] rounded-2xl px-4 py-2.5 text-left transition-all duration-300 ${view === v ? 'bg-gradient-to-r from-[#2563eb] to-[#06b6d4] font-semibold text-white shadow-glow' : 'text-slate-600 hover:bg-[#eff6ff] hover:text-[#1d4ed8]'}`}>
@@ -349,30 +333,18 @@ export default function App() {
       </header>
 
       {/* ---------- Toasts ---------- */}
-      {/* Toast stack: notifications compress into a pile, expand on hover/focus */}
-      <div className="toast-stack fixed bottom-4 right-4 z-50 grid w-[min(92vw,384px)] print:hidden" aria-live="polite"
-        onMouseEnter={() => setToastsExpanded(true)} onMouseLeave={() => setToastsExpanded(false)}
-        onFocus={() => setToastsExpanded(true)}
-        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setToastsExpanded(false) }}>
-        {toasts.map((t, i) => {
-          const depth = toasts.length - 1 - i
-          const piled = !toastsExpanded && depth > 0
-          return (
+      <div className="fixed bottom-4 right-4 z-50 grid w-[min(92vw,384px)] gap-2 print:hidden" aria-live="polite">
+        {toasts.map(t => (
           <div key={t.id} role={t.kind === 'error' || t.kind === 'warning' ? 'alert' : 'status'}
-            style={piled ? {
-              transform: `translateY(${depth * 14}px) scale(${1 - depth * 0.045})`,
-              marginTop: depth === toasts.length - 1 && i === 0 ? 0 : -52,
-              opacity: Math.max(0.35, 1 - depth * 0.3), zIndex: i,
-            } : { marginTop: i === 0 ? 0 : 8, zIndex: i }}
-            className={`toast-item toast-fill toast-${t.kind} animate-toast-in relative flex items-start gap-3 rounded-3xl p-4 text-sm font-semibold`}>
+            className={`toast-fill toast-${t.kind} animate-toast-in flex items-start gap-3 rounded-3xl p-4 text-sm font-semibold`}>
             <span aria-hidden className="toast-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl">
-              {t.kind === 'success' ? <CheckmarkDraw /> : (
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                {t.kind === 'info'
+                {t.kind === 'success'
+                  ? <path d="m5 12.5 4.5 4.5L19 7.5" />
+                  : t.kind === 'info'
                     ? <><path d="M12 11v6" /><path d="M12 7.5h.01" /></>
                     : <><path d="M12 7v6" /><path d="M12 16.5h.01" /></>}
               </svg>
-              )}
             </span>
             <span className="min-w-0 flex-1 leading-snug">{t.msg}</span>
             <button type="button" aria-label="Dismiss notification"
@@ -383,8 +355,7 @@ export default function App() {
               </svg>
             </button>
           </div>
-          )
-        })}
+        ))}
       </div>
 
       {/* ---------- Routed screens ---------- */}
@@ -394,9 +365,13 @@ export default function App() {
             {loadError}
           </div>
         )}
-        {loading && <p className="sr-only" role="status">Loading department data…</p>}
-        <SkeletonHandoff ready={!loading}>
-        <Suspense fallback={<div className="py-20" role="status" aria-label="Loading" />}>
+        {loading && <p className="py-10 text-center text-sm font-semibold text-slate-500" role="status">Loading department data…</p>}
+        <Suspense fallback={(
+          <div className="flex flex-col items-center gap-3 py-20 text-slate-500" role="status">
+            <span aria-hidden className="h-10 w-10 animate-spin rounded-full border-4 border-[#bfdbfe] border-t-[#2563eb]" />
+            <p className="text-sm font-semibold">Loading…</p>
+          </div>
+        )}>
         {view === 'home' && !user && <Home ctx={ctx} />}
         {view === 'home' && user && (
           user.role === 'patient' ? <PatientDash ctx={ctx} home />
@@ -422,7 +397,6 @@ export default function App() {
         )}
         {!PUBLIC_VIEWS.includes(view) && !user && <LoginPage ctx={ctx} onLogin={onLogin} />}
         </Suspense>
-        </SkeletonHandoff>
       </main>
 
       {/* ---------- Footer ---------- */}

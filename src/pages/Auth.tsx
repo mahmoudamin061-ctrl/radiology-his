@@ -11,7 +11,6 @@ import { supabase } from '../lib/supabase'
 import {
   type Ctx, Card, Field, inputCls, btnCls, btnGhost, Err, Badge, StatCard, SectionTitle,
 } from '../components/ui'
-import { ProgressButton } from '../components/micro'
 
 const BLOOD_TYPES = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-']
 
@@ -35,7 +34,6 @@ function AuthShell({ title, text, children }: { title: string; text: string; chi
 // ===========================================================================
 
 export function LoginPage({ ctx, onLogin }: { ctx: Ctx; onLogin: (user: any) => void }) {
-  const [busy, setBusy] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -43,11 +41,6 @@ export function LoginPage({ ctx, onLogin }: { ctx: Ctx; onLogin: (user: any) => 
   /** Supabase Auth verifies credentials; App reloads RLS-visible data. */
   const attempt = async (u: string, p: string) => {
     if (!supabase) { setError('Supabase is not configured.'); return }
-    setBusy(true)
-    try { await attemptInner(u, p) } finally { setBusy(false) }
-  }
-  const attemptInner = async (u: string, p: string) => {
-    if (!supabase) return
     const { data, error } = await supabase.auth.signInWithPassword({ email: u.trim(), password: p })
     if (error || !data.user) { setError(error?.message || 'Sign-in failed.'); return }
     const { data: row } = await supabase.from('users').select('*').eq('auth_id', data.user.id).single()
@@ -75,7 +68,7 @@ export function LoginPage({ ctx, onLogin }: { ctx: Ctx; onLogin: (user: any) => 
           <input className={inputCls} type="password" value={password} autoComplete="current-password"
             onChange={(e) => setPassword(e.target.value)} placeholder="Your password" />
         </Field>
-        <ProgressButton type="submit" pending={busy} pendingLabel="Signing in…" className={`${btnCls} w-full`}>Sign in</ProgressButton>
+        <button type="submit" className={`${btnCls} w-full`}>Sign in</button>
       </form>
 
 
@@ -99,14 +92,9 @@ export function RegisterPage({ ctx, onLogin }: { ctx: Ctx; onLogin: (user: any) 
     address: '', allergies: '', emergency_contact: '',
   })
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value })
 
   const submit = async () => {
-    setBusy(true)
-    try { await submitInner() } finally { setBusy(false) }
-  }
-  const submitInner = async () => {
     // Validate everything required BEFORE creating the Auth account, so a
     // missing field can never leave a half-registered login behind.
     if (!f.full_name.trim()) { setError('Full name is required.'); return }
@@ -218,7 +206,7 @@ export function RegisterPage({ ctx, onLogin }: { ctx: Ctx; onLogin: (user: any) 
           <Field label="Allergies" hint="Important for contrast exams — tell us about contrast dye or drug allergies.">
             <input className={inputCls} value={f.allergies} onChange={set('allergies')} placeholder="e.g. Penicillin — or leave empty for none known" />
           </Field>
-          <ProgressButton type="submit" pending={busy} pendingLabel="Creating account…" className={`${btnCls} w-full`}>Register &amp; sign in</ProgressButton>
+          <button type="submit" className={`${btnCls} w-full`}>Register &amp; sign in</button>
           <p className="text-center text-sm text-slate-500">
             Already registered?{' '}
             <button type="button" className="font-bold text-teal-700 hover:underline" onClick={() => ctx.go('login')}>

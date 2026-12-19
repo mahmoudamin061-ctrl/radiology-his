@@ -26,7 +26,6 @@ import {
   NotificationBell, ViewShell, ShortcutTile, CirclesViz, HealthCard, smoothPath,
   ActivityRail, UpcomingList, QuickAction, Capped, type NotifItem,
 } from '../components/dashboard'
-import { HoldToConfirm, SearchExpand } from '../components/micro'
 
 type Ctx = {
   db: any
@@ -421,21 +420,6 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
     () => TABS.find(t => tabSlug(t) === ctx.dashTab) ?? 'Overview')
   /* Tab clicks push #/dashboard/<slug>; Back/Forward restore via ctx.dashTab. */
   const setTab = (t: (typeof TABS)[number]) => { setTabState(t); ctx.setDashTab?.(tabSlug(t)) }
-  /* Delete collapse: row folds away, then the delete actually runs;
-     if the DB rejects it the row reappears with the error toast. */
-  const [collapsing, setCollapsing] = useState<Set<string>>(new Set())
-  const collapseThen = (key: string, fn: () => void) => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { fn(); return }
-    setCollapsing(prev => new Set(prev).add(key))
-    setTimeout(() => {
-      fn()
-      setCollapsing(prev => { const n = new Set(prev); n.delete(key); return n })
-    }, 390)
-  }
-  const collapseCls = (key: string) => collapsing.has(key) ? 'delete-collapse' : ''
-  /* Drag lift: inbox cards reorder locally (visual triage order only) */
-  const [inboxOrder, setInboxOrder] = useState<number[]>([])
-  const [draggingId, setDraggingId] = useState<number | null>(null)
   useEffect(() => {
     setTabState(TABS.find(t => tabSlug(t) === ctx.dashTab) ?? 'Overview')
   }, [ctx.dashTab])
@@ -589,7 +573,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       : `Exam "${res.exam.exam_name}" added to the catalog.`)
   }
   const removeExam = (exam: any) => {
-    // Hold-to-confirm button is the confirmation.
+    if (!window.confirm(`Delete "${exam.exam_name}" from the exam catalog?`)) return
     const res = ctx.update((draft: any) => deleteExam(draft, exam.exam_id))
     if (!res?.ok) ctx.flash(res?.error ?? 'Could not delete the exam.', 'error')
     else ctx.flash(`Exam "${exam.exam_name}" deleted.`)
@@ -618,7 +602,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       : `${res.equipment.name} added to the fleet.`)
   }
   const removeEquipment = (eq: any) => {
-    // Hold-to-confirm button is the confirmation.
+    if (!window.confirm(`Delete ${eq.name} from the equipment list?`)) return
     const res = ctx.update((draft: any) => deleteEquipment(draft, eq.equipment_id))
     if (!res?.ok) ctx.flash(res?.error ?? 'Could not delete the equipment.', 'error')
     else ctx.flash(`${eq.name} deleted.`)
@@ -642,7 +626,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       : `Account ${u.username} deactivated — sign-in is now blocked.`)
   }
   const removeUser = async (u: any) => {
-    // Hold-to-confirm button is the confirmation.
+    if (!window.confirm(`Delete account ${u.username} (${u.role})? This cannot be undone.`)) return
     try { await adminApi({ action: 'delete_user', user_id: u.user_id }) }
     catch (e: any) { ctx.flash(e?.message ?? 'Could not delete the account.', 'error'); return }
     ctx.flash(`Account ${u.username} deleted.`)
@@ -651,12 +635,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
   // ---- Contact inbox ------------------------------------------------------
   const shownMessages = [...db.contact_messages]
     .filter((m: any) => inboxFilter === 'all' || m.status === inboxFilter)
-    .sort((a: any, b: any) => {
-      const ia = inboxOrder.indexOf(a.message_id)
-      const ib = inboxOrder.indexOf(b.message_id)
-      if (ia !== -1 || ib !== -1) return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib)
-      return b.sent_at.localeCompare(a.sent_at)
-    })
+    .sort((a: any, b: any) => b.sent_at.localeCompare(a.sent_at))
   const setMessage = (m: any, status: string, label: string) => {
     const res = ctx.update((draft: any) => setContactStatus(draft, m.message_id, status))
     if (!res?.ok) ctx.flash(res?.error ?? 'Could not update the message.', 'error')
@@ -931,8 +910,9 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
       {tab === 'Appointments' && (
         <Card title="All appointments" subtitle="Search patient, doctor or exam; cancel frees the slot">
           <div className="mb-4 flex flex-wrap gap-3">
-            <SearchExpand value={apptSearch} onChange={setApptSearch}
-              placeholder="Search patient, doctor or exam…" ariaLabel="Search appointments" />
+            <input className={`${inputCls} max-w-xs`} value={apptSearch}
+              onChange={e => setApptSearch(e.target.value)}
+              placeholder="Search patient, doctor or exam…" aria-label="Search appointments" />
             <select className={`${inputCls} max-w-[180px]`} value={apptStatus}
               onChange={e => setApptStatus(e.target.value)} aria-label="Filter by status">
               <option value="all">All statuses</option>
@@ -1141,7 +1121,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
             {shownExams.length === 0 ? (
               <Empty title="No exams match" text="Try another search, or add a new exam above." />
             ) : (
-              <Table rowClassName={(i) => collapseCls(`exam-${shownExams[i]?.exam_id}`)}
+              <Table
                 head={['Exam', 'Modality', 'Body part', 'Price', 'Duration', 'Preparation', '']}
                 rows={shownExams.map((x: any) => [
                   <span key="n" className="font-medium text-slate-800">{x.exam_name}</span>, x.modality_type, x.body_part, <span key="pr" className="whitespace-nowrap">{money(x.price)}</span>,
@@ -1156,7 +1136,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                       })
                       setExamError('')
                     }}>Edit</button>
-                    <HoldToConfirm label="Hold to delete" holdLabel="Deleting…" className={btnRowDanger} onConfirm={() => collapseThen(`exam-${x.exam_id}`, () => removeExam(x))} title={`Press and hold to delete "${x.exam_name}" from the exam catalog`} />
+                    <button className={btnRowDanger} onClick={() => removeExam(x)}>Delete</button>
                   </span>,
                 ])}
               />
@@ -1226,7 +1206,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
 
           <Card title="Equipment fleet"
             subtitle="Usage is the derived count of studies; machines in use cannot be deleted">
-            <Table rowClassName={(i) => collapseCls(`eq-${db.equipment[i]?.equipment_id}`)}
+            <Table
               head={['Machine', 'Modality', 'Manufacturer / model', 'Room', 'Installed', 'Status', 'Studies (usage)', '']}
               rows={db.equipment.map((e: any) => [
                 <span key="n" className="whitespace-nowrap font-medium text-slate-800">{e.name}</span>, e.modality_type, `${e.manufacturer} ${e.model}`.trim(), e.room_no,
@@ -1243,7 +1223,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                     })
                     setEqError('')
                   }}>Edit</button>
-                  <HoldToConfirm label="Hold to delete" holdLabel="Deleting…" className={btnRowDanger} onConfirm={() => collapseThen(`eq-${e.equipment_id}`, () => removeEquipment(e))} title={`Press and hold to delete ${e.name} from the equipment list`} />
+                  <button className={btnRowDanger} onClick={() => removeEquipment(e)}>Delete</button>
                 </span>,
               ])}
             />
@@ -1326,7 +1306,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
           {shownUsers.length === 0 ? (
             <Empty title="No users match" text="Try another search or role filter." />
           ) : (
-            <Table rowClassName={(i) => collapseCls(`user-${shownUsers[i]?.user_id}`)}
+            <Table
               head={['Username', 'Email', 'Role', 'Profile name', 'Created', 'State', '']}
               rows={shownUsers.map((u: any) => [
                 <span key="u" className="font-medium text-[#0f2a5c]">
@@ -1346,7 +1326,7 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   <button className={btnRowGhost} onClick={() => toggleUser(u)}>
                     {u.is_active === false ? 'Activate' : 'Deactivate'}
                   </button>
-                  <HoldToConfirm label="Hold to delete" holdLabel="Deleting…" className={btnRowDanger} onConfirm={() => collapseThen(`user-${u.user_id}`, () => removeUser(u))} title={`Press and hold to delete account ${u.username} (${u.role}) — this cannot be undone`} />
+                  <button className={btnRowDanger} onClick={() => removeUser(u)}>Delete</button>
                 </span>,
               ])}
             />
@@ -1374,23 +1354,8 @@ export function AdminDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                 : `No ${inboxFilter} messages right now.`} />
           ) : (
             <div className="space-y-3">
-              <p className="mb-1 text-xs text-slate-400">Drag a message card to reorder your triage list (this device only).</p>
               <Capped>{shownMessages.map((m: any) => (
-                <div key={m.message_id} draggable
-                  title="Drag to reorder"
-                  onDragStart={(e) => { setDraggingId(m.message_id); e.dataTransfer.effectAllowed = 'move' }}
-                  onDragEnd={() => setDraggingId(null)}
-                  onDragOver={(e) => {
-                    e.preventDefault()
-                    if (draggingId == null || draggingId === m.message_id) return
-                    const ids = shownMessages.map((x: any) => x.message_id)
-                    const from = ids.indexOf(draggingId)
-                    const to = ids.indexOf(m.message_id)
-                    ids.splice(to, 0, ids.splice(from, 1)[0])
-                    setInboxOrder(ids)
-                  }}
-                  className={`drag-lift drag-part rounded-2xl border border-slate-200 bg-white p-4 text-sm ${draggingId === m.message_id ? 'is-dragging' : ''}`}>
-                  <span aria-hidden className="float-right select-none text-slate-300" title="Drag to reorder">⠿</span>
+                <div key={m.message_id} className="rounded-2xl border border-slate-200 p-4 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-[#0f2a5c]">{m.subject}</span>
                     <StatusBadge status={m.status} />

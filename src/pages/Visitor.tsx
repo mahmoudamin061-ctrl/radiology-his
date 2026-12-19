@@ -13,7 +13,6 @@ import {
   type Ctx, Card, Field, inputCls, btnCls, btnGhost, Err, Empty, Badge,
   Table, money, fmtDate, StatusBadge, SectionTitle, Avatar, AnimatedNumber,
 } from '../components/ui'
-import { MagneticButton, TapPillGlide, SearchExpand, VelocityTilt, LiquidHeart, ProgressButton, TextDecode, AvatarFanout } from '../components/micro'
 import { GlassTeam } from '../components/GlassTeam'
 
 /** Book click: patients go to booking (intent preselected), visitors
@@ -75,20 +74,14 @@ export function Faq() {
 export function ContactForm({ ctx }: { ctx: Ctx }) {
   const [f, setF] = useState({ sender_name: '', sender_email: '', subject: '', message: '' })
   const [error, setError] = useState('')
-  const [sending, setSending] = useState(false)
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value })
   const submit = () => {
-    if (sending) return
-    setSending(true)
-    // Button-to-progress while the message is written; core validates.
-    setTimeout(() => {
-      const r = ctx.update((d: any) => addContactMessage(d, f))
-      setSending(false)
-      if (!r?.ok) { setError(r?.error || 'Could not send your message.'); return }
-      setError('')
-      setF({ sender_name: '', sender_email: '', subject: '', message: '' })
-      ctx.flash('Message sent — the department will reply by email.')
-    }, 650)
+    // addContactMessage enforces name/email/message; surface its error.
+    const r = ctx.update((d: any) => addContactMessage(d, f))
+    if (!r?.ok) { setError(r?.error || 'Could not send your message.'); return }
+    setError('')
+    setF({ sender_name: '', sender_email: '', subject: '', message: '' })
+    ctx.flash('Message sent — the department will reply by email.')
   }
   return (
     <div className="space-y-4">
@@ -102,7 +95,7 @@ export function ContactForm({ ctx }: { ctx: Ctx }) {
         <textarea className={inputCls} rows={4} value={f.message} onChange={set('message')}
           placeholder="Ask about booking, preparation, prices or your report…" />
       </Field>
-      <ProgressButton pending={sending} pendingLabel="Sending…" className={btnCls} onClick={submit}>Send message</ProgressButton>
+      <button type="button" className={btnCls} onClick={submit}>Send message</button>
     </div>
   )
 }
@@ -110,7 +103,7 @@ export function ContactForm({ ctx }: { ctx: Ctx }) {
 // ---------------------------------------------------------------------------
 // Exam card — used on Home (featured) and the catalog page (visitor only;
 // booking/dashboard/admin always show the price plainly). The price is a
-// scan-reveal: blurred under a scan line, revealed on hover (desktop) or by
+// little gift: blurred under a bow, revealed on hover (desktop) or by
 // click/tap/Enter (touch + keyboard). Card accent follows the modality.
 // ---------------------------------------------------------------------------
 const MODALITY_STYLE: Record<string, { accent: string; bright: string; tone: 'navy' | 'violet' | 'sky' | 'teal' | 'rose' }> = {
@@ -145,8 +138,34 @@ function ModalityIcon({ modality }: { modality: string }) {
   )
 }
 
-/** Scan-reveal price: blurred under a moving scan line + eye chip;
- *  hover unblurs on desktop, click/tap/Enter pins it open. */
+/** Cute gift bow sitting on the blurred price; lifts away on reveal. */
+function GiftBow() {
+  const gid = useId().replace(/[^a-zA-Z0-9]/g, '')
+  return (
+    <svg viewBox="0 0 44 30" aria-hidden className="price-gift-bow">
+      <defs>
+        <linearGradient id={`bow-${gid}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fb7185" />
+          <stop offset="55%" stopColor="#f43f5e" />
+          <stop offset="100%" stopColor="#db2777" />
+        </linearGradient>
+      </defs>
+      {/* ribbon tails */}
+      <path d="M19 16 13 27l4.5-2.2L21 28l-1-11Z" fill={`url(#bow-${gid})`} opacity=".85" />
+      <path d="M25 16l6 11-4.5-2.2L23 28l1-11Z" fill={`url(#bow-${gid})`} opacity=".85" />
+      {/* loops */}
+      <path d="M21 13C14 4 4 3.5 3.5 9.5 3 15.5 13 17 21 14Z" fill={`url(#bow-${gid})`} />
+      <path d="M23 13c7-9 17-9.5 17.5-3.5C41 15.5 31 17 23 14Z" fill={`url(#bow-${gid})`} />
+      <path d="M20.5 12.5C15.5 7 9 6.5 8.6 9.6c-.4 3.2 6.4 4 11.9 3.4Z" fill="#fff" opacity=".28" />
+      <path d="M23.5 12.5c5-5.5 11.5-6 11.9-2.9.4 3.2-6.4 4-11.9 3.4Z" fill="#fff" opacity=".28" />
+      {/* knot */}
+      <rect x="19.2" y="10.6" width="5.6" height="6" rx="2.4" fill="#e11d48" />
+      <rect x="20.4" y="11.4" width="1.6" height="4.4" rx=".8" fill="#fff" opacity=".35" />
+    </svg>
+  )
+}
+
+/** Blurred gift price: hover unblurs on desktop, click/tap pins it open. */
 function GiftPrice({ price }: { price: any }) {
   const [revealed, setRevealed] = useState(false)
   return (
@@ -154,15 +173,11 @@ function GiftPrice({ price }: { price: any }) {
       aria-expanded={revealed}
       aria-label={revealed ? 'Hide price' : 'Reveal price'}
       title={revealed ? 'Hide price' : 'Reveal price'}
-      className={`price-scan ${revealed ? 'is-revealed' : ''}`}>
-      <span aria-hidden={!revealed} className="price-scan-value">{money(price)}</span>
-      <span aria-hidden className="price-scan-line" />
-      <span aria-hidden className="price-scan-eye">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
-          <circle cx="12" cy="12" r="3" />
-        </svg>
-      </span>
+      className={`price-gift ${revealed ? 'is-revealed' : ''}`}>
+      <span aria-hidden={!revealed} className="price-gift-value">{money(price)}</span>
+      <GiftBow />
+      <span aria-hidden className="price-gift-spark price-gift-spark-a" />
+      <span aria-hidden className="price-gift-spark price-gift-spark-b" />
     </button>
   )
 }
@@ -170,7 +185,6 @@ function GiftPrice({ price }: { price: any }) {
 function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
   const style = MODALITY_STYLE[exam.modality_type] || MODALITY_STYLE.CT
   return (
-    <VelocityTilt>
     <Card className="exam-card group relative flex h-full flex-col overflow-hidden"
       // modality accent drives the top edge, icon chip and hover tint
       style={{ '--accent': style.accent, '--accent-bright': style.bright } as React.CSSProperties}>
@@ -181,10 +195,7 @@ function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
             <h3 className="exam-title min-w-0 break-words font-bold text-[#0f2a5c]">{exam.exam_name}</h3>
-            <span className="flex shrink-0 items-center gap-1">
-              <LiquidHeart id={exam.exam_id} name={exam.exam_name} />
-              <Badge tone={style.tone}>{exam.modality_type}</Badge>
-            </span>
+            <Badge tone={style.tone}>{exam.modality_type}</Badge>
           </div>
           <p className="mt-1 text-sm text-slate-500">{exam.description}</p>
         </div>
@@ -210,54 +221,10 @@ function ExamCard({ ctx, exam }: { ctx: Ctx; exam: any }) {
         </button>
       </div>
     </Card>
-    </VelocityTilt>
   )
 }
 
 // ===========================================================================
-/** Carousel depth: horizontal snap carousel; the centred card stays
- *  sharp/full-size, side cards shrink, blur and fade by distance. */
-function DepthCarousel({ children }: { children: ReactNode[] }) {
-  const track = useRef<HTMLDivElement>(null)
-  const paint = () => {
-    const el = track.current
-    if (!el) return
-    const mid = el.scrollLeft + el.clientWidth / 2
-    ;[...el.children].forEach((child) => {
-      const c = child as HTMLElement
-      const dist = Math.min(1, Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid) / (el.clientWidth / 2))
-      c.style.transform = `scale(${1 - dist * 0.09})`
-      c.style.filter = dist > 0.12 ? `blur(${(dist * 2.2).toFixed(1)}px)` : ''
-      c.style.opacity = String(1 - dist * 0.35)
-    })
-  }
-  useEffect(() => {
-    paint()
-    window.addEventListener('resize', paint)
-    return () => window.removeEventListener('resize', paint)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [children.length])
-  const nudge = (dir: number) => track.current?.scrollBy({ left: dir * 360, behavior: 'smooth' })
-  return (
-    <div className="relative">
-      <div ref={track} onScroll={paint} tabIndex={0} role="region" aria-label="Featured exams carousel"
-        className="depth-carousel flex snap-x snap-mandatory gap-5 overflow-x-auto px-1 py-3">
-        {children.map((child, i) => (
-          <div key={i} className="depth-carousel-item w-[min(84vw,360px)] shrink-0 snap-center [&>section]:h-full">
-            {child}
-          </div>
-        ))}
-      </div>
-      <div className="mt-2 flex justify-center gap-2">
-        <button type="button" aria-label="Previous featured exams" onClick={() => nudge(-1)}
-          className="btn-ghost flex h-11 w-11 items-center justify-center rounded-full text-lg font-bold">‹</button>
-        <button type="button" aria-label="Next featured exams" onClick={() => nudge(1)}
-          className="btn-ghost flex h-11 w-11 items-center justify-center rounded-full text-lg font-bold">›</button>
-      </div>
-    </div>
-  )
-}
-
 // HOME — split 3D-ring hero, overlapping interface card, blue stats band,
 // bento modalities, dotted-path steps, doctor bubbles, scroll reveals.
 // ===========================================================================
@@ -301,10 +268,8 @@ function RingVisual({ stats }: { stats: [string, number][] }) {
     const y = (e.clientY - r.top) / r.height - 0.5
     cancelAnimationFrame(raf.current)
     raf.current = requestAnimationFrame(() => {
-      el.style.setProperty('--ry', `${(x * 6).toFixed(2)}deg`)
-      el.style.setProperty('--rx', `${(-y * 5).toFixed(2)}deg`)
-      el.style.setProperty('--spot-x', `${((x + 0.5) * 100).toFixed(1)}%`)
-      el.style.setProperty('--spot-y', `${((y + 0.5) * 100).toFixed(1)}%`)
+      el.style.setProperty('--ry', `${(x * 10).toFixed(2)}deg`)
+      el.style.setProperty('--rx', `${(-y * 8).toFixed(2)}deg`)
     })
   }
   const onLeave = () => {
@@ -659,10 +624,9 @@ function ModalityPanels({ panels, onSeeExams }: {
   )
 }
 
-
 export function Home({ ctx }: { ctx: Ctx }) {
   const { db } = ctx
-  const featured = db.exam_catalog.slice(0, 6)
+  const featured = db.exam_catalog.slice(0, 3)
   const modalities = [
     { name: 'CT', img: ctRoom, pos: '60% 50%', icon: 'ct', text: 'Fast cross-section imaging for head, chest and abdomen.' },
     { name: 'MRI', img: mriSuite, pos: '42% 50%', icon: 'mri', text: 'Detailed soft-tissue imaging without ionising radiation.' },
@@ -717,7 +681,7 @@ export function Home({ ctx }: { ctx: Ctx }) {
           <div className="relative grid items-center gap-12 lg:grid-cols-[45fr_55fr] lg:gap-8">
             <div className="min-w-0">
               <h1 className="text-[clamp(2.5rem,4.6vw,4.1rem)] font-extrabold leading-[1.06] tracking-tight text-[#0f2a5c]">
-                <span className="hero-line"><span style={{ animationDelay: '60ms' }}><TextDecode text="Book your scan," delay={150} /></span></span>
+                <span className="hero-line"><span style={{ animationDelay: '60ms' }}>Book your scan,</span></span>
                 <span className="hero-line"><span style={{ animationDelay: '200ms' }}>follow your study,</span></span>
                 <span className="hero-line"><span style={{ animationDelay: '340ms' }}>
                   read your doctor’s{' '}
@@ -738,10 +702,10 @@ export function Home({ ctx }: { ctx: Ctx }) {
               </p>
               <div className="hero-fade mt-9 flex flex-wrap items-center gap-3.5"
                 style={{ animationDelay: '660ms' }}>
-                <MagneticButton className={`${btnCls} group !px-7 !py-3.5 text-[15px]`} onClick={() => ctx.go(bookTarget(ctx))}>
+                <button type="button" className={`${btnCls} group !px-7 !py-3.5 text-[15px]`} onClick={() => ctx.go(bookTarget(ctx))}>
                   {ctx.user?.role === 'patient' ? 'Book an appointment' : 'Create a patient account'}
                   <span aria-hidden className="transition-transform duration-300 group-hover:translate-x-1">→</span>
-                </MagneticButton>
+                </button>
                 <button type="button" onClick={() => ctx.go('exams')} className={`${btnGhost} !px-7 !py-3.5 text-[15px]`}>
                   Browse exams &amp; prices
                 </button>
@@ -755,21 +719,6 @@ export function Home({ ctx }: { ctx: Ctx }) {
                   </li>
                 ))}
               </ul>
-              {/* Avatar fan-out: stacked radiologists spread on hover */}
-              <div className="hero-fade mt-7 flex items-center gap-4" style={{ animationDelay: '920ms' }}>
-                <AvatarFanout label={`Our radiologists: ${db.doctors.map((d: any) => d.full_name).join(', ')}`}>
-                  {db.doctors.slice(0, 5).map((d: any) => (
-                    <span key={d.doctor_id} title={d.full_name} className="rounded-full ring-[3px] ring-white">
-                      <Avatar name={d.full_name} className="h-11 w-11 text-xs" />
-                    </span>
-                  ))}
-                </AvatarFanout>
-                <button type="button" onClick={() => ctx.go('doctors')}
-                  className="text-left text-[13px] font-bold leading-snug text-[#0f2a5c] underline-offset-4 transition hover:text-[#2563eb] hover:underline">
-                  Meet our radiologists
-                  <span className="block text-xs font-medium text-slate-500">Hover the faces — tap for schedules</span>
-                </button>
-              </div>
             </div>
             <RingVisual stats={heroStats} />
           </div>
@@ -908,24 +857,35 @@ export function Home({ ctx }: { ctx: Ctx }) {
           ctx.go('exams')
         }} />
       </section>
-      {/* ---- How it works ---- */}
-      <section>
-        <Reveal variant="left">
-          <SectionTitle title="How it works" text="From booking to a signed report, in four steps." />
-        </Reveal>
-        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {steps.map(([t, text], i) => (
-            <Reveal key={t} variant="zoom" delay={i * 110} className="h-full">
-              <Card className="h-full !rounded-[28px]">
-                <p className="text-[11px] font-bold uppercase tracking-[.16em] text-teal-700">Step {i + 1}</p>
-                <h3 className="mt-2 text-lg font-extrabold text-[#0f2a5c]">{t.slice(4)}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-500">{text}</p>
-              </Card>
-            </Reveal>
-          ))}
-        </ol>
-      </section>
 
+      {/* ---- Care pathway: circular bubbles on a dotted path (pin 3) ---- */}
+      <section>
+        <Reveal variant="right">
+          <SectionTitle title="From booking to report in four steps" />
+        </Reveal>
+        <div className="relative">
+          <svg aria-hidden viewBox="0 0 1200 60" preserveAspectRatio="none"
+            className="absolute left-0 right-0 top-9 hidden h-14 w-full lg:block">
+            <path className="dotted-path" d="M40 30 C 260 -6, 420 66, 600 30 S 940 -6, 1160 30"
+              fill="none" stroke="#93c5fd" strokeWidth="3" strokeLinecap="round" strokeDasharray="1 14" />
+          </svg>
+          <ol className="relative grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+            {steps.map(([t, text], i) => (
+              <Reveal key={t} variant="zoom" delay={i * 150}>
+                <li className="group flex h-full flex-col items-center px-2 text-center">
+                  <span aria-hidden
+                    className="animate-float glow-c glow-blue flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-full border-[5px] border-white bg-gradient-to-br from-[#2563eb] to-[#06b6d4] text-[26px] font-extrabold text-white transition-transform duration-300 group-hover:scale-110"
+                    style={{ animationDelay: `${i * 700}ms` }}>
+                    {t.charAt(0)}
+                  </span>
+                  <h3 className="mt-5 font-bold text-[#0f2a5c]">{t.slice(4)}</h3>
+                  <p className="mt-1.5 max-w-[280px] text-sm leading-relaxed text-slate-500">{text}</p>
+                </li>
+              </Reveal>
+            ))}
+          </ol>
+        </div>
+      </section>
 
       {/* ---- Featured exams ---- */}
       <section>
@@ -933,12 +893,13 @@ export function Home({ ctx }: { ctx: Ctx }) {
           <SectionTitle title="Featured exams"
             text="Prices, durations and preparation for each exam." />
         </Reveal>
-        {/* Carousel depth: centre card sharp, side cards shrink + blur */}
-        <DepthCarousel>
-          {featured.map((x: any) => (
-            <ExamCard key={x.exam_id} ctx={ctx} exam={x} />
+        <div className="card-grid-hover grid gap-5 md:grid-cols-3 [&>div>section]:h-full">
+          {featured.map((x: any, i: number) => (
+            <Reveal key={x.exam_id} delay={i * 110} className="h-full">
+              <ExamCard ctx={ctx} exam={x} />
+            </Reveal>
           ))}
-        </DepthCarousel>
+        </div>
         <Reveal className="mt-6 text-center">
           <button type="button" className={btnGhost} onClick={() => ctx.go('exams')}>View all {db.exam_catalog.length} exams</button>
         </Reveal>
@@ -980,22 +941,6 @@ export function Home({ ctx }: { ctx: Ctx }) {
         <Reveal className="mt-6 text-center">
           <button type="button" className={btnGhost} onClick={() => ctx.go('doctors')}>Doctor schedules &amp; details</button>
         </Reveal>
-      </section>
-
-      <section className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-[#1e40af] via-[#1d4ed8] to-[#0369a1] px-6 py-12 text-center shadow-glow sm:px-10">
-        <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Book your scan, read your report.</h2>
-        <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-blue-100">
-          One connected radiology department: booking, studies, images and the doctor-signed report in your account.
-        </p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3.5">
-          <MagneticButton className={`${btnCls} !bg-white !px-7 !py-3.5 text-[15px] !text-[#1d4ed8]`} onClick={() => ctx.go(bookTarget(ctx))}>
-            {ctx.user?.role === 'patient' ? 'Book an appointment' : 'Create a patient account'} →
-          </MagneticButton>
-          <button type="button" onClick={() => ctx.go('exams')}
-            className="rounded-full border border-white/40 px-7 py-3.5 text-[15px] font-bold text-white transition hover:bg-white/10">
-            Browse exams &amp; prices
-          </button>
-        </div>
       </section>
 
       {/* ---- FAQ + contact ---- */}
@@ -1043,9 +988,17 @@ export function ExamsPage({ ctx }: { ctx: Ctx }) {
       <SectionTitle title="Exams, prices & preparation"
         text="Check the price and preparation for your exam before you book." />
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <SearchExpand value={q} onChange={setQ} placeholder="Search exam, body part…" ariaLabel="Search exams" />
-        <TapPillGlide label="Filter by modality" items={['All', ...MODALITIES]}
-          value={modality.length === 1 ? modality[0] : ''} onChange={(m) => setModality([m])} />
+        <input className={`${inputCls} w-full sm:max-w-xs`} value={q} onChange={(e) => setQ(e.target.value)}
+          placeholder="Search exam, body part…" aria-label="Search exams" />
+        <div className="flex flex-wrap gap-2">
+          {['All', ...MODALITIES].map((m) => (
+            <button key={m} type="button" onClick={() => setModality([m])}
+              aria-pressed={modality.includes(m)}
+              className={`chip-btn min-h-[40px] rounded-full px-4 py-1.5 text-[13px] ${modality.includes(m) ? 'chip-btn-active' : ''}`}>
+              {m}
+            </button>
+          ))}
+        </div>
         <label className="flex flex-wrap items-center gap-2 text-sm text-slate-600 sm:ml-auto">
           Sort
           <select className={`${inputCls} w-auto max-w-full`} value={sort} onChange={(e) => setSort(e.target.value)}>
@@ -1080,8 +1033,8 @@ export function DoctorsPage({ ctx }: { ctx: Ctx }) {
     <div>
       <SectionTitle title="Our doctors & their working hours"
         text="Appointments are booked within these working hours." />
-      <div className="mb-5"><SearchExpand value={q} onChange={setQ}
-        placeholder="Search by name or specialization…" ariaLabel="Search doctors" /></div>
+      <input className={`${inputCls} mb-5 w-full sm:max-w-sm`} value={q} onChange={(e) => setQ(e.target.value)}
+        placeholder="Search by name or specialization…" aria-label="Search doctors" />
       {doctors.length === 0 ? (
         <Empty title="No doctor matches your search"
           action={<button type="button" className={btnCls} onClick={() => setQ('')}>Clear search</button>} />
