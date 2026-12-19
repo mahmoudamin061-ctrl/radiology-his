@@ -1193,14 +1193,50 @@ const LinkedInIcon = () => (
 )
 
 export function TeamPage({ ctx: _ctx }: { ctx: Ctx }) {
+  const [pickedId, setPickedId] = useState<string>(TEAM[0].id)
   return (
     <div className="mx-auto max-w-6xl">
       <SectionTitle title="Project team"
-        text="SBES150 Database Systems for Medical Data — Final Project, Phase 2. Biomedical & Healthcare Data Engineering, Faculty of Engineering, Cairo University. Scroll inside the cards, then pick one of us." />
-      <GlassTeam team={TEAM} />
+        text="SBES150 Database Systems for Medical Data — Final Project, Phase 2. Biomedical & Healthcare Data Engineering, Faculty of Engineering, Cairo University. We are the cards: scroll inside the scene, shuffle, then pick a member." />
+      <GlassTeam team={TEAM} onPick={setPickedId} />
+
+      <div className="mt-8 overflow-hidden rounded-[28px] border border-[#dbeafe] bg-white shadow-card dark:border-white/10 dark:bg-white/5">
+        <div className="flex flex-wrap items-end justify-between gap-2 bg-gradient-to-r from-[#0b2a5b] to-[#0e7490] px-6 py-5 text-white">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[.22em] text-cyan-200">Team members · Pick a member</p>
+            <h3 className="mt-1 text-2xl font-extrabold tracking-tight">Three members. One team.</h3>
+          </div>
+          <p className="text-sm text-cyan-100">RadFlow — Radiology Hospital Information System</p>
+        </div>
+        <div className="divide-y divide-[#e8f0fc] dark:divide-white/10">
+          {TEAM.map((m) => {
+            const active = m.id === pickedId
+            return (
+              <article key={m.id}
+                className={`grid gap-4 px-6 py-5 transition-colors duration-300 sm:grid-cols-[88px_1fr_auto] sm:items-center ${active ? 'bg-cyan-50/80 dark:bg-cyan-400/10' : ''}`}>
+                {m.photo
+                  ? <img src={m.photo} alt={m.name} className={`h-20 w-20 rounded-3xl object-cover ring-2 ${active ? 'ring-cyan-500' : 'ring-[#dbeafe]'}`} />
+                  : <div className="grid h-20 w-20 place-items-center rounded-3xl bg-[#eff6ff] font-extrabold text-[#1d4ed8]">{m.initials}</div>}
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <h4 className="text-lg font-extrabold text-[#0f2a5c] dark:text-white">{m.name}</h4>
+                    <span className="rounded-full bg-[#eff6ff] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-[.14em] text-[#0e7490] dark:bg-white/10 dark:text-cyan-200">{m.role}</span>
+                    <span className="text-xs font-bold tracking-wider text-slate-400">ID {m.id}</span>
+                  </div>
+                  <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">{m.contribution}</p>
+                </div>
+                <a href={m.linkedin} target="_blank" rel="noreferrer"
+                  className="inline-flex min-h-[44px] items-center gap-2 justify-self-start rounded-full border border-[#c7dbfa] px-4 py-2 text-sm font-bold text-[#1d4ed8] transition hover:-translate-y-px hover:border-cyan-500 hover:text-[#0e7490] dark:border-white/20 dark:text-cyan-200 sm:justify-self-end">
+                  <LinkedInIcon /> LinkedIn
+                </a>
+              </article>
+            )
+          })}
+        </div>
+      </div>
       <p className="mt-6 text-center text-sm text-slate-500">
-        RadFlow — Radiology Hospital Information System, built on the 16-entity
-        database design from Phase 1.
+        Built on the 16-entity database design from Phase 1 — booking, studies,
+        reports and the AI assistant in one system.
       </p>
     </div>
   )

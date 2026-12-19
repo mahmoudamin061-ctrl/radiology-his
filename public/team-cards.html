@@ -28,7 +28,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 </style>
 <script type="importmap">
 {"imports":{
- "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+ "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 }}
 </script>
@@ -597,7 +597,8 @@ const etchFS = `
   varying vec2 vUv; varying vec3 vW; varying vec3 vN;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   void main(){
-    float a0 = texture2D(uMap, vUv).a;
+    vec4 tex = texture2D(uMap, vUv);
+    float a0 = tex.a;
     vec2 o = uTexel * 2.6;
     float b = texture2D(uMap, vUv + vec2(o.x, 0.0)).a + texture2D(uMap, vUv - vec2(o.x, 0.0)).a
             + texture2D(uMap, vUv + vec2(0.0, o.y)).a + texture2D(uMap, vUv - vec2(0.0, o.y)).a
@@ -615,7 +616,12 @@ const etchFS = `
     float lit = (0.85 * dif + 0.9 * spec) * fall * uPres;
     float amb = mix(0.05, 0.34, uPres);
     vec3 col = mix(vec3(0.74, 0.80, 0.90), vec3(1.0), clamp(lit, 0.0, 1.0)) * (amb + lit * 1.2);
+    vec2 ep = (vUv - vec2(0.5, 0.558)) / vec2(0.323, 0.305);
+    float photo = smoothstep(1.0, 0.92, dot(ep, ep));
+    vec3 photoCol = tex.rgb * (0.62 + lit * 0.65);
+    col = mix(col, photoCol, photo);
     float alpha = clamp(a, 0.0, 1.0) * clamp(mix(0.10, 0.55, uPres) + lit * 0.9, 0.0, 1.0);
+    alpha = max(alpha, photo * clamp(a, 0.0, 1.0) * 0.96);
     gl_FragColor = vec4(col, alpha);
   }`;
 function makeEtch(face){
@@ -781,6 +787,7 @@ async function shuffle(){
 async function pick(c){
   if (state !== 'ready'){ if (['landing', 'flipping', 'shuffling'].includes(state)) pending = c; return; }
   state = 'picking'; setHoverOK(false);
+  parent.postMessage({type:'radflow-team-pick', index:c.i, id:MEM[c.i].id},'*');
   const others = cards.filter(o => o !== c).sort((a, b) => a.slot - b.slot);
   setOn(tTitle, false); setOn(tLabel, false); setOn(tHint, false);
   await Promise.all([to(c, 'pk', 1, .9), flipTo(c, TAU, .9, faces.w[c.i])]);
