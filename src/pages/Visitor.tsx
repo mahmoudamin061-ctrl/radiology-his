@@ -14,6 +14,7 @@ import {
   Table, money, fmtDate, StatusBadge, SectionTitle, Avatar, AnimatedNumber,
 } from '../components/ui'
 import { MagneticButton, TapPillGlide, SearchExpand, VelocityTilt, LiquidHeart, ProgressButton, TextDecode, AvatarFanout } from '../components/micro'
+import { GlassTeam } from '../components/GlassTeam'
 
 /** Book click: patients go to booking (intent preselected), visitors
  *  register first, signed-in staff are told to use a patient account. */
@@ -300,8 +301,10 @@ function RingVisual({ stats }: { stats: [string, number][] }) {
     const y = (e.clientY - r.top) / r.height - 0.5
     cancelAnimationFrame(raf.current)
     raf.current = requestAnimationFrame(() => {
-      el.style.setProperty('--ry', `${(x * 10).toFixed(2)}deg`)
-      el.style.setProperty('--rx', `${(-y * 8).toFixed(2)}deg`)
+      el.style.setProperty('--ry', `${(x * 6).toFixed(2)}deg`)
+      el.style.setProperty('--rx', `${(-y * 5).toFixed(2)}deg`)
+      el.style.setProperty('--spot-x', `${((x + 0.5) * 100).toFixed(1)}%`)
+      el.style.setProperty('--spot-y', `${((y + 0.5) * 100).toFixed(1)}%`)
     })
   }
   const onLeave = () => {
@@ -318,8 +321,9 @@ function RingVisual({ stats }: { stats: [string, number][] }) {
   ]
   return (
     <div ref={ref} onMouseMove={onMove} onMouseLeave={onLeave}
-      className="hero-ring-in relative mx-auto aspect-square w-full max-w-[430px] sm:max-w-[520px] lg:max-w-[580px]"
+      className="hero-ring-in spotlight-stage relative mx-auto aspect-square w-full max-w-[430px] sm:max-w-[520px] lg:max-w-[580px]"
       style={{ perspective: '1100px' }}>
+      <span aria-hidden className="spotlight-light" />
       {/* soft floor shadow */}
       <span aria-hidden className="absolute bottom-[2%] left-1/2 h-10 w-[72%] -translate-x-1/2 rounded-full bg-[#2563eb]/20 blur-2xl" />
       <div className="ring-tilt absolute inset-0">
@@ -387,6 +391,13 @@ function RingVisual({ stats }: { stats: [string, number][] }) {
           <div className="mt-1 text-[11px] font-semibold leading-tight text-slate-500">{label}</div>
         </div>
       ))}
+      {/* tilting dark-glass report card, gradient rim + travelling glint */}
+      <div aria-hidden className="glass-report glint-border">
+        <p className="mono-label text-cyan-300">Report / signed</p>
+        <p className="mt-1.5 text-sm font-extrabold text-white">Final report ready</p>
+        <p className="text-xs text-slate-300">Radiologist-signed · in your account</p>
+        <span className="glass-report-line" />
+      </div>
     </div>
   )
 }
@@ -656,6 +667,163 @@ function ModalityPanels({ panels, onSeeExams }: {
   )
 }
 
+
+// ---------------------------------------------------------------------------
+// Wildcard-inspired stage pieces, adapted to RadFlow: cursor viewing-light,
+// a tilting glass scan card, a 01/04 scroll story, fan-of-cards modalities
+// and a sliced-tile finale. Clinical navy/teal, normal scroll, no gating.
+// ---------------------------------------------------------------------------
+
+/** Scroll story: four workflow stages, persistent 01/04 counter, headline
+ *  lines drift opposite ways, panels rise/fan by distance from active.
+ *  Reversible with normal scroll; reduced-motion keeps everything static. */
+function ScrollStory({ steps }: { steps: [string, string][] }) {
+  const [active, setActive] = useState(0)
+  const [drift, setDrift] = useState(0)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const itemRefs = useRef<(HTMLLIElement | null)[]>([])
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) setActive(Number((e.target as HTMLElement).dataset.i || 0))
+      })
+    }, { rootMargin: '-38% 0px -38% 0px' })
+    itemRefs.current.forEach((el) => el && io.observe(el))
+    const onScroll = () => {
+      const el = rootRef.current
+      if (!el || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+      const r = el.getBoundingClientRect()
+      const prog = Math.min(1, Math.max(0, (window.innerHeight - r.top) / (r.height + window.innerHeight)))
+      setDrift((prog - 0.5) * 56)
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => { io.disconnect(); window.removeEventListener('scroll', onScroll) }
+  }, [])
+  return (
+    <div ref={rootRef} className="story-stage relative overflow-hidden rounded-[32px] px-5 py-10 sm:px-10 sm:py-14">
+      <span aria-hidden className="story-grain" />
+      <div className="relative flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="mono-label text-cyan-300">Workflow / four stages</p>
+          <h2 className="mt-3 font-extrabold leading-[0.95] tracking-tight text-white">
+            <span className="story-line block text-[clamp(2rem,5vw,3.6rem)]" style={{ transform: `translateX(${drift}px)` }}>From booking</span>
+            <span className="story-line block text-[clamp(2rem,5vw,3.6rem)] text-cyan-300" style={{ transform: `translateX(${-drift}px)` }}>to report.</span>
+          </h2>
+        </div>
+        <p aria-live="polite" className="mono-label shrink-0 text-white/80">
+          <span className="text-3xl font-bold tabular-nums text-white">{String(active + 1).padStart(2, '0')}</span>
+          {' / 04'}
+        </p>
+      </div>
+      <ol className="relative mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {steps.map(([t, text], i) => {
+          const dist = i - active
+          return (
+            <li key={t} data-i={i} ref={(el) => { itemRefs.current[i] = el }}
+              className={`story-panel ${i === active ? 'is-active' : ''}`}
+              style={{ '--dist': dist } as React.CSSProperties}>
+              <p className="mono-label text-cyan-300">{String(i + 1).padStart(2, '0')} — Stage</p>
+              <h3 className="mt-3 text-xl font-extrabold text-white">{t.slice(4)}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300">{text}</p>
+              <span aria-hidden className="story-panel-bar" />
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
+/** Fan of modality cards: fanned on scroll-in, hover/focus lifts, click or
+ *  Enter flips to reveal the key stat. Real buttons, text always readable. */
+function FanModalities({ panels }: { panels: ModalityPanelData[] }) {
+  const [flipped, setFlipped] = useState<number | null>(null)
+  const ref = useRef<HTMLDivElement>(null)
+  const [inView, setInView] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') { setInView(true); return }
+    const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) { setInView(true); io.disconnect() } }, { threshold: 0.25 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  return (
+    <div ref={ref} className={`fan-row ${inView ? 'is-in' : ''}`} role="group" aria-label="Modalities — activate a card to reveal its key stat">
+      {panels.map((m, i) => (
+        <button key={m.name} type="button"
+          aria-pressed={flipped === i}
+          aria-label={`${m.name}: ${m.exams.length} exams${m.from !== null ? `, from ${money(m.from)}` : ''}. Activate to ${flipped === i ? 'show the front' : 'reveal the key stat'}.`}
+          onClick={() => setFlipped(flipped === i ? null : i)}
+          className={`fan-card ${flipped === i ? 'is-flipped' : ''}`}
+          style={{ '--fan': i - (panels.length - 1) / 2, zIndex: flipped === i ? 5 : i } as React.CSSProperties}>
+          <span className="fan-inner">
+            <span className="fan-face fan-front">
+              <img loading="lazy" src={m.img} alt="" aria-hidden style={{ objectPosition: m.pos }} />
+              <span aria-hidden className="fan-scrim" />
+              <span className="mono-label absolute left-4 top-4 text-cyan-200">{String(i + 1).padStart(2, '0')} / Modality</span>
+              <span className="absolute inset-x-4 bottom-4 text-left">
+                <span className="block text-xl font-extrabold leading-tight text-white">{m.name}</span>
+                <span className="mt-1 block text-xs font-semibold text-cyan-100/90">Tap to reveal →</span>
+              </span>
+            </span>
+            <span className="fan-face fan-back">
+              <span className="mono-label text-cyan-700">{m.name}</span>
+              <span className="mt-3 block text-4xl font-extrabold tabular-nums text-[#0f2a5c]">{m.exams.length}</span>
+              <span className="text-sm font-semibold text-slate-500">exams in catalog</span>
+              {m.from !== null && <span className="mt-2 block text-sm text-slate-600">from <strong className="text-[#1d4ed8]">{money(m.from)}</strong></span>}
+              <span className="mt-3 block text-xs leading-relaxed text-slate-500">{m.text}</span>
+            </span>
+          </span>
+        </button>
+      ))}
+      <p className="sr-only">Use the imaging services section above to browse exams by modality.</p>
+    </div>
+  )
+}
+
+/** Finale CTA: headline sliced into tiles that resolve like image
+ *  reconstruction, with subtle sparkle dust and a shining CTA. */
+function FinaleCta({ ctx }: { ctx: Ctx }) {
+  const ref = useRef<HTMLElement>(null)
+  const [inView, setInView] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') { setInView(true); return }
+    const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) { setInView(true); io.disconnect() } }, { threshold: 0.3 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  const word = 'SEE CLEARER.'
+  return (
+    <section ref={ref} className={`finale-stage relative overflow-hidden rounded-[32px] px-6 py-14 text-center sm:px-10 ${inView ? 'is-in' : ''}`}>
+      <span aria-hidden className="story-grain" />
+      <span aria-hidden className="finale-sparkles" />
+      <p className="mono-label relative text-cyan-300">RadFlow / Radiology HIS</p>
+      <h2 aria-label={word} className="relative mt-4 font-extrabold leading-none tracking-tight text-white">
+        <span aria-hidden className="finale-tiles text-[clamp(2.4rem,7vw,5.2rem)]">
+          {word.split('').map((ch, i) => (
+            <span key={i} className="finale-tile" style={{ transitionDelay: `${i * 55}ms` }}>{ch === ' ' ? ' ' : ch}</span>
+          ))}
+        </span>
+      </h2>
+      <p className="relative mx-auto mt-5 max-w-xl text-[15px] leading-relaxed text-slate-300">
+        Book the exam, follow the study, and read the doctor-signed report — one connected department, no paper chase.
+      </p>
+      <div className="relative mt-8 flex flex-wrap justify-center gap-3.5">
+        <MagneticButton className={`${btnCls} glint-btn !px-7 !py-3.5 text-[15px]`} onClick={() => ctx.go(bookTarget(ctx))}>
+          {ctx.user?.role === 'patient' ? 'Book an appointment' : 'Create a patient account'} →
+        </MagneticButton>
+        <button type="button" onClick={() => ctx.go('exams')}
+          className="glint-btn rounded-full border border-white/35 bg-white/10 px-7 py-3.5 text-[15px] font-bold text-white backdrop-blur transition hover:bg-white/20">
+          Browse exams &amp; prices
+        </button>
+      </div>
+    </section>
+  )
+}
+
 export function Home({ ctx }: { ctx: Ctx }) {
   const { db } = ctx
   const featured = db.exam_catalog.slice(0, 6)
@@ -905,33 +1073,18 @@ export function Home({ ctx }: { ctx: Ctx }) {
         }} />
       </section>
 
-      {/* ---- Care pathway: circular bubbles on a dotted path (pin 3) ---- */}
+      {/* ---- Fan of modality cards ---- */}
       <section>
-        <Reveal variant="right">
-          <SectionTitle title="From booking to report in four steps" />
+        <Reveal variant="left">
+          <SectionTitle title="Four ways we see inside"
+            text="Hover to lift a card, tap or press Enter to flip it and reveal the key stat." />
         </Reveal>
-        <div className="relative">
-          <svg aria-hidden viewBox="0 0 1200 60" preserveAspectRatio="none"
-            className="absolute left-0 right-0 top-9 hidden h-14 w-full lg:block">
-            <path className="dotted-path" d="M40 30 C 260 -6, 420 66, 600 30 S 940 -6, 1160 30"
-              fill="none" stroke="#93c5fd" strokeWidth="3" strokeLinecap="round" strokeDasharray="1 14" />
-          </svg>
-          <ol className="relative grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-            {steps.map(([t, text], i) => (
-              <Reveal key={t} variant="zoom" delay={i * 150}>
-                <li className="group flex h-full flex-col items-center px-2 text-center">
-                  <span aria-hidden
-                    className="animate-float glow-c glow-blue flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-full border-[5px] border-white bg-gradient-to-br from-[#2563eb] to-[#06b6d4] text-[26px] font-extrabold text-white transition-transform duration-300 group-hover:scale-110"
-                    style={{ animationDelay: `${i * 700}ms` }}>
-                    {t.charAt(0)}
-                  </span>
-                  <h3 className="mt-5 font-bold text-[#0f2a5c]">{t.slice(4)}</h3>
-                  <p className="mt-1.5 max-w-[280px] text-sm leading-relaxed text-slate-500">{text}</p>
-                </li>
-              </Reveal>
-            ))}
-          </ol>
-        </div>
+        <FanModalities panels={modalityPanels} />
+      </section>
+
+      {/* ---- Scroll story workflow (01/04, normal scroll) ---- */}
+      <section>
+        <ScrollStory steps={steps as [string, string][]} />
       </section>
 
       {/* ---- Featured exams ---- */}
@@ -988,6 +1141,8 @@ export function Home({ ctx }: { ctx: Ctx }) {
           <button type="button" className={btnGhost} onClick={() => ctx.go('doctors')}>Doctor schedules &amp; details</button>
         </Reveal>
       </section>
+
+      <FinaleCta ctx={ctx} />
 
       {/* ---- FAQ + contact ---- */}
       <section className="grid gap-10 lg:grid-cols-2">
@@ -1184,68 +1339,11 @@ const LinkedInIcon = () => (
 )
 
 export function TeamPage({ ctx: _ctx }: { ctx: Ctx }) {
-  // Three circular avatars in a row below; hovering / focusing / tapping one
-  // opens their full card above the circles, growing from that circle.
-  const [activeId, setActiveId] = useState(TEAM[0].id)
-  const activeIndex = Math.max(0, TEAM.findIndex((m) => m.id === activeId))
-  const active = TEAM[activeIndex]
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-6xl">
       <SectionTitle title="Project team"
-        text="SBES150 Database Systems for Medical Data — Final Project, Phase 2. Biomedical & Healthcare Data Engineering, Faculty of Engineering, Cairo University. Hover or tap a circle to open each member." />
-      {/* Open card — everything about the selected member */}
-      <div key={active.id} className="team-open mx-auto max-w-xl"
-        style={{ transformOrigin: `${(activeIndex * 100) / (TEAM.length - 1)}% 100%` }}>
-        <Card>
-          <div className="flex min-h-[300px] flex-col items-center justify-center py-3 text-center sm:min-h-[260px]">
-            {active.photo ? (
-              <img src={active.photo} alt={active.name}
-                className="h-32 w-32 rounded-full object-cover shadow-glow ring-4 ring-teal-500/30 sm:h-36 sm:w-36" />
-            ) : (
-              <span aria-hidden
-                className="flex h-32 w-32 items-center justify-center rounded-full bg-teal-700 text-4xl font-bold tracking-wide text-white sm:h-36 sm:w-36">
-                {active.initials}
-              </span>
-            )}
-            <p className="mt-4 text-xl font-bold text-[#0f2a5c]">{active.name}</p>
-            {active.role && <p className="mt-0.5 text-xs font-bold uppercase tracking-widest text-teal-600">{active.role}</p>}
-            <p className="mt-0.5 text-sm text-slate-500">Student ID {active.id}</p>
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-600">{active.contribution}</p>
-            <a href={active.linkedin} target="_blank" rel="noreferrer"
-              aria-label={`${active.name} on LinkedIn`}
-              className="mt-3 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-[#0f2a5c] transition-all duration-200 hover:-translate-y-px hover:border-[#0f2a5c] active:scale-[.97]">
-              <LinkedInIcon /> LinkedIn
-            </a>
-          </div>
-        </Card>
-      </div>
-      {/* The three circles, below — hover / focus / tap to open */}
-      <div className="mx-auto mt-6 flex max-w-xl items-start justify-center gap-3 sm:gap-8" role="group" aria-label="Team members">
-        {TEAM.map((m) => {
-          const isActive = m.id === active.id
-          return (
-            <button key={m.id} type="button"
-              onMouseEnter={() => setActiveId(m.id)}
-              onFocus={() => setActiveId(m.id)}
-              onClick={() => setActiveId(m.id)}
-              aria-pressed={isActive}
-              aria-label={`Open ${m.name} — ${m.role ?? ''}`}
-              className="group flex w-24 flex-col items-center rounded-3xl p-2 text-center transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 sm:w-32">
-              {m.photo ? (
-                <img src={m.photo} alt={m.name}
-                  className={`team-circle h-20 w-20 rounded-full object-cover sm:h-24 sm:w-24 ${isActive ? 'scale-110 shadow-glow ring-4 ring-teal-500/50' : 'opacity-80 ring-2 ring-slate-200 group-hover:scale-105 group-hover:opacity-100'}`} />
-              ) : (
-                <span aria-hidden
-                  className={`team-circle flex h-20 w-20 items-center justify-center rounded-full bg-teal-700 text-xl font-bold tracking-wide text-white sm:h-24 sm:w-24 ${isActive ? 'scale-110 shadow-glow ring-4 ring-teal-500/50' : 'opacity-80 ring-2 ring-slate-200 group-hover:scale-105 group-hover:opacity-100'}`}>
-                  {m.initials}
-                </span>
-              )}
-              <span className={`mt-2 text-xs font-bold sm:text-sm ${isActive ? 'text-teal-700' : 'text-[#0f2a5c]'}`}>{m.name}</span>
-              {m.role && <span className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-teal-600">{m.role}</span>}
-            </button>
-          )
-        })}
-      </div>
+        text="SBES150 Database Systems for Medical Data — Final Project, Phase 2. Biomedical & Healthcare Data Engineering, Faculty of Engineering, Cairo University. We are the cards: hover, flip, shuffle, then pick one of us." />
+      <GlassTeam team={TEAM} />
       <p className="mt-6 text-center text-sm text-slate-500">
         RadFlow — Radiology Hospital Information System, built on the 16-entity
         database design from Phase 1.
