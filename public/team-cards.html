@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TEAM MEMBERS — RadFlow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter+Tight:wght@900&display=swap" rel="stylesheet">
+<style>
+:root{--f:1;--ease:cubic-bezier(.65,0,.25,1)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#030b18;overflow:hidden;color:#fff;font-family:'IBM Plex Mono',ui-monospace,monospace;-webkit-font-smoothing:antialiased}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#gl{z-index:0}
+#fx{z-index:1;pointer-events:none}
+.ui{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+.mono{font-family:'IBM Plex Mono',monospace;font-weight:500;letter-spacing:.18em;text-transform:uppercase}
+.clip{clip-path:inset(0 0 100% 0);transition:clip-path .6s var(--ease)}
+.clip.on{clip-path:inset(-12% -4% -12% -4%)}
+.hl{position:absolute;font-size:calc(12px*var(--f));color:#7dd3fc;white-space:nowrap}
+#t-label{position:absolute;left:0;right:0;top:calc(50px*var(--f));text-align:center;font-size:calc(14px*var(--f));color:#a5f3fc}
+#t-title{position:absolute;left:0;right:0;top:calc(84px*var(--f));text-align:center;font-family:'Inter Tight',sans-serif;font-weight:900;font-size:calc(150px*var(--f));line-height:.86;letter-spacing:-.045em;white-space:nowrap}
+#t-hint{position:absolute;left:0;right:0;top:calc(246px*var(--f));text-align:center;font-size:calc(13px*var(--f));color:#fff}
+#t-result{position:absolute;left:0;right:0;top:calc(46px*var(--f));text-align:center;font-family:'Inter Tight',sans-serif;font-weight:900;font-size:calc(38px*var(--f));line-height:1;letter-spacing:-.02em;white-space:nowrap}
+#pill{position:absolute;left:0;top:0;opacity:0;background:#030b18;border:1px solid rgba(255,255,255,.6);border-radius:999px;padding:7px 14px;font-size:12px;color:#fff;white-space:nowrap;will-change:transform,opacity}
+#err{position:fixed;left:16px;bottom:16px;z-index:5;font-size:12px;color:#f66;max-width:60ch}
+</style>
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="fx"></canvas>
+<div class="ui">
+  <div class="hl mono clip" style="top:calc(28px*var(--f));left:calc(36px*var(--f))">RadFlow · SBES150</div>
+  <div class="hl mono clip" style="top:calc(28px*var(--f));right:calc(36px*var(--f))">Cairo University</div>
+  <div class="hl mono clip" style="bottom:calc(28px*var(--f));left:calc(36px*var(--f))">A team of three</div>
+  <div class="hl mono clip" style="bottom:calc(28px*var(--f));right:calc(36px*var(--f))">Scroll to deal ↓</div>
+  <div id="t-label" class="mono clip">The deal: Three members. One choice. Totally fair.</div>
+  <div id="t-title" class="clip">PICK A MEMBER</div>
+  <div id="t-hint" class="mono clip">Click a member</div>
+  <div id="t-result" class="clip">THREE MEMBERS. ONE TEAM. SCROLL UP TO DEAL AGAIN</div>
+  <div id="pill" class="mono"></div>
+</div>
+<div id="err"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+try { await main(); } catch (e) { console.error(e); document.getElementById('err').textContent = 'Error: ' + (e && e.message || e); }
+
+async function main(){
+/* ================================================================
+   Basics
+================================================================ */
+const $ = s => document.querySelector(s);
+const TAU = Math.PI * 2, DEG = Math.PI / 180;
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+let W = innerWidth, H = innerHeight, F = 1;
+
+const MEM = [
+  { name:'MAHMOUD YOSSEF',   role:'TEAM LEADER',    id:'4250196', hair:'curly',     cloth:'hoodie', lid:.38, jaw:.93, stub:.55, brow:13, seed:11, photo:'/images/team/mahmoud.jpg' },
+  { name:'OMAR EHAB',        role:'DATABASE & SQL', id:'4250185', hair:'short',     cloth:'jacket', lid:.12, jaw:1.0, stub:.22, brow:12, seed:23, photo:'/images/team/omar.jpg' },
+  { name:'ABDELRAHMAN NAGY', role:'UI / UX',        id:'4250207', hair:'curlshort', cloth:'suit',   lid:.10, jaw:.86, stub:.15, brow:11, seed:37, photo:'/images/team/abdelrahman.jpg' }
+];
+
+async function loadFonts(){
+  const timeout = new Promise(r => setTimeout(r, 5000));
+  try {
+    await Promise.race([Promise.all([
+      document.fonts.load('900 120px "Inter Tight"'),
+      document.fonts.load('400 40px "IBM Plex Mono"'),
+      document.fonts.load('500 40px "IBM Plex Mono"'),
+      document.fonts.load('600 40px "IBM Plex Mono"')
+    ]), timeout]);
+  } catch (e) {}
+}
+await loadFonts();
+const PHOTOS = {};
+await Promise.all(MEM.map(m => new Promise(res => { const im = new Image(); im.onload = () => { PHOTOS[m.photo] = im; res(); }; im.onerror = () => res(); im.src = m.photo; })));
+
+/* ================================================================
+   Easing + tween engine  (cubic-bezier(0.65, 0, 0.25, 1))
+================================================================ */
+function bezier(x1, y1, x2, y2){
+  const cx = 3*x1, bx = 3*(x2-x1)-cx, ax = 1-cx-bx, cy = 3*y1, by = 3*(y2-y1)-cy, ay = 1-cy-by;
+  const sx = t => ((ax*t+bx)*t+cx)*t, sy = t => ((ay*t+by)*t+cy)*t, dx = t => (3*ax*t+2*bx)*t+cx;
+  return x => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 8; i++){ const e = sx(t)-x; if (Math.abs(e) < 1e-5) return sy(t); const d = dx(t); if (Math.abs(d) < 1e-6) break; t -= e/d; }
+    let lo = 0, hi = 1; t = x;
+    for (let i = 0; i < 24; i++){ const v = sx(t); if (v < x) lo = t; else hi = t; t = (lo+hi)/2; }
+    return sy(t);
+  };
+}
+const ease = bezier(.65, 0, .25, 1);
+let clock = 0;
+const anims = [];
+function anim(dur, fn, delay = 0){
+  const a = { s: clock + delay, d: Math.max(dur, 1e-4), fn, init: false, dead: false, res: null };
+  const p = new Promise(r => { a.res = r; });
+  p.a = a; anims.push(a); return p;
+}
+function stepAnims(){
+  const fin = [];
+  for (const a of anims.slice()){
+    if (a.dead){ fin.push(a); continue; }
+    if (clock < a.s) continue;
+    const u = Math.min(1, (clock - a.s) / a.d);
+    a.fn(ease(u), u, !a.init); a.init = true;
+    if (u >= 1) fin.push(a);
+  }
+  for (const a of fin){ const i = anims.indexOf(a); if (i >= 0) anims.splice(i, 1); if (!a.dead) a.res(); }
+}
+function to(o, k, v, dur, delay = 0){
+  const prev = o['_t_' + k]; if (prev) prev.dead = true;
+  let from;
+  const p = anim(dur, (e, u, first) => { if (first) from = o[k]; o[k] = from + (v - from) * e; }, delay);
+  o['_t_' + k] = p.a; return p;
+}
+const sleep = d => anim(d, () => {});
+
+/* ================================================================
+   Renderer, camera, scene
+================================================================ */
+const canvas = $('#gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+renderer.setPixelRatio(DPR);
+renderer.setClearColor(0x000000, 1);
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1;
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+const camZ = 14, FOV = 30;
+const camera = new THREE.PerspectiveCamera(FOV, W / H, 2, 40);
+camera.position.set(0, 0, camZ);
+const PXW = () => 2 * camZ * Math.tan(FOV * DEG / 2) / H;   // world units per css px at z = 0
+
+// dark studio softbox environment (RoomEnvironment style, but black room, thin strip lights)
+(function buildEnv(){
+  const s = new THREE.Scene();
+  s.add(new THREE.Mesh(new THREE.BoxGeometry(24, 24, 24), new THREE.MeshBasicMaterial({ color: 0x020202, side: THREE.BackSide })));
+  const panel = (w, h, pos, v) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(v), side: THREE.DoubleSide }));
+    m.position.set(...pos); m.lookAt(0, 0, 0); s.add(m);
+  };
+  panel(16, 2.2, [0, 11, 1], 7);
+  panel(2.4, 14, [-11, 0, 2], 5);
+  panel(2.4, 14, [11, 0, 2], 5);
+  panel(12, 1.6, [0, -11, 1], 2);
+  panel(9, 9, [0, 2, -11], 1.2);
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(s, 0.03).texture;
+  scene.environmentIntensity = 1;
+  pm.dispose();
+})();
+
+/* ================================================================
+   Engraved faces (2D canvas)
+================================================================ */
+const CW = 1466, CH = 2048;
+const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+function rng(seed){ let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const G = v => { const n = clamp(Math.round(v * 255), 0, 255); return `rgb(${n},${n},${n})`; };
+function rr(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x+r, y); g.arcTo(x+w, y, x+w, y+h, r); g.arcTo(x+w, y+h, x, y+h, r); g.arcTo(x, y+h, x, y, r); g.arcTo(x, y, x+w, y, r); g.closePath(); }
+function spaced(g, str, x, y, sp, align = 'left'){
+  let w = 0; for (const ch of str) w += g.measureText(ch).width + sp; w -= sp;
+  let cx = align === 'center' ? x - w/2 : align === 'right' ? x - w : x;
+  for (const ch of str){ g.fillText(ch, cx, y); cx += g.measureText(ch).width + sp; }
+  return w;
+}
+function fitText(g, str, x, y, maxW, size, spEm, fontFn, align = 'center'){
+  let s = size, w;
+  for (; s > 24; s -= 4){ g.font = fontFn(s); w = 0; for (const ch of str) w += g.measureText(ch).width + spEm*s; w -= spEm*s; if (w <= maxW) break; }
+  g.font = fontFn(s); spaced(g, str, x, y, spEm*s, align);
+}
+
+// line-engraving: tone map (white = lit) -> wavy lines whose thickness follows the tone
+function engrave(g, tone, box, o){
+  const tw = tone.width, th = tone.height, d = tone.getContext('2d').getImageData(0, 0, tw, th).data;
+  const sx = tw / box.w, sy = th / box.h;
+  g.fillStyle = '#fff';
+  for (let y = box.y + o.pitch*.5; y < box.y + box.h; y += o.pitch){
+    const top = [], bot = [];
+    for (let x = box.x; x <= box.x + box.w + .1; x += o.step){
+      const tx = clamp(((x - box.x) * sx) | 0, 0, tw-1), ty = clamp(((y - box.y) * sy) | 0, 0, th-1);
+      const v = d[(ty*tw + tx) * 4] / 255;
+      const wv = Math.sin(x * o.wf + y * .017) * o.wa;
+      let t = Math.pow(v, o.gamma) * o.pitch * o.fill; if (t < 1.8) t = 0;
+      top.push(x, y + wv - t/2); bot.push(x, y + wv + t/2);
+    }
+    g.beginPath(); g.moveTo(top[0], top[1]);
+    for (let i = 2; i < top.length; i += 2) g.lineTo(top[i], top[i+1]);
+    for (let i = bot.length - 2; i >= 0; i -= 2) g.lineTo(bot[i], bot[i+1]);
+    g.closePath(); g.fill();
+  }
+}
+function guilloche(g, cx, cy){
+  for (let k = 0; k < 30; k++){
+    g.beginPath();
+    for (let a = 0; a <= 900; a++){
+      const th = a / 900 * TAU, r = 470 + k*5 + 46*Math.sin(11*th + k*.21) + 22*Math.sin(5*th - k*.13);
+      const x = cx + Math.cos(th)*r*.92, y = cy + Math.sin(th)*r*1.18;
+      a ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.closePath(); g.stroke();
+  }
+}
+
+// ---- tone maps ---------------------------------------------------
+function striped(g, pathFn){
+  g.save(); pathFn(); g.fillStyle = G(.92); g.fill(); g.clip();
+  g.strokeStyle = G(.26); g.lineWidth = 11;
+  for (let x = -600; x < 700; x += 26){ g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 560, 560); g.stroke(); }
+  g.restore();
+  g.save(); g.strokeStyle = G(.12); g.lineWidth = 4; pathFn(); g.stroke(); g.restore();
+}
+function bell(g, x, y, r = 13){
+  g.fillStyle = G(.97); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  g.strokeStyle = G(.12); g.lineWidth = 3; g.stroke();
+  g.fillStyle = G(.12); g.beginPath(); g.ellipse(x, y + r*.35, r*.38, r*.16, 0, 0, TAU); g.fill();
+}
+function ruff(g, cx, cy, rx, ry){
+  const N = 18, p = (a, k) => [cx + Math.cos(a)*rx*k, cy + Math.sin(a)*ry*k];
+  for (let i = 0; i < N; i++){
+    const a0 = Math.PI*i/N, a1 = Math.PI*(i+1)/N, am = (a0+a1)/2;
+    g.beginPath(); g.moveTo(...p(a0, .8)); g.lineTo(...p(am, 1.3)); g.lineTo(...p(a1, .8)); g.closePath();
+    g.fillStyle = G(i % 2 ? .94 : .6); g.fill(); g.strokeStyle = G(.12); g.lineWidth = 3; g.stroke();
+  }
+  g.strokeStyle = G(.95); g.lineWidth = 10; g.beginPath(); g.ellipse(cx, cy, rx*.8, ry*.8, 0, 0, Math.PI); g.stroke();
+}
+function toneCanvas(){ const c = mkCanvas(440, 560), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 440, 560); return [c, g]; }
+function facePath(g, jaw){
+  const j = x => 220 + (x - 220) * jaw;
+  g.beginPath(); g.moveTo(220, 125);
+  g.bezierCurveTo(292, 125, 318, 185, 316, 250);
+  g.bezierCurveTo(j(314), 315, j(285), 385, 220, 396);
+  g.bezierCurveTo(j(155), 385, j(126), 315, 124, 250);
+  g.bezierCurveTo(122, 185, 148, 125, 220, 125);
+  g.closePath();
+}
+
+function tonePerson(m, wild){
+  const [c, g] = toneCanvas(); const R = rng(m.seed);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const shoulders = v => { g.fillStyle = G(v); g.beginPath(); g.moveTo(-10, 560); g.lineTo(-10, 468); g.quadraticCurveTo(30, 418, 120, 402); g.lineTo(320, 402); g.quadraticCurveTo(410, 418, 450, 468); g.lineTo(450, 560); g.fill(); };
+  // clothing base
+  if (m.cloth === 'hoodie'){
+    shoulders(.42);
+    g.strokeStyle = G(.68); g.lineWidth = 18;
+    for (const sx of [-1, 1]){ g.beginPath(); g.moveTo(220 + sx*128, 560); g.quadraticCurveTo(220 + sx*150, 450, 220 + sx*88, 412); g.stroke(); }
+    g.fillStyle = G(.9); g.beginPath(); g.moveTo(140, 414); g.quadraticCurveTo(220, 505, 300, 414); g.lineTo(318, 560); g.lineTo(122, 560); g.closePath(); g.fill();
+    g.strokeStyle = G(.45); g.lineWidth = 6; g.beginPath(); g.moveTo(150, 420); g.quadraticCurveTo(220, 498, 290, 420); g.stroke();
+  } else if (m.cloth === 'jacket'){
+    shoulders(.26);
+    g.strokeStyle = G(.5); g.lineWidth = 5; for (const sx of [-1, 1]){ g.beginPath(); g.moveTo(220 + sx*55, 410); g.lineTo(220 + sx*30, 560); g.stroke(); }
+  } else {
+    shoulders(.22);
+    g.fillStyle = G(.42); for (const sx of [-1, 1]){ g.beginPath(); g.moveTo(220 + sx*60, 405); g.lineTo(220 + sx*120, 440); g.lineTo(220 + sx*40, 560); g.lineTo(220 + sx*18, 470); g.closePath(); g.fill(); }
+  }
+  // neck
+  const ng = g.createLinearGradient(150, 0, 290, 0); ng.addColorStop(0, G(.74)); ng.addColorStop(1, G(.36));
+  g.fillStyle = ng; g.beginPath(); g.moveTo(166, 330); g.lineTo(274, 330); g.quadraticCurveTo(280, 400, 304, 436); g.lineTo(136, 436); g.quadraticCurveTo(160, 400, 166, 330); g.fill();
+  g.fillStyle = 'rgba(0,0,0,.62)'; g.beginPath(); g.ellipse(220, 392, 74, 30, 0, 0, TAU); g.fill();
+  // collar / shirt / tie on top of neck
+  if (m.cloth === 'jacket'){
+    g.fillStyle = G(.82); g.beginPath(); g.moveTo(150, 404); g.lineTo(220, 478); g.lineTo(290, 404); g.lineTo(274, 400); g.lineTo(220, 446); g.lineTo(166, 400); g.closePath(); g.fill();
+  } else if (m.cloth === 'suit'){
+    g.fillStyle = G(.9); g.beginPath(); g.moveTo(166, 404); g.lineTo(220, 500); g.lineTo(274, 404); g.lineTo(256, 398); g.lineTo(220, 440); g.lineTo(184, 398); g.closePath(); g.fill();
+    g.fillStyle = G(.14); g.beginPath(); g.moveTo(206, 440); g.lineTo(234, 440); g.lineTo(246, 560); g.lineTo(194, 560); g.closePath(); g.fill();
+    g.fillStyle = G(.5); g.beginPath(); g.moveTo(206, 436); g.lineTo(234, 436); g.lineTo(228, 456); g.lineTo(212, 456); g.closePath(); g.fill();
+    g.strokeStyle = G(.4); g.lineWidth = 3; g.beginPath(); g.moveTo(220, 460); g.lineTo(222, 550); g.stroke();
+  }
+  // ears
+  g.fillStyle = G(.72); g.beginPath(); g.ellipse(126, 262, 14, 28, 0, 0, TAU); g.fill();
+  g.fillStyle = G(.52); g.beginPath(); g.ellipse(314, 262, 14, 28, 0, 0, TAU); g.fill();
+  g.strokeStyle = G(.25); g.lineWidth = 4; g.beginPath(); g.ellipse(126, 264, 7, 16, 0, 0, TAU); g.stroke(); g.beginPath(); g.ellipse(314, 264, 7, 16, 0, 0, TAU); g.stroke();
+  // face
+  const fg = g.createLinearGradient(124, 0, 316, 0); fg.addColorStop(0, G(.97)); fg.addColorStop(.5, G(.9)); fg.addColorStop(1, G(.62));
+  facePath(g, m.jaw); g.fillStyle = fg; g.fill();
+  g.save(); facePath(g, m.jaw); g.clip();
+  const rg = g.createRadialGradient(212, 250, 40, 220, 262, 150); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(.7, 'rgba(0,0,0,.12)'); rg.addColorStop(1, 'rgba(0,0,0,.62)');
+  g.fillStyle = rg; g.fillRect(0, 0, 440, 560);
+  // stubble
+  g.fillStyle = 'rgba(0,0,0,.5)';
+  for (let i = 0; i < m.stub * 420; i++){
+    const x = 140 + R()*160, y = 300 + R()*96, inMouth = Math.abs(x - 220) < 34 && y > 336 && y < 372;
+    if (!inMouth){ g.beginPath(); g.arc(x, y, 1.6 + R()*1.4, 0, TAU); g.fill(); }
+  }
+  g.restore();
+  // brows
+  g.strokeStyle = G(.06); g.lineWidth = m.brow;
+  g.beginPath(); g.moveTo(146, 234); g.quadraticCurveTo(176, 212, 208, 224); g.stroke();
+  g.beginPath(); g.moveTo(232, 224); g.quadraticCurveTo(264, 212, 294, 234); g.stroke();
+  // eyes
+  for (const ex of [178, 262]){
+    g.fillStyle = G(.5); g.beginPath(); g.ellipse(ex, 254, 22, 10, 0, 0, TAU); g.fill();
+    g.fillStyle = G(.04); g.beginPath(); g.arc(ex, 254, 8.5, 0, TAU); g.fill();
+    g.fillStyle = G(.4); g.beginPath(); g.ellipse(ex, 254, 24, 4 + m.lid*16, 0, Math.PI, TAU); g.fill();
+    g.strokeStyle = G(.04); g.lineWidth = 5; g.beginPath(); g.ellipse(ex, 254, 23, 5 + m.lid*16, 0, Math.PI, TAU); g.stroke();
+    g.strokeStyle = G(.3); g.lineWidth = 3; g.beginPath(); g.ellipse(ex, 256, 20, 8, 0, 0, Math.PI); g.stroke();
+  }
+  // nose
+  g.strokeStyle = G(.46); g.lineWidth = 8; g.beginPath(); g.moveTo(206, 252); g.lineTo(201, 308); g.stroke();
+  g.strokeStyle = G(.3); g.lineWidth = 5; g.beginPath(); g.moveTo(196, 324); g.quadraticCurveTo(220, 332, 244, 324); g.stroke();
+  g.fillStyle = G(.12); g.beginPath(); g.ellipse(205, 322, 9, 5, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(235, 322, 9, 5, 0, 0, TAU); g.fill();
+  g.fillStyle = G(1); g.beginPath(); g.arc(222, 302, 9, 0, TAU); g.fill();
+  // mouth
+  g.fillStyle = G(.3); g.beginPath(); g.moveTo(188, 349); g.quadraticCurveTo(204, 338, 220, 342); g.quadraticCurveTo(236, 338, 252, 349); g.quadraticCurveTo(220, 354, 188, 349); g.fill();
+  g.fillStyle = G(.66); g.beginPath(); g.ellipse(220, 366, 25, 9, 0, 0, TAU); g.fill();
+  g.strokeStyle = G(.05); g.lineWidth = 5; g.beginPath(); g.moveTo(190, 350); g.quadraticCurveTo(220, 356, 250, 350); g.stroke();
+  // hair
+  const curls = (cxh, cyh, rx, ry, n, rmin, rmax, skipForehead) => {
+    for (let i = 0; i < n; i++){
+      const a = R()*TAU, r = Math.sqrt(R()), x = cxh + Math.cos(a)*r*rx, y = cyh + Math.sin(a)*r*ry;
+      if (skipForehead && y > 168 && Math.abs(x - 220) < 92) continue;
+      const rad = rmin + R()*(rmax - rmin);
+      g.fillStyle = G(.14 + R()*.12); g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill();
+      g.strokeStyle = G(.4 + R()*.3); g.lineWidth = 3 + R()*2.5; g.beginPath(); g.arc(x, y, rad, R()*6, R()*6 + 2.6); g.stroke();
+    }
+  };
+  if (m.hair === 'curly'){
+    g.fillStyle = G(.22); g.beginPath(); g.moveTo(108, 222); g.bezierCurveTo(88, 120, 150, 36, 220, 34); g.bezierCurveTo(290, 36, 352, 120, 332, 222);
+    g.bezierCurveTo(320, 186, 304, 160, 286, 150); g.bezierCurveTo(250, 170, 190, 170, 154, 150); g.bezierCurveTo(136, 160, 120, 186, 108, 222); g.fill();
+    curls(220, 112, 124, 86, 120, 9, 19, true);
+  } else if (m.hair === 'short'){
+    g.fillStyle = G(.24); g.beginPath(); g.moveTo(120, 214); g.bezierCurveTo(108, 124, 160, 82, 220, 80); g.bezierCurveTo(282, 82, 332, 124, 320, 214);
+    g.bezierCurveTo(314, 178, 300, 158, 284, 150); g.bezierCurveTo(250, 142, 190, 142, 156, 150); g.bezierCurveTo(140, 160, 126, 182, 120, 214); g.fill();
+    g.strokeStyle = G(.55); g.lineWidth = 3.5;
+    for (let i = 0; i < 150; i++){ const a = Math.PI + R()*Math.PI, r = 40 + R()*70, x = 220 + Math.cos(a)*r*1.4, y = 150 + Math.sin(a)*r*.95; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a)*10 + 3, y + Math.sin(a)*10); g.stroke(); }
+  } else {
+    g.fillStyle = G(.22); g.beginPath(); g.moveTo(118, 216); g.bezierCurveTo(104, 122, 160, 70, 220, 68); g.bezierCurveTo(282, 70, 336, 122, 322, 216);
+    g.bezierCurveTo(314, 184, 300, 160, 284, 152); g.bezierCurveTo(250, 160, 190, 160, 156, 152); g.bezierCurveTo(140, 162, 126, 186, 118, 216); g.fill();
+    curls(220, 112, 108, 56, 90, 7, 13, true);
+  }
+  // wild: jester cap + ruff
+  if (wild){
+    ruff(g, 220, 438, 150, 52);
+    const crown = () => { g.beginPath(); g.moveTo(112, 222); g.bezierCurveTo(108, 150, 160, 112, 220, 110); g.bezierCurveTo(280, 112, 332, 150, 328, 222); g.quadraticCurveTo(220, 190, 112, 222); g.closePath(); };
+    const left  = () => { g.beginPath(); g.moveTo(132, 186); g.quadraticCurveTo(70, 118, 32, 70);  g.quadraticCurveTo(110, 108, 190, 128); g.closePath(); };
+    const mid   = () => { g.beginPath(); g.moveTo(176, 122); g.quadraticCurveTo(186, 60, 220, 22); g.quadraticCurveTo(254, 60, 264, 122); g.closePath(); };
+    const right = () => { g.beginPath(); g.moveTo(308, 186); g.quadraticCurveTo(370, 118, 408, 70); g.quadraticCurveTo(330, 108, 250, 128); g.closePath(); };
+    striped(g, left); striped(g, right); striped(g, mid); striped(g, crown);
+    g.strokeStyle = G(.96); g.lineWidth = 14; g.beginPath(); g.moveTo(112, 224); g.quadraticCurveTo(220, 192, 328, 224); g.stroke();
+    g.strokeStyle = G(.1); g.lineWidth = 4; g.beginPath(); g.moveTo(112, 232); g.quadraticCurveTo(220, 200, 328, 232); g.stroke();
+    bell(g, 32, 70); bell(g, 220, 22); bell(g, 408, 70);
+  }
+  return c;
+}
+
+function toneJoker(){
+  const [c, g] = toneCanvas(); g.lineCap = 'round'; g.lineJoin = 'round'; const R = rng(5);
+  // neck
+  const ng = g.createLinearGradient(160, 0, 280, 0); ng.addColorStop(0, G(.4)); ng.addColorStop(1, G(.78));
+  g.fillStyle = ng; g.beginPath(); g.moveTo(168, 360); g.lineTo(268, 380); g.lineTo(276, 456); g.lineTo(150, 456); g.closePath(); g.fill();
+  // ear
+  g.fillStyle = G(.7); g.beginPath(); g.ellipse(206, 258, 15, 27, 0, 0, TAU); g.fill();
+  g.strokeStyle = G(.2); g.lineWidth = 4; g.beginPath(); g.ellipse(208, 260, 7, 15, 0, 0, TAU); g.stroke();
+  // head (profile, facing right)
+  const head = () => {
+    g.beginPath(); g.moveTo(152, 222);
+    g.bezierCurveTo(150, 150, 200, 104, 256, 110); g.bezierCurveTo(302, 116, 320, 156, 320, 198);
+    g.lineTo(324, 216); g.quadraticCurveTo(326, 234, 338, 250); g.lineTo(380, 290);
+    g.quadraticCurveTo(384, 302, 366, 304); g.lineTo(338, 304);
+    g.quadraticCurveTo(344, 314, 338, 324); g.quadraticCurveTo(346, 332, 336, 342); g.quadraticCurveTo(344, 350, 334, 358);
+    g.quadraticCurveTo(340, 376, 326, 394); g.quadraticCurveTo(300, 424, 262, 424); g.lineTo(262, 456); g.lineTo(168, 456);
+    g.quadraticCurveTo(150, 380, 162, 312); g.quadraticCurveTo(150, 270, 152, 222); g.closePath();
+  };
+  const hg = g.createLinearGradient(150, 0, 340, 0); hg.addColorStop(0, G(.5)); hg.addColorStop(1, G(.96));
+  head(); g.fillStyle = hg; g.fill();
+  const cg = g.createRadialGradient(294, 292, 4, 294, 292, 46); cg.addColorStop(0, 'rgba(255,255,255,.35)'); cg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = cg; g.fillRect(240, 240, 100, 100);
+  // eye, brow, smile
+  g.fillStyle = G(.45); g.beginPath(); g.ellipse(302, 236, 15, 6.5, 0, 0, TAU); g.fill();
+  g.fillStyle = G(.03); g.beginPath(); g.arc(307, 236, 5.5, 0, TAU); g.fill();
+  g.strokeStyle = G(.03); g.lineWidth = 5; g.beginPath(); g.ellipse(302, 236, 16, 8, 0, Math.PI, TAU); g.stroke();
+  g.strokeStyle = G(.05); g.lineWidth = 12; g.beginPath(); g.moveTo(282, 220); g.quadraticCurveTo(304, 206, 324, 216); g.stroke();
+  g.strokeStyle = G(.1); g.lineWidth = 5; g.beginPath(); g.moveTo(334, 338); g.quadraticCurveTo(318, 336, 304, 324); g.stroke();
+  g.fillStyle = G(.12); g.beginPath(); g.ellipse(344, 300, 6, 3, 0, 0, TAU); g.fill();
+  // curly locks at the back
+  for (let i = 0; i < 34; i++){
+    const x = 150 + R()*40, y = 232 + R()*120, rad = 9 + R()*11;
+    g.fillStyle = G(.16 + R()*.1); g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill();
+    g.strokeStyle = G(.4 + R()*.3); g.lineWidth = 3.5; g.beginPath(); g.arc(x, y, rad, R()*6, R()*6 + 2.6); g.stroke();
+  }
+  // cap: crown + three belled points
+  const crown = () => { g.beginPath(); g.moveTo(150, 232); g.bezierCurveTo(146, 150, 200, 102, 256, 108); g.bezierCurveTo(304, 114, 326, 160, 322, 214); g.quadraticCurveTo(240, 186, 150, 232); g.closePath(); };
+  const back  = () => { g.beginPath(); g.moveTo(156, 200); g.quadraticCurveTo(86, 152, 32, 214); g.quadraticCurveTo(98, 200, 166, 236); g.closePath(); };
+  const top   = () => { g.beginPath(); g.moveTo(198, 122); g.quadraticCurveTo(196, 56, 262, 28); g.quadraticCurveTo(248, 70, 284, 130); g.closePath(); };
+  const front = () => { g.beginPath(); g.moveTo(302, 134); g.quadraticCurveTo(374, 96, 410, 156); g.quadraticCurveTo(356, 138, 326, 196); g.closePath(); };
+  striped(g, back); striped(g, front); striped(g, top); striped(g, crown);
+  g.strokeStyle = G(.96); g.lineWidth = 14; g.beginPath(); g.moveTo(150, 236); g.quadraticCurveTo(240, 192, 322, 218); g.stroke();
+  g.strokeStyle = G(.1); g.lineWidth = 4; g.beginPath(); g.moveTo(150, 244); g.quadraticCurveTo(240, 200, 322, 226); g.stroke();
+  bell(g, 32, 214); bell(g, 262, 30); bell(g, 410, 156);
+  ruff(g, 215, 452, 170, 58);
+  return c;
+}
+
+// ---- card faces -----------------------------------------------------
+function frameArt(g){ g.lineWidth = 10; rr(g, 56, 56, CW-112, CH-112, 64); g.stroke(); g.lineWidth = 4; rr(g, 84, 84, CW-168, CH-168, 44); g.stroke(); }
+function makeFace(kind, idx){
+  const S = kind === 'hero' ? 1 : .75, m = MEM[idx] || null;
+  const c = mkCanvas(Math.round(CW*S), Math.round(CH*S)), g = c.getContext('2d'); g.scale(S, S);
+  g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.lineCap = 'round';
+  frameArt(g);
+  g.save(); rr(g, 190, 232, 1086, 1346, 90); g.clip(); g.globalAlpha = .6; g.lineWidth = 4; guilloche(g, 733, 905); g.restore();
+  g.lineWidth = 7; rr(g, 190, 232, 1086, 1346, 90); g.stroke();
+  g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.ellipse(733, 905, 486, 640, 0, 0, TAU); g.fill(); g.restore();
+  g.lineWidth = 9; g.beginPath(); g.ellipse(733, 905, 478, 632, 0, 0, TAU); g.stroke();
+  g.lineWidth = 4; g.beginPath(); g.ellipse(733, 905, 500, 654, 0, 0, TAU); g.stroke();
+  const photoMember = kind === 'hero' ? MEM[0] : m;
+  const photo = photoMember && PHOTOS[photoMember.photo];
+  g.save(); g.beginPath(); g.ellipse(733, 905, 474, 628, 0, 0, TAU); g.clip();
+  if (photo) {
+    const bw=948, bh=1256, sc=Math.max(bw/photo.width, bh/photo.height);
+    const dw=photo.width*sc, dh=photo.height*sc;
+    try { g.filter='grayscale(.35) contrast(1.08) brightness(1.05)'; } catch(e) {}
+    g.globalAlpha=.96; g.drawImage(photo, 733-dw/2, 905-dh/2, dw, dh);
+    try { g.filter='none'; } catch(e) {}
+    const grad=g.createLinearGradient(259,277,1207,1533);
+    grad.addColorStop(0,'rgba(10,143,143,.28)'); grad.addColorStop(.55,'rgba(11,42,74,.08)'); grad.addColorStop(1,'rgba(11,42,74,.42)');
+    g.globalAlpha=1; g.fillStyle=grad; g.fillRect(259,277,948,1256);
+    g.strokeStyle='rgba(255,255,255,.20)'; g.lineWidth=2;
+    for(let y=300;y<1520;y+=18){ g.beginPath(); g.moveTo(259,y); g.lineTo(1207,y-70); g.stroke(); }
+  } else {
+    const tone = kind === 'hero' ? toneJoker() : tonePerson(m, kind === 'wild');
+    engrave(g, tone, { x: 183, y: 205, w: 1100, h: 1400 }, { pitch: 18, step: 4, gamma: .85, fill: .8, wa: 2, wf: .021 });
+  }
+  g.restore();
+  // plate text
+  g.fillStyle = '#fff'; g.globalAlpha = .96;
+  const inter = s => `900 ${s}px "Inter Tight", sans-serif`, mono = (w, s) => `${w} ${s}px "IBM Plex Mono", monospace`;
+  const title = kind === 'member' ? m.name : 'TEAM MEMBERS';
+  fitText(g, title, 733, 1738, 1160, 176, -.02, inter);
+  g.globalAlpha = 1; g.fillRect(300, 1772, 866, 4);
+  g.font = mono(600, 52);
+  let sub, idl;
+  if (kind === 'member'){ sub = m.role; idl = 'ID ' + m.id; }
+  else if (kind === 'wild'){ sub = m.name + ' · ' + m.role; idl = 'RADFLOW · SBES150'; }
+  else { sub = 'THREE MEMBERS · ONE TEAM'; idl = 'SBES150 · RADFLOW'; }
+  if (sub.length > 26) g.font = mono(600, 40);
+  spaced(g, sub, 733, 1836, 8, 'center');
+  g.font = mono(400, 38); g.globalAlpha = .8; spaced(g, idl, 733, 1884, 10, 'center'); g.globalAlpha = 1;
+  // vertical corner words
+  const corner = kind === 'member' ? m.role : 'RADFLOW';
+  g.font = mono(600, 44);
+  g.save(); g.translate(114, 250); g.rotate(Math.PI/2); spaced(g, corner, 0, 0, 14); g.restore();
+  g.save(); g.translate(CW-114, CH-250); g.rotate(-Math.PI/2); spaced(g, corner, 0, 0, 14); g.restore();
+  return c;
+}
+function makeBack(){
+  const S = .75, c = mkCanvas(Math.round(CW*S), Math.round(CH*S)), g = c.getContext('2d'); g.scale(S, S);
+  g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.lineCap = 'round';
+  frameArt(g);
+  g.save(); rr(g, 120, 120, CW-240, CH-240, 38); g.clip(); g.lineWidth = 7; g.globalAlpha = .85;
+  for (let i = -2100; i < 1600; i += 88){ g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 2048, 2048); g.stroke(); }
+  for (let i = 0; i < 3700; i += 88){ g.beginPath(); g.moveTo(i, 0); g.lineTo(i - 2048, 2048); g.stroke(); }
+  g.restore();
+  g.lineWidth = 8; rr(g, 120, 120, CW-240, CH-240, 38); g.stroke();
+  g.save(); g.globalCompositeOperation = 'destination-out';
+  g.beginPath(); g.moveTo(733, 640); g.lineTo(1090, 1024); g.lineTo(733, 1408); g.lineTo(376, 1024); g.closePath(); g.fill(); g.restore();
+  for (const [rx, ry, lw] of [[357, 384, 10], [322, 346, 4], [196, 210, 4]]){
+    g.lineWidth = lw; g.beginPath(); g.moveTo(733, 1024 - ry); g.lineTo(733 + rx, 1024); g.lineTo(733, 1024 + ry); g.lineTo(733 - rx, 1024); g.closePath(); g.stroke();
+  }
+  // small mark: four-point star + ring
+  g.lineWidth = 7; g.beginPath(); g.arc(733, 1024, 120, 0, TAU); g.stroke();
+  g.beginPath();
+  for (let i = 0; i < 8; i++){ const a = i*Math.PI/4 - Math.PI/2, r = i % 2 ? 40 : 100; i ? g.lineTo(733 + Math.cos(a)*r, 1024 + Math.sin(a)*r) : g.moveTo(733 + Math.cos(a)*r, 1024 + Math.sin(a)*r); }
+  g.closePath(); g.fill();
+  for (const [x, y] of [[190, 190], [CW-190, 190], [190, CH-190], [CW-190, CH-190]]){ g.beginPath(); g.moveTo(x, y-34); g.lineTo(x+22, y); g.lineTo(x, y+34); g.lineTo(x-22, y); g.closePath(); g.fill(); }
+  return c;
+}
+function mkTex(c){ const t = new THREE.CanvasTexture(c); t.anisotropy = maxAniso; t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; return t; }
+function bumpOf(c){
+  const b = mkCanvas(512, 716), g = b.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 716);
+  try { g.filter = 'blur(1.6px)'; } catch (e) {}
+  g.drawImage(c, 0, 0, 512, 716);
+  const t = new THREE.CanvasTexture(b); t.anisotropy = 4; return t;
+}
+const mkFace = c => ({ tex: mkTex(c), bump: bumpOf(c), w: c.width, h: c.height });
+const faces = {
+  hero: mkFace(makeFace('hero', -1)),
+  back: mkFace(makeBack()),
+  m: [0, 1, 2].map(i => mkFace(makeFace('member', i))),
+  w: [0, 1, 2].map(i => mkFace(makeFace('wild', i)))
+};
+[faces.hero, faces.back, ...faces.m, ...faces.w].forEach(f => { renderer.initTexture(f.tex); renderer.initTexture(f.bump); });
+
+/* ================================================================
+   Giant letters (opaque meshes, Inter Tight 900)
+================================================================ */
+function makeWord(word){
+  const TW = 2400, track = -.035;
+  let c = mkCanvas(TW, 800), g = c.getContext('2d'), fs = 400;
+  const measure = () => { g.font = `900 ${fs}px "Inter Tight", sans-serif`; let w = 0; for (const ch of word) w += g.measureText(ch).width + track*fs; return w - track*fs; };
+  fs *= (TW - 60) / measure(); const cap = fs * .727;
+  c.height = Math.ceil(cap + 60); g = c.getContext('2d');
+  g.font = `900 ${fs}px "Inter Tight", sans-serif`; g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
+  const w = measure(); let x = (TW - w) / 2;
+  for (const ch of word){ g.fillText(ch, x, 30 + cap); x += g.measureText(ch).width + track*fs; }
+  const t = new THREE.CanvasTexture(c); t.anisotropy = maxAniso; t.minFilter = THREE.LinearMipmapLinearFilter; t.colorSpace = THREE.SRGBColorSpace;
+  return { tex: t, aspect: c.width / c.height };
+}
+const words = [makeWord('TEAM'), makeWord('MEMBERS')];
+const letterMats = [], letters = [];
+const LZ = -3, zs = (camZ - LZ) / camZ;
+words.forEach(wd => {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uMap: { value: wd.tex }, uClip: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform sampler2D uMap; uniform float uClip; varying vec2 vUv; void main(){ float a = texture2D(uMap, vUv).a; if (a < 0.01) discard; if (vUv.y < uClip) discard; gl_FragColor = vec4(vec3(0.82,0.95,0.98), a); }',
+    transparent: false, alphaToCoverage: true
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+  mesh.position.z = LZ; mesh.renderOrder = 0; scene.add(mesh);
+  letterMats.push(mat); letters.push(mesh);
+});
+let letterLayout = [];
+
+/* ================================================================
+   Prism beam: full-screen additive quad, drawn first (behind letters + card)
+================================================================ */
+const beamMat = new THREE.ShaderMaterial({
+  uniforms: { uL: { value: new THREE.Vector2() }, uC: { value: new THREE.Vector2() }, uR: { value: 100 }, uA: { value: 0 }, uDpr: { value: DPR } },
+  vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.9999, 1.0); }',
+  fragmentShader: `
+    uniform vec2 uL; uniform vec2 uC; uniform float uR; uniform float uA; uniform float uDpr;
+    void main(){
+      vec2 p = gl_FragCoord.xy / uDpr;
+      vec2 d = uC - uL; float sc = length(d);
+      if (sc < 2.0 || uA < 0.002){ gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+      d /= sc; vec2 n = vec2(-d.y, d.x);
+      vec2 q = p - uL; float s = dot(q, d); float h = dot(q, n);
+      float exitS = sc + uR;
+      float start = smoothstep(0.0, 14.0, s);
+      float aa = 0.8;
+      float white = smoothstep(7.5 + aa, 7.5 - aa, abs(h)) * start;
+      float k = smoothstep(-8.0, 30.0, s - exitS);
+      float sp = max(s - exitS, 0.0);
+      vec3 col = vec3(1.0) * white * (1.0 - k);
+      vec3 cs0 = vec3(1.0, 0.38, 0.02), cs1 = vec3(0.62, 0.12, 1.0), cs2 = vec3(0.08, 0.38, 1.0);
+      float o0 = -(8.0 + 0.085 * sp), o2 = (8.0 + 0.085 * sp);
+      col += cs0 * smoothstep(7.0 + aa, 7.0 - aa, abs(h - o0)) * k * start;
+      col += cs1 * smoothstep(7.0 + aa, 7.0 - aa, abs(h)) * k * start;
+      col += cs2 * smoothstep(7.0 + aa, 7.0 - aa, abs(h - o2)) * k * start;
+      gl_FragColor = vec4(col * uA, 1.0);
+    }`,
+  depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, transparent: false
+});
+const beam = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), beamMat);
+beam.frustumCulled = false; beam.renderOrder = -2; scene.add(beam);
+
+/* ================================================================
+   Glass card geometry + materials
+================================================================ */
+const CWd = 63, CHt = 88, T = CWd * .05, BR = CWd * .06, BS = .9, BT = .9;
+function roundedRect(w, h, r){
+  const s = new THREE.Shape(), x = -w/2, y = -h/2;
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.absarc(x + w - r, y + r, r, -Math.PI/2, 0, false);
+  s.lineTo(x + w, y + h - r); s.absarc(x + w - r, y + h - r, r, 0, Math.PI/2, false);
+  s.lineTo(x + r, y + h); s.absarc(x + r, y + h - r, r, Math.PI/2, Math.PI, false);
+  s.lineTo(x, y + r); s.absarc(x + r, y + r, r, Math.PI, Math.PI*1.5, false);
+  return s;
+}
+let cardGeo = new THREE.ExtrudeGeometry(roundedRect(CWd - 2*BS, CHt - 2*BS, BR - BS), { depth: T - 2*BT, bevelEnabled: true, bevelThickness: BT, bevelSize: BS, bevelOffset: 0, bevelSegments: 6, curveSegments: 24, steps: 1 });
+cardGeo.deleteAttribute('normal'); cardGeo.deleteAttribute('uv');
+cardGeo = mergeVertices(cardGeo, 1e-3); cardGeo.computeVertexNormals(); cardGeo.translate(0, 0, -(T - 2*BT) / 2);
+{
+  const pa = cardGeo.attributes.position, uv = new Float32Array(pa.count * 2);
+  for (let i = 0; i < pa.count; i++){ uv[2*i] = pa.getX(i) / CWd + .5; uv[2*i+1] = pa.getY(i) / CHt + .5; }
+  cardGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+const planeGeo = new THREE.PlaneGeometry(CWd, CHt);
+
+const glassBase = new THREE.MeshPhysicalMaterial({
+  color: 0xb4b9c1, metalness: 0, roughness: .03, transmission: 1, ior: 1.5, thickness: T, dispersion: .8,
+  specularIntensity: .6, bumpMap: faces.hero.bump, bumpScale: .12
+});
+
+const shared = { uLight: { value: new THREE.Vector3(0, 0, 2) }, uPres: { value: 1 } };
+
+const etchVS = 'varying vec2 vUv; varying vec3 vW; varying vec3 vN; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }';
+const etchFS = `
+  uniform sampler2D uMap; uniform vec3 uLight; uniform float uPres; uniform float uR; uniform vec2 uTexel;
+  varying vec2 vUv; varying vec3 vW; varying vec3 vN;
+  float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  void main(){
+    float a0 = texture2D(uMap, vUv).a;
+    vec2 o = uTexel * 2.6;
+    float b = texture2D(uMap, vUv + vec2(o.x, 0.0)).a + texture2D(uMap, vUv - vec2(o.x, 0.0)).a
+            + texture2D(uMap, vUv + vec2(0.0, o.y)).a + texture2D(uMap, vUv - vec2(0.0, o.y)).a
+            + texture2D(uMap, vUv + o).a + texture2D(uMap, vUv - o).a
+            + texture2D(uMap, vUv + vec2(o.x, -o.y)).a + texture2D(uMap, vUv + vec2(-o.x, o.y)).a;
+    b /= 8.0;
+    float a = mix(a0, b, 0.5) * 1.25;
+    a *= 0.78 + 0.4 * hash(floor(vUv / uTexel * 0.6));
+    vec3 N = normalize(vN);
+    vec3 Lv = uLight - vW; float d = length(Lv); Lv /= d;
+    float dif = max(dot(N, Lv), 0.0);
+    float fall = 1.0 / (1.0 + pow(d / uR, 2.0));
+    vec3 V = normalize(cameraPosition - vW);
+    float spec = pow(max(dot(reflect(-Lv, N), V), 0.0), 18.0);
+    float lit = (0.85 * dif + 0.9 * spec) * fall * uPres;
+    float amb = mix(0.05, 0.34, uPres);
+    vec3 col = mix(vec3(0.74, 0.80, 0.90), vec3(1.0), clamp(lit, 0.0, 1.0)) * (amb + lit * 1.2);
+    float alpha = clamp(a, 0.0, 1.0) * clamp(mix(0.10, 0.55, uPres) + lit * 0.9, 0.0, 1.0);
+    gl_FragColor = vec4(col, alpha);
+  }`;
+function makeEtch(face){
+  return new THREE.ShaderMaterial({
+    uniforms: { uMap: { value: face.tex }, uLight: shared.uLight, uPres: shared.uPres, uR: { value: 100 }, uTexel: { value: new THREE.Vector2(1 / face.w, 1 / face.h) } },
+    vertexShader: etchVS, fragmentShader: etchFS, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+  });
+}
+function makeRim(card){
+  return new THREE.ShaderMaterial({
+    uniforms: { uLight: shared.uLight, uPres: shared.uPres, uCenter: { value: card.group.position } },
+    vertexShader: 'varying vec3 vN; varying vec3 vO; void main(){ vO = normal; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform vec3 uLight; uniform vec3 uCenter; uniform float uPres;
+      varying vec3 vN; varying vec3 vO;
+      void main(){
+        float side = 1.0 - abs(normalize(vO).z);
+        float mask = smoothstep(0.03, 0.35, side);
+        if (mask < 0.01) discard;
+        vec2 ld = normalize(uLight.xy - uCenter.xy + 1e-5);
+        vec2 en = normalize(vN.xy + 1e-5);
+        float f = dot(en, ld) * 0.5 + 0.5;
+        float t = smoothstep(0.03, 0.95, side);
+        vec3 orange = vec3(1.0, 0.42, 0.04), violet = vec3(0.62, 0.14, 1.0), blue = vec3(0.10, 0.42, 1.0);
+        vec3 col = t < 0.5 ? mix(orange, violet, t * 2.0) : mix(violet, blue, (t - 0.5) * 2.0);
+        float lit = 0.22 + 1.5 * pow(f, 3.2);
+        float I = mix(0.35, lit, uPres);
+        gl_FragColor = vec4(col * I * mask, 1.0);
+      }`,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+  });
+}
+
+class Card {
+  constructor(i){
+    this.i = i; this.mem = MEM[i]; this.slot = i; this.fm = 0; this.pk = 0; this.hover = 0; this.flip = 0; this.arcY = 0; this.arcZ = 0;
+    this.P = { x: 0, y: 0, h: 100 };
+    const g = this.group = new THREE.Group(); g.rotation.order = 'ZXY'; scene.add(g);
+    this.glassMat = glassBase.clone();
+    this.glass = new THREE.Mesh(cardGeo, this.glassMat); this.glass.userData.card = this; g.add(this.glass);
+    this.rim = new THREE.Mesh(cardGeo, makeRim(this)); this.rim.renderOrder = 4; g.add(this.rim);
+    this.frontMat = makeEtch(faces.hero);
+    this.front = new THREE.Mesh(planeGeo, this.frontMat); this.front.position.z = T/2 + .07; this.front.renderOrder = 3; g.add(this.front);
+    this.backMat = makeEtch(faces.back);
+    this.back = new THREE.Mesh(planeGeo, this.backMat); this.back.position.z = -(T/2 + .07); this.back.rotation.y = Math.PI; this.back.renderOrder = 3; g.add(this.back);
+  }
+  setFace(f){
+    this.face = f; this.frontMat.uniforms.uMap.value = f.tex; this.frontMat.uniforms.uTexel.value.set(1 / f.w, 1 / f.h); this.glassMat.bumpMap = f.bump;
+  }
+}
+const cards = [0, 1, 2].map(i => new Card(i));
+cards[0].setFace(faces.m[0]); cards[1].setFace(faces.hero); cards[2].setFace(faces.m[2]);
+
+/* ================================================================
+   Poses
+================================================================ */
+const fan = { g: 0 };
+const handY = () => H/2 - 240*F;
+function slotPose(s, g){
+  const sp = lerp(320, 300, g)*F, ang = lerp(12, 7, g), dr = lerp(20, 12, g)*F, u = s - 1;
+  return { x: u*sp, y: handY() + u*u*dr, h: 415*F, rot: u*ang };
+}
+function heroPose(c){
+  if (c.i === 1) return { x: 0, y: 0, h: .56*H, rot: 0 };
+  const sp = slotPose(c.i, 0);
+  return { x: sp.x, y: H/2 + 260*F, h: sp.h, rot: sp.rot };
+}
+const pickPose = () => ({ x: 0, y: 330*F - H/2, h: 460*F, rot: 0 });
+function computePose(c){
+  const a = heroPose(c), b = slotPose(c.slot, fan.g), e = c.fm;
+  const P = { x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e), h: lerp(a.h, b.h, e), rot: lerp(a.rot, b.rot, e), z: .04 * c.slot * e };
+  const hv = c.hover;
+  P.y -= 70*F*hv; P.rot *= 1 - hv; P.h *= 1 + .08*hv; P.z += .5*hv;
+  for (const o of cards) if (o !== c && o.hover > .001) P.x += Math.sign(c.slot - o.slot) * 40*F * o.hover;
+  P.y += c.arcY*F; P.z += c.arcZ;
+  if (c.pk > 0){ const k = pickPose(); P.x = lerp(P.x, k.x, c.pk); P.y = lerp(P.y, k.y, c.pk); P.h = lerp(P.h, k.h, c.pk); P.rot = lerp(P.rot, k.rot, c.pk); P.z += 1.4*c.pk; }
+  return P;
+}
+
+/* ================================================================
+   Input
+================================================================ */
+const mouse = { x: W*.62, y: H*.3 }, sm = { x: W/2, y: H/2 };
+let moved = false, presT = 1;
+addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; moved = true; presT = 1; });
+document.documentElement.addEventListener('mouseleave', () => { presT = 0; });
+document.documentElement.addEventListener('mouseenter', () => { presT = 1; });
+addEventListener('blur', () => { presT = 0; });
+
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pickAt(x, y){
+  ndc.set(x / W * 2 - 1, -(y / H * 2 - 1)); ray.setFromCamera(ndc, camera);
+  const hs = ray.intersectObjects(cards.map(c => c.glass), false);
+  return hs.length ? hs[0].object.userData.card : null;
+}
+
+/* ================================================================
+   Flow
+================================================================ */
+const heroUI = [...document.querySelectorAll('.hl')];
+const tLabel = $('#t-label'), tTitle = $('#t-title'), tHint = $('#t-hint'), tResult = $('#t-result'), pill = $('#pill');
+const setOn = (el, on) => el.classList.toggle('on', on);
+let state = 'hero', hoverOK = false, pending = null, hovered = null, hoverCount = 0;
+const pillS = { t: 0 }; let pillCard = null;
+const HL = ['THIS ONE?', 'SURE?', 'LUCKY?', 'TRUST ME'];
+
+function flipTo(c, target, dur, face, delay = 0){
+  let from, prev;
+  return anim(dur, (e, u, first) => {
+    if (first){ from = c.flip; prev = Math.floor(from / Math.PI - .5); }
+    c.flip = from + (target - from) * e;
+    const side = Math.floor(c.flip / Math.PI - .5);
+    if (face && side !== prev) c.setFace(face);
+    prev = side;
+  }, delay);
+}
+function clearHover(){
+  if (hovered){ to(hovered, 'hover', 0, .3); hovered = null; }
+  to(pillS, 't', 0, .2);
+}
+function setHoverOK(v){ hoverOK = v; if (!v) clearHover(); }
+
+async function goHand(){
+  if (state !== 'hero') return;
+  state = 'toHand'; setHoverOK(false);
+  cards.forEach((c, i) => { c.slot = i; c.pk = 0; c.hover = 0; c.arcY = 0; c.arcZ = 0; });
+  fan.g = 0; cards[0].flip = 0; cards[2].flip = 0; cards[0].setFace(faces.m[0]); cards[2].setFace(faces.m[2]);
+  heroUI.forEach(e => setOn(e, false));
+  await anim(.8, e => letterMats.forEach(m => m.uniforms.uClip.value = e));
+  await Promise.all([
+    to(cards[0], 'fm', 1, 1.15), to(cards[1], 'fm', 1, 1.15), to(cards[2], 'fm', 1, 1.15),
+    flipTo(cards[1], TAU, 1.15, faces.m[1])
+  ]);
+  cards[1].flip = 0; state = 'landing'; setHoverOK(true);
+  setOn(tTitle, true); await sleep(.35);
+  setOn(tLabel, true); await sleep(.35);
+  setOn(tHint, true);  await sleep(.4);
+  state = 'flipping'; setHoverOK(false);
+  await Promise.all([...cards.map(c => flipTo(c, Math.PI, .7)), to(fan, 'g', 1, .7)]);
+  state = 'shuffling';
+  await shuffle();
+  await to(fan, 'g', 0, .55);
+  state = 'ready'; setHoverOK(true);
+  if (pending){ const c = pending; pending = null; pick(c); }
+}
+async function shuffle(){
+  const pairs = [[0,1],[1,2],[0,2],[1,2],[0,1],[0,2],[1,2]];
+  const durs = [.40, .33, .27, .21, .21, .27, .36];
+  for (let n = 0; n < pairs.length; n++){
+    const [sa, sb] = pairs[n];
+    const A = cards.find(c => Math.round(c.slot) === sa), B = cards.find(c => Math.round(c.slot) === sb);
+    const over = n % 2 ? B : A, under = n % 2 ? A : B;
+    await anim(durs[n], (e, u) => {
+      const s = Math.sin(Math.PI * u);
+      A.slot = lerp(sa, sb, e); B.slot = lerp(sb, sa, e);
+      over.arcY = -46*s; over.arcZ = 1.1*s; under.arcY = 16*s; under.arcZ = 0;
+    });
+    A.slot = sb; B.slot = sa; A.arcY = B.arcY = A.arcZ = B.arcZ = 0;
+  }
+}
+async function pick(c){
+  if (state !== 'ready'){ if (['landing', 'flipping', 'shuffling'].includes(state)) pending = c; return; }
+  state = 'picking'; setHoverOK(false);
+  const others = cards.filter(o => o !== c).sort((a, b) => a.slot - b.slot);
+  setOn(tTitle, false); setOn(tLabel, false); setOn(tHint, false);
+  await Promise.all([to(c, 'pk', 1, .9), flipTo(c, TAU, .9, faces.w[c.i])]);
+  for (const o of others) await flipTo(o, TAU, .7, faces.w[o.i]);
+  await sleep(.6);
+  state = 'result'; setOn(tResult, true);
+}
+async function goHero(){
+  if (state !== 'ready' && state !== 'result') return;
+  state = 'toHero'; setHoverOK(false); pending = null;
+  setOn(tResult, false); setOn(tTitle, false); setOn(tLabel, false); setOn(tHint, false);
+  await sleep(.5);
+  const c1 = cards[1], f = c1.flip, tgt = Math.cos(f) > 0 ? f + TAU : f + Math.PI;
+  await Promise.all([
+    ...cards.map(c => to(c, 'fm', 0, 1)), ...cards.map(c => to(c, 'pk', 0, 1)), ...cards.map(c => to(c, 'slot', c.i, 1)),
+    flipTo(c1, tgt, 1, faces.hero)
+  ]);
+  cards.forEach(c => { c.flip = 0; c.hover = 0; });
+  cards[0].setFace(faces.m[0]); cards[2].setFace(faces.m[2]); c1.setFace(faces.hero);
+  await anim(.8, e => letterMats.forEach(m => m.uniforms.uClip.value = 1 - e));
+  heroUI.forEach(e => setOn(e, true));
+  state = 'hero';
+}
+
+let wheelLock = 0;
+function scrollIntent(dir){
+  const now = performance.now(); if (now < wheelLock) return;
+  if (dir > 0 && state === 'hero'){ wheelLock = now + 900; goHand(); }
+  else if (dir < 0 && (state === 'ready' || state === 'result')){ wheelLock = now + 900; goHero(); }
+}
+addEventListener('wheel', e => { if (Math.abs(e.deltaY) >= 8) scrollIntent(Math.sign(e.deltaY)); }, { passive: true });
+addEventListener('keydown', e => {
+  if (['ArrowDown', 'PageDown', ' '].includes(e.key)){ e.preventDefault(); scrollIntent(1); }
+  if (['ArrowUp', 'PageUp'].includes(e.key)){ e.preventDefault(); scrollIntent(-1); }
+});
+let ty0 = null;
+addEventListener('touchstart', e => { ty0 = e.touches[0].clientY; }, { passive: true });
+addEventListener('touchend', e => { if (ty0 == null) return; const dy = ty0 - e.changedTouches[0].clientY; if (Math.abs(dy) > 40) scrollIntent(Math.sign(dy)); ty0 = null; }, { passive: true });
+addEventListener('click', e => {
+  if (!['landing', 'flipping', 'shuffling', 'ready'].includes(state)) return;
+  const c = pickAt(e.clientX, e.clientY); if (c) pick(c);
+});
+
+function updateHover(){
+  let hit = null;
+  if (hoverOK && presT > 0) hit = pickAt(mouse.x, mouse.y);
+  canvas.style.cursor = hit ? 'pointer' : 'default';
+  if (hit !== hovered){
+    if (hovered) to(hovered, 'hover', 0, .35);
+    hovered = hit;
+    if (hit){
+      to(hit, 'hover', 1, .35);
+      pillCard = hit;
+      const down = Math.cos(hit.flip) < 0;
+      pill.textContent = down ? HL[hoverCount++ % 4] : hit.mem.role;
+      to(pillS, 't', 1, .3);
+    } else to(pillS, 't', 0, .25);
+  }
+}
+
+/* ================================================================
+   Layout / resize
+================================================================ */
+const fx = $('#fx'), fxc = fx.getContext('2d');
+function layout(){
+  W = innerWidth; H = innerHeight; F = Math.min(W / 1440, H / 900);
+  document.documentElement.style.setProperty('--f', F);
+  renderer.setSize(W, H, false);
+  camera.aspect = W / H; camera.updateProjectionMatrix();
+  fx.width = Math.round(W * DPR); fx.height = Math.round(H * DPR);
+  const a0 = words[0].aspect, a1 = words[1].aspect, gap = 24*F;
+  const Wd = Math.min(.86*W, (.84*H - gap) / (1/a0 + 1/a1));
+  const h0 = Wd / a0, h1 = Wd / a1, total = h0 + h1 + gap;
+  letterLayout = [
+    { y: -total/2 + h0/2, w: Wd, h: h0 },
+    { y: -total/2 + h0 + gap + h1/2, w: Wd, h: h1 }
+  ];
+  const pw = PXW();
+  letters.forEach((m, i) => m.scale.set(letterLayout[i].w * pw * zs, letterLayout[i].h * pw * zs, 1));
+}
+layout(); addEventListener('resize', layout);
+sm.x = W/2; sm.y = H/2;
+
+/* ================================================================
+   FX overlay: glints + light dot
+================================================================ */
+const _v = new THREE.Vector3(), _p = new THREE.Vector3();
+const toPx = v => { _v.copy(v).project(camera); return { x: (_v.x*.5 + .5) * W, y: (-_v.y*.5 + .5) * H }; };
+function star(ctx, x, y, len, s, streak){
+  ctx.save(); ctx.translate(x, y);
+  for (let r = 0; r < 4; r++){
+    ctx.save(); ctx.rotate(r * Math.PI/2);
+    const g = ctx.createLinearGradient(0, 0, len, 0);
+    g.addColorStop(0, `rgba(255,255,255,${.95*s})`); g.addColorStop(.35, `rgba(225,232,255,${.55*s})`); g.addColorStop(1, 'rgba(160,180,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -1); ctx.lineTo(len, -.6); ctx.lineTo(len, .6); ctx.lineTo(0, 1); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  ctx.fillStyle = `rgba(255,255,255,${s})`; ctx.beginPath(); ctx.arc(0, 0, 2.4, 0, TAU); ctx.fill();
+  if (streak){
+    const sl = len * 2.4, g2 = ctx.createLinearGradient(-sl, 0, sl, 0);
+    g2.addColorStop(0, 'rgba(255,255,255,0)'); g2.addColorStop(.5, `rgba(255,255,255,${.7*s})`); g2.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g2; ctx.fillRect(-sl, -1, sl*2, 2);
+  }
+  ctx.restore();
+}
+function cardInfo(c){
+  c.group.getWorldPosition(_p); const p = toPx(_p), persp = camZ / (camZ - _p.z), h = c.P.h * persp;
+  return { x: p.x, y: p.y, h, w: h * CWd / CHt };
+}
+const CORNERS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
+let beamC = cards[1], beamA = 0;
+
+function drawFX(t){
+  const ctx = fxc; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
+  const pres = shared.uPres.value;
+  // beam
+  let focus = null;
+  if (state === 'hero') focus = cards[1]; else if (hovered) focus = hovered;
+  let target = 0;
+  if (focus){
+    beamC = focus; const ci = cardInfo(focus);
+    const dx = ci.x - mouse.x, dy = ci.y - mouse.y, sc = Math.hypot(dx, dy) || 1;
+    const R = .5 * (Math.abs(dx/sc) * ci.w + Math.abs(dy/sc) * ci.h);
+    target = pres * sstep(R*.9, R*1.3, sc);
+    beamMat.uniforms.uR.value = R;
+    beamMat.uniforms.uL.value.set(mouse.x, H - mouse.y);
+    beamMat.uniforms.uC.value.set(ci.x, H - ci.y);
+  }
+  beamA += (target - beamA) * .15; beamMat.uniforms.uA.value = beamA;
+  // glints
+  ctx.globalCompositeOperation = 'lighter';
+  for (const c of cards){
+    const ci = cardInfo(c); if (ci.y - ci.h/2 > H || ci.y + ci.h/2 < 0) continue;
+    const ux = mouse.x - ci.x, uy = mouse.y - ci.y, ul = Math.hypot(ux, uy) || 1;
+    const far = sstep(.28, .8, ul / ci.h);
+    const scale = Math.max(.55, ci.h / 405), turn = c.tilt || 0;
+    let best = -1, bs = 0; const list = [];
+    CORNERS.forEach(([sx, sy], idx) => {
+      _p.set(sx * 30.39, sy * 42.89, 0); c.group.localToWorld(_p); const cp = toPx(_p);
+      let vx = cp.x - ci.x, vy = cp.y - ci.y; const vl = Math.hypot(vx, vy) || 1; vx /= vl; vy /= vl;
+      const f = vx * ux/ul + vy * uy/ul;
+      const s = Math.pow(Math.max(f, 0), 3) * far * pres * (c.vis ?? 1);
+      const tw = .72 + .28 * Math.sin(t * 9 + idx * 1.7 + turn * 10);
+      list.push({ x: cp.x, y: cp.y, s: s * tw });
+      if (s > bs){ bs = s; best = idx; }
+    });
+    list.forEach((g, i) => { if (g.s > .04) star(ctx, g.x, g.y, lerp(60, 120, clamp(g.s, 0, 1)) * scale, clamp(g.s, 0, 1), i === best); });
+  }
+  // light dot
+  if (pres > .02){
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(255,255,255,${.95 * pres})`; ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 2.6, 0, TAU); ctx.fill();
+  }
+}
+
+/* ================================================================
+   Frame loop
+================================================================ */
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
+  stepAnims();
+  if (!moved){ mouse.x = W * (.5 + .28 * Math.cos(clock * .6)); mouse.y = H * (.5 + .22 * Math.sin(clock * .8)); }
+  const k = 1 - Math.pow(1 - .08, dt * 60);
+  sm.x += (mouse.x - sm.x) * k; sm.y += (mouse.y - sm.y) * k;
+  shared.uPres.value += (presT - shared.uPres.value) * k;
+  updateHover();
+
+  const pw = PXW();
+  // light -> world (plane z = 1.8)
+  ndc.set(mouse.x / W * 2 - 1, -(mouse.y / H * 2 - 1)); ray.setFromCamera(ndc, camera);
+  const d = ray.ray.direction, tt = (1.8 - camera.position.z) / d.z;
+  shared.uLight.value.copy(camera.position).addScaledVector(d, tt);
+
+  // cards
+  for (const c of cards){
+    const P = computePose(c); c.P = P;
+    const tiltMax = lerp(lerp(22, 7, c.fm), 16, c.pk) * DEG, slide = lerp(lerp(40, 5, c.fm), 10, c.pk);
+    const cx = W/2 + P.x, cy = H/2 + P.y;
+    const dx = clamp((sm.x - cx) / (W/2), -1, 1), dy = clamp((sm.y - cy) / (H/2), -1, 1);
+    c.tilt = dx * tiltMax;
+    const kk = P.h * pw / CHt;
+    c.group.position.set((P.x + dx*slide) * pw, -(P.y + dy*slide) * pw, P.z);
+    c.group.scale.setScalar(kk);
+    c.group.rotation.set(dy * tiltMax, c.flip + dx * tiltMax, -P.rot * DEG);
+    const uR = CWd * kk * 1.6;
+    c.frontMat.uniforms.uR.value = uR; c.backMat.uniforms.uR.value = uR;
+  }
+  // giant letters: opposite parallax
+  const hx = clamp((sm.x - W/2) / (W/2), -1, 1), hy = clamp((sm.y - H/2) / (H/2), -1, 1);
+  letters.forEach((m, i) => {
+    const L = letterLayout[i]; if (!L) return;
+    m.position.set(-hx * 24 * pw * zs, -(L.y - hy * 24) * pw * zs, LZ);
+  });
+  scene.updateMatrixWorld(true);
+
+  drawFX(clock);
+
+  // pill
+  if (pillCard && pillS.t > .003){
+    _p.set(0, CHt/2, 0); pillCard.group.localToWorld(_p); const pp = toPx(_p);
+    pill.style.opacity = pillS.t;
+    pill.style.transform = `translate3d(${pp.x}px,${pp.y - 12}px,0) translate(-50%,-100%) scale(${.6 + .4*pillS.t})`;
+  } else pill.style.opacity = 0;
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// intro: hero labels wipe in
+setTimeout(() => heroUI.forEach(e => setOn(e, true)), 150);
+window.__teamCards = { goHand, goHero, state: () => state };
+addEventListener('message', e => { const d=e.data||{}; if(d.type!=='radflow-team')return;
+  if(d.action==='deal') goHand(); else if(d.action==='reset') goHero();
+  else if(d.action==='pick' && cards[d.index]) { if(state==='hero') goHand().then(()=>pick(cards[d.index])); else pick(cards[d.index]); }
+});
+}
+</script>
+</body>
+</html>
