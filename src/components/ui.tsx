@@ -98,6 +98,13 @@ export function nameOf(db: any, table: string, idKey: string, id: any): string {
  * also receive signed URLs, so callers must show those as file chips.
  */
 const IMAGE_FORMATS = new Set(['JPG', 'JPEG', 'PNG', 'GIF', 'WEBP', 'BMP', 'SVG', 'AVIF'])
+/** True when an images row is a DICOM file (format or extension). */
+export function isDicomImage(img: any): boolean {
+  const fmt = String(img?.file_format ?? '').trim().toUpperCase()
+  if (fmt === 'DICOM' || fmt === 'DCM') return true
+  return /\.(dcm|dicom)$/i.test(String(img?.file_path ?? ''))
+}
+
 export function isDisplayableImage(img: any): boolean {
   if (img?.data_url) return true
   const fmt = String(img?.file_format ?? '').trim().toUpperCase()

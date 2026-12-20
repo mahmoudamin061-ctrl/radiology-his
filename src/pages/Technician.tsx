@@ -20,8 +20,10 @@ import {
   Card, Field, inputCls, btnCls, btnGhost, btnRow, btnRowGhost, Empty, Badge, StatCard, DashNav, Avatar,
   WelcomeBanner,
   Table, fmtDate, nameOf, PriorityBadge, StatusBadge, Modal, ApptTable,
-  isDisplayableImage, tabSlug,
+  tabSlug,
 } from '../components/ui'
+import { DicomViewer, StudyImage } from '../components/DicomViewer'
+import { isDicomFile, parseDicom } from '../lib/dicom'
 import {
   NotificationBell, ViewShell, ShortcutTile, CirclesViz, HealthCard,
   ActivityRail, UpcomingList, QuickAction, Capped, type NotifItem,
@@ -49,24 +51,31 @@ function readFiles(files: FileList | null): Promise<Upload[]> {
   if (!files?.length) return Promise.resolve([])
   const list = Array.from(files)
   if (list.length > 8) return Promise.reject(new Error('Please upload at most 8 files at a time (upload limit).'))
-  const isDicom = (f: File) => /\.dcm$/i.test(f.name)
+  const isDicom = (f: File) => isDicomFile(f)
   const badType = list.find(f => !f.type.startsWith('image/') && !isDicom(f))
-  if (badType) return Promise.reject(new Error(`"${badType.name}" is not an image or DICOM (.dcm) file.`))
-  // DICOM files are registered by name only (no bytes stored), so the 2 MB
-  // cap applies to inline images, not to DICOM registrations.
+  if (badType) return Promise.reject(new Error(`"${badType.name}" is not an image or DICOM (.dcm/.dicom) file.`))
+  // DICOM bytes are stored in the private bucket like any scan file; the
+  // inline-preview total below only counts raster images read as data URLs.
   const tooBig = list.find(f => f.size > MAX_UPLOAD_BYTES)
   if (tooBig) return Promise.reject(new Error(`"${tooBig.name}" is larger than 25 MB (upload limit).`))
   const totalInline = list.filter(f => !isDicom(f)).reduce((sum, f) => sum + f.size, 0)
   if (totalInline > 6 * 1024 * 1024) return Promise.reject(new Error('Those images total more than 6 MB — please upload fewer/smaller images (upload limit).'))
-  return Promise.all(Array.from(files).map(file => new Promise<Upload>(resolve => {
+  return Promise.all(Array.from(files).map(file => new Promise<Upload>((resolve, reject) => {
     const ext = (file.name.split('.').pop() ?? '').toUpperCase()
     const base: Upload = {
       file_path: file.name,
-      file_format: ext === 'DCM' ? 'DICOM' : ext || 'IMG',
+      file_format: isDicomFile(file) ? 'DICOM' : ext || 'IMG',
       data_url: '',
       file,
     }
-    // Only raster images get an inline preview; DICOM files stay as chips.
+    // DICOM files are parsed now so a renamed non-DICOM file is rejected
+    // before upload; the preview component re-parses for display.
+    if (isDicomFile(file)) {
+      file.arrayBuffer()
+        .then(buf => { parseDicom(buf); resolve(base) })
+        .catch((e: any) => reject(new Error(`"${file.name}": ${e?.message ?? 'not a readable DICOM file.'}`)))
+      return
+    }
     if (!file.type.startsWith('image/')) { resolve(base); return }
     const reader = new FileReader()
     reader.onload = () => resolve({ ...base, data_url: String(reader.result ?? '') })
@@ -102,32 +111,14 @@ const contrastRisk = (patient: any, exam: any) =>
   !!patient && /contrast/i.test(String(patient.allergies ?? '')) &&
   /contrast/i.test(String(exam?.exam_name ?? ''))
 
-/** Study images: uploaded pictures render inline, DICOM/seed files as chips. */
+/** Study images: raster inline, DICOM in the viewer, other files as chips. */
 function Gallery({ db, studyId }: { db: any; studyId: number }) {
   const images = imagesOfStudy(db, studyId)
   if (!images.length)
     return <p className="text-sm text-slate-500">No images attached yet — add some below.</p>
   return (
     <div className="flex flex-wrap gap-3">
-      {images.map((img: any) =>
-        (isDisplayableImage(img) && (img.signed_url || img.data_url)) ? (
-          <figure key={img.image_id} className="w-32">
-            <img src={img.data_url || img.signed_url} alt={img.file_path}
-              className="h-24 w-32 rounded-xl border border-slate-200 object-cover" />
-            <figcaption className="mt-1 truncate text-xs text-slate-500" title={img.file_path}>
-              {img.file_path}
-            </figcaption>
-          </figure>
-        ) : (
-          <span key={img.image_id}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
-            <span className="badge badge-teal rounded-full px-2 py-0.5 font-semibold">
-              {img.file_format || 'IMG'}
-            </span>
-            {img.file_path}
-          </span>
-        ),
-      )}
+      {images.map((img: any) => <StudyImage key={img.image_id} img={img} audience="staff" />)}
     </div>
   )
 }
@@ -141,8 +132,10 @@ function UploadPreviews({ uploads, onRemove }: {
   return (
     <div className="flex flex-wrap gap-3">
       {uploads.map((u, i) => (
-        <div key={`${u.file_path}-${i}`} className="w-32">
-          {u.data_url ? (
+        <div key={`${u.file_path}-${i}`} className={u.file_format === 'DICOM' ? 'w-64' : 'w-32'}>
+          {u.file_format === 'DICOM' ? (
+            <DicomViewer file={u.file} fileName={u.file_path} audience="staff" compact />
+          ) : u.data_url ? (
             <img src={u.data_url} alt={u.file_path}
               className="h-24 w-32 rounded-xl border border-slate-200 object-cover" />
           ) : (
@@ -549,7 +542,7 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                     ? <p className="text-xs italic text-slate-400">Report is final — the image set is locked.</p>
                     : <label className={`${btnRowGhost} inline-flex cursor-pointer`}>
                     Add more images
-                    <input type="file" multiple accept="image/*,.dcm" className="hidden"
+                    <input type="file" multiple accept="image/*,.dcm,.dicom,application/dicom" className="hidden"
                       onChange={e => { addImages(s, e.target.files); e.target.value = '' }} />
                   </label>}
                 </div>
@@ -730,8 +723,8 @@ export function TechDash({ ctx, home = false }: { ctx: Ctx; home?: boolean }) {
                   onChange={e => setBodyPart(e.target.value)} />
               </Field>
               <Field label="Study images"
-                hint="Select multiple image or DICOM (.dcm) files — previews appear below">
-                <input type="file" multiple accept="image/*,.dcm" className={inputCls}
+                hint="Select multiple image or DICOM (.dcm/.dicom) files — DICOM previews and header data appear below">
+                <input type="file" multiple accept="image/*,.dcm,.dicom,application/dicom" className={inputCls}
                   onChange={async e => {
                     let picked: Upload[]
                     try { picked = await readFiles(e.target.files) } catch (err: any) { ctx.flash(err.message, 'error'); return }

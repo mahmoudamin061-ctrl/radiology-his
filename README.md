@@ -79,7 +79,7 @@ Current build, seeded sample data. Files in `public/screenshots/`
 | User categories | Four roles — admin, doctor, technician, patient — plus visitors. |
 | Registration & login | Supabase Auth (passwords hashed server-side); patient self-registration via atomic `register_patient` RPC; deactivated accounts refused. |
 | Own profile per user | 1:1 profile tables with an editable profile page per role + change password. |
-| Static files & uploads | Photos in `public/images/`; scan uploads to the private Storage bucket `scans`, previewed via signed URLs. |
+| Static files & uploads | Photos in `public/images/`; scan uploads (images + DICOM `.dcm`/`.dicom`) to the private Storage bucket `scans`, previewed via signed URLs; DICOM is parsed in-browser (`src/lib/dicom.js`). |
 | Appointments model | `appointments` links patient + doctor + equipment + exam + date + time; auto-assignment, cancel/reschedule, rules below. |
 | Responsive framework "like Bootstrap" | **Tailwind CSS** instead of Bootstrap — same purpose: mobile-first responsive layouts on every screen. |
 | Contact forms | Public form → `contact_messages`; admin inbox (unread → read → resolved). |
@@ -248,11 +248,12 @@ npm run build      # type-check + production build into dist/
 
 ## Testing
 
-`npm test` — **157 checks passing** (129 booking/core + 28 chat endpoint):
+`npm test` — **177 checks passing** (129 booking/core + 28 chat endpoint + 20 DICOM):
 booking rules and generated slots, cancel/reschedule, registration and
 profile rules, admin CRUD with FK-safe deletes, maintenance blocking,
 study/report 1:1s, statistics sanity, critical-first queue, chat history,
-live-data answers and endpoint hardening (auth, rate limit, fallback).
+live-data answers, endpoint hardening (auth, rate limit, fallback), and
+synthetic-DICOM parsing/rendering (no patient data).
 `npm run test:rls` runs 54 checks against the live Supabase project,
 including the full book → perform → final-report flow and concurrent
 booking safety.
@@ -261,7 +262,10 @@ booking safety.
 
 - Seeded demo data and documented demo passwords — rotate/remove before real use.
 - AI assist is a record, not a model; a validated model is future work (assist-only).
-- No DICOM viewer (files shown as chips) or PACS integration yet.
+- DICOM preview covers the uncompressed transfer syntaxes (Implicit VR LE,
+  Explicit VR LE/BE; 1/8/16-bit, grayscale + RGB/YBR, window/level, frames).
+  Compressed syntaxes (JPEG, JPEG-LS, JPEG 2000, RLE, deflated) show parsed
+  header metadata with a download fallback — no PACS integration yet.
 - No payments/insurance checkout; prices and revenue reporting only.
 - Fixed 30-minute slots; no waiting list, reminders, or multi-department support.
 - Chat rate limiting is per serverless instance, not a shared store.

@@ -18,8 +18,9 @@ import {
   Card, Field, inputCls, btnCls, btnGhost, btnDanger, btnRow, btnRowGhost, btnRowDanger, Empty, Badge, StatCard, DashNav, Avatar,
   WelcomeBanner, ProgressRing,
   Table, money, fmtDate, nameOf, ApptTable, PriorityBadge, StatusBadge, Modal,
-  isDisplayableImage, tabSlug,
+  tabSlug,
 } from '../components/ui'
+import { StudyImage } from '../components/DicomViewer'
 import {
   NotificationBell, ViewShell, ShortcutTile, CirclesViz, HealthCard,
   ActivityRail, UpcomingList, QuickAction, Capped, type NotifItem,
@@ -83,32 +84,14 @@ function Bars({ data }: { data: [string, number][]; color?: string }) {
   )
 }
 
-/** Study images: uploaded pictures render inline, DICOM/seed files as chips. */
+/** Study images: raster inline, DICOM in the viewer, other files as chips. */
 function Gallery({ db, studyId }: { db: any; studyId: number }) {
   const images = imagesOfStudy(db, studyId)
   if (!images.length)
     return <p className="text-sm text-slate-500">No images attached to this study yet.</p>
   return (
     <div className="flex flex-wrap gap-3">
-      {images.map((img: any) =>
-        (isDisplayableImage(img) && (img.signed_url || img.data_url)) ? (
-          <figure key={img.image_id} className="w-36">
-            <img src={img.data_url || img.signed_url} alt={img.file_path}
-              className="h-28 w-36 rounded-xl border border-slate-200 object-cover" />
-            <figcaption className="mt-1 truncate text-xs text-slate-500" title={img.file_path}>
-              {img.file_path}
-            </figcaption>
-          </figure>
-        ) : (
-          <span key={img.image_id}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
-            <span className="badge badge-teal rounded-full px-2 py-0.5 font-semibold">
-              {img.file_format || 'IMG'}
-            </span>
-            {img.file_path}
-          </span>
-        ),
-      )}
+      {images.map((img: any) => <StudyImage key={img.image_id} img={img} audience="staff" />)}
     </div>
   )
 }

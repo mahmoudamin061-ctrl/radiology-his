@@ -14,8 +14,9 @@ import {
 import {
   type Ctx, Card, Field, inputCls, btnCls, btnGhost, btnDanger, btnRowGhost, btnRowDanger, Err, Empty,
   Badge, StatCard, money, fmtDate, nameOf, ApptTable,
-  StatusBadge, Modal, isDisplayableImage, DashNav, WelcomeBanner,
+  StatusBadge, Modal, DashNav, WelcomeBanner,
 } from '../components/ui'
+import { StudyImage } from '../components/DicomViewer'
 import {
   NotificationBell, ViewShell, ShortcutTile, CirclesViz, HealthCard,
   ActivityRail, UpcomingList, QuickAction, Capped, type NotifItem,
@@ -386,17 +387,11 @@ export function PatientDash({ ctx, home = false }: { ctx: Ctx; home?: boolean })
                         {fmtDate(s.study_date)} · {s.body_part}
                       </p>
 
-                      {/* Image gallery: uploaded data URLs render, seeded files show as chips */}
+                      {/* Image gallery: raster inline, DICOM preview, other files as chips */}
                       {images.length > 0 && (
                         <div className="mt-3 flex flex-wrap gap-2">
-                          {images.map((img: any) => (isDisplayableImage(img) && (img.signed_url || img.data_url)) ? (
-                            <img key={img.image_id} src={img.data_url || img.signed_url} alt={img.file_path}
-                              className="h-24 w-24 rounded-xl border border-slate-200 object-cover" />
-                          ) : (
-                            <span key={img.image_id} title={img.file_path}
-                              className="badge badge-slate inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium">
-                              <Badge tone="navy">{img.file_format}</Badge>{img.file_path}
-                            </span>
+                          {images.map((img: any) => (
+                            <StudyImage key={img.image_id} img={img} audience="patient" />
                           ))}
                         </div>
                       )}
